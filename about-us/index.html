@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kvizoo: a course for your exam, made from your own slides</title>
+<meta name="description" content="Upload your lecture slides or notes. Kvizoo turns them into short lessons, flashcards and quizzes, planned up to your exam day.">
+<link rel="canonical" href="https://kvizoo.com/about-us/">
+<link rel="alternate" hreflang="en" href="https://kvizoo.com/about-us/">
+<link rel="alternate" hreflang="cs" href="https://kvizoo.com/o-nas/">
+<link rel="alternate" hreflang="x-default" href="https://kvizoo.com/about-us/">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/app/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<meta name="theme-color" content="#6C5CE7">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kvizoo">
+<meta property="og:url" content="https://kvizoo.com/about-us/">
+<meta property="og:title" content="Kvizoo: your lecture slides, turned into a course for your exam">
+<meta property="og:description" content="Short lessons, flashcards and quizzes made from your own materials, planned day by day until the exam.">
+<meta property="og:image" content="https://kvizoo.com/about-us/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://kvizoo.com/about-us/img/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="/app/hit.js"></script>
+<style>
+/* Colours: Flat UI "American Palette" (flatuicolors.com/palette/us) only, plus white. */
+:root{
+  --purple:#6C5CE7; --lav:#A29BFE; --mint:#55EFC4; --green:#00B894; --sky:#74B9FF; --blue:#0984E3;
+  --peach:#FAB1A0; --coral:#FF7675; --pink:#FD79A8; --orange:#E17055; --ink:#2D3436; --grey:#636E72; --mist:#DFE6E9; --silver:#B2BEC3;
+  --bg:#ffffff; --tint:color-mix(in srgb,var(--lav) 12%,#fff); --tint2:color-mix(in srgb,var(--mint) 16%,#fff);
+  --head:"Bricolage Grotesque","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font:"Figtree","Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;
+  --r:22px; --wrap:1120px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;overflow-x:clip;font-family:var(--font);color:var(--ink);background:var(--bg);font-size:18px;line-height:1.6;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--purple)}
+h1,h2,h3{font-family:var(--head);line-height:1.12;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:clamp(30px,4.4vw,48px)}
+h3{font-size:22px}
+p{margin:0}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 22px}
+.kicker{display:inline-block;font-weight:800;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--purple);margin-bottom:14px}
+html[lang=ja] .kicker,html[lang=zh] .kicker,html[lang=ko] .kicker,html[lang=ar] .kicker,html[lang=hi] .kicker,html[lang=bn] .kicker{letter-spacing:0;text-transform:none}
+section{padding:96px 0}
+.btn{display:inline-flex;align-items:center;gap:10px;font:800 17px/1 var(--font);text-decoration:none;border:0;cursor:pointer;padding:18px 26px;border-radius:16px;background:var(--purple);color:#fff;box-shadow:0 5px 0 color-mix(in srgb,var(--purple) 70%,var(--ink));transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 color-mix(in srgb,var(--purple) 70%,var(--ink))}
+.btn.ghost{background:#fff;color:var(--purple);box-shadow:0 0 0 2px var(--mist),0 5px 0 var(--mist)}
+.btn.mint{background:var(--mint);color:var(--ink);box-shadow:0 5px 0 var(--green)}
+.btn svg{width:20px;height:20px}
+[dir=rtl] .btn svg.arrow{transform:scaleX(-1)}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,#fff 86%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid color-mix(in srgb,var(--mist) 70%,transparent)}
+.bar{display:flex;align-items:center;gap:22px;height:68px}
+.logo{font:800 28px/1 var(--head);color:var(--purple);text-decoration:none;letter-spacing:-.02em}
+nav.links{display:flex;gap:22px;margin-inline-start:auto}
+nav.links a{color:var(--ink);text-decoration:none;font-weight:600;font-size:16px}
+nav.links a:hover{color:var(--purple)}
+.lang{position:relative;display:flex;align-items:center}
+.lang svg{position:absolute;inset-inline-start:12px;width:18px;height:18px;pointer-events:none;color:var(--grey)}
+.lang select{appearance:none;-webkit-appearance:none;font:700 15px var(--font);color:var(--ink);background:#fff;border:2px solid var(--mist);border-radius:999px;padding:9px 16px 9px 38px;cursor:pointer;max-width:150px}
+[dir=rtl] .lang select{padding:9px 38px 9px 16px}
+.bar .btn{padding:12px 18px;font-size:15px;border-radius:12px;box-shadow:0 3px 0 color-mix(in srgb,var(--purple) 70%,var(--ink))}
+@media (max-width:860px){nav.links{display:none}.lang{margin-inline-start:auto}}
+@media (max-width:420px){.bar{gap:10px}.bar .btn{padding:11px 13px}.lang select{max-width:118px}}
+
+/* hero */
+.hero{padding:64px 0 40px;background:radial-gradient(900px 500px at 85% 10%,color-mix(in srgb,var(--lav) 28%,#fff),transparent 70%),radial-gradient(700px 420px at 0% 100%,var(--tint2),transparent 70%)}
+.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+.hero h1{font-size:clamp(36px,5.6vw,64px)}
+.hero h1 span{color:var(--purple)}
+.hero .lead{font-size:clamp(18px,2vw,21px);color:var(--grey);margin:24px 0 32px;max-width:36em}
+.ctas{display:flex;flex-wrap:wrap;gap:14px}
+.stage{position:relative;justify-self:center;width:min(310px,74vw);margin-inline-end:60px}
+@media (max-width:900px){.stage{margin-inline-end:0}}
+.penny-hero{position:absolute;z-index:2;width:132px;inset-inline-start:-64px;bottom:-14px;filter:drop-shadow(0 10px 14px rgba(45,52,54,.18));animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.stage{margin-top:16px}}
+@media (max-width:520px){.penny-hero{width:104px;inset-inline-start:-30px}}
+
+.hnote{margin-top:26px;color:var(--grey);font-weight:600;font-size:15px}
+.stage .phone.back{position:absolute;width:72%;inset-inline-end:-30%;top:70px;z-index:0;transform:rotate(7deg)}
+[dir=rtl] .stage .phone.back{transform:rotate(-7deg)}
+@media (max-width:520px){.stage .phone.back{display:none}}
+.origin{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.origin h2{font-size:clamp(28px,3.6vw,40px);margin-bottom:16px}
+.origin p{font-size:19px}
+.origin .stats{margin-top:0}
+.origin .after{margin-top:18px;font-weight:700;color:var(--purple)}
+@media (max-width:900px){.origin{grid-template-columns:1fr;gap:28px}}
+/* phone */
+.phone{position:relative;z-index:1;border-radius:46px;padding:11px;background:var(--ink);box-shadow:0 30px 60px -20px rgba(45,52,54,.45),inset 0 0 0 2px #4a5254}
+.phone img{border-radius:36px;width:100%;height:auto;aspect-ratio:390/844;object-fit:cover;background:#fff}
+.phone.sm{border-radius:34px;padding:8px}
+.phone.sm img{border-radius:27px}
+
+/* story */
+.story{background:var(--tint)}
+.card{background:#fff;border-radius:var(--r);padding:28px;box-shadow:0 1px 0 var(--mist),0 18px 40px -24px rgba(45,52,54,.25)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+.stat{background:#fff;border-radius:18px;padding:20px 16px;text-align:center;box-shadow:0 1px 0 var(--mist),0 14px 30px -22px rgba(45,52,54,.3)}
+.stat b{display:block;font:800 clamp(36px,5vw,52px)/1 var(--head)}
+.stat:nth-child(1) b{color:var(--purple)}
+.stat:nth-child(2) b{color:var(--green)}
+.stat:nth-child(3) b{color:var(--orange)}
+.stat span{display:block;margin-top:6px;font-weight:700;color:var(--grey);font-size:15px}
+@media (max-width:560px){.stats{gap:8px}.stat{padding:16px 8px}.stat span{font-size:13px}}
+
+/* how */
+.how .head{text-align:center;max-width:760px;margin:0 auto 56px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:26px}
+.step .phone{margin-bottom:22px}
+.step h3{font-size:21px;margin-bottom:8px}
+.step p{color:var(--grey);font-size:16.5px}
+.note{text-align:center;color:var(--grey);font-size:14px;margin-top:30px}
+.duo{display:grid;grid-template-columns:auto 1fr;gap:56px;align-items:center;margin-top:90px;background:var(--tint2);border-radius:32px;padding:48px}
+.duo .phones{display:flex;gap:18px}
+.duo .phones .phone{width:220px}
+.duo h3{font-size:clamp(26px,3vw,34px);margin-bottom:14px}
+.duo p{font-size:19px;color:var(--ink)}
+@media (max-width:1000px){.steps{grid-template-columns:repeat(2,1fr);gap:34px 22px}}
+@media (max-width:860px){.duo{grid-template-columns:1fr;padding:32px 22px}.duo .phones{justify-content:center}.duo .phones .phone{width:46%;max-width:220px}}
+@media (max-width:520px){.steps{grid-template-columns:1fr;max-width:300px;margin:0 auto}}
+
+/* why */
+.why{background:var(--tint)}
+.why .grid{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:22px;align-items:stretch;margin-top:44px}
+.why .card h3{margin-bottom:10px}
+.why .card p{color:var(--grey);font-size:17px}
+.why .ico{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;margin-bottom:18px}
+.why .ico svg{width:28px;height:28px}
+.bars{display:flex;flex-direction:column;justify-content:center;gap:14px}
+.bars .row{display:grid;grid-template-columns:7.5em 1fr;gap:12px;align-items:center;font-weight:700;font-size:15px}
+.bars .track{height:16px;border-radius:8px;background:var(--mist);overflow:hidden}
+.bars .fill{height:100%;border-radius:8px;width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.bars.in .fill{width:var(--w)}
+.why .src{grid-column:1/-1;color:var(--grey);font-size:14px;max-width:60em}
+@media (max-width:900px){.why .grid{grid-template-columns:1fr}}
+
+/* schools */
+.schools .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:44px 0}
+.feat{border:2px solid var(--mist);border-radius:var(--r);padding:24px}
+.feat .ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;margin-bottom:14px}
+.feat .ico svg{width:24px;height:24px}
+.feat h3{font-size:19px;margin-bottom:8px}
+.feat p{color:var(--grey);font-size:16px}
+.offer{display:flex;align-items:center;gap:28px;background:var(--purple);color:#fff;border-radius:28px;padding:34px 38px}
+.offer p{font-size:20px;font-weight:600;flex:1}
+.offer img{width:96px;flex:none}
+@media (max-width:1000px){.schools .grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.schools .grid{grid-template-columns:1fr}.offer{flex-direction:column;align-items:flex-start;padding:28px 24px}.offer img{display:none}}
+
+/* price + faq */
+.pf{background:var(--tint2)}
+.pf .wrap{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+.price ul{list-style:none;padding:0;margin:22px 0 26px;display:grid;gap:14px}
+.price li{display:flex;gap:12px;font-size:17px}
+.price li svg{flex:none;width:24px;height:24px;color:var(--green);margin-top:2px}
+details{background:#fff;border-radius:18px;margin-bottom:12px;box-shadow:0 1px 0 var(--mist)}
+summary{cursor:pointer;list-style:none;padding:20px 22px;font:700 18px var(--font);display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:800 24px/1 var(--head);color:var(--purple)}
+details[open] summary::after{content:"–"}
+details p{padding:0 22px 20px;color:var(--grey);font-size:17px}
+.pf h2{font-size:clamp(28px,3.4vw,38px)}
+@media (max-width:900px){.pf .wrap{grid-template-columns:1fr}}
+
+/* contact */
+.contact .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px}
+.contact .lead{font-size:19px;color:var(--grey);margin-top:16px}
+.contact .side img{width:150px;margin-top:34px}
+.mailme{margin-top:26px;font-weight:600;color:var(--grey)}
+.mailme a{font-weight:800;text-decoration:none}
+form{background:#fff;border:2px solid var(--mist);border-radius:28px;padding:32px;display:grid;gap:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+label{display:grid;gap:7px;font-weight:700;font-size:15px}
+input,select,textarea{font:500 17px var(--font);color:var(--ink);border:2px solid var(--mist);border-radius:14px;padding:14px 15px;background:#fff;width:100%}
+textarea{min-height:140px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--purple);box-shadow:0 0 0 4px color-mix(in srgb,var(--lav) 35%,transparent)}
+.hp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
+.priv{font-size:13px;color:var(--grey)}
+.msg{display:none;border-radius:14px;padding:14px 16px;font-weight:700}
+.msg.ok{display:block;background:var(--tint2);color:var(--ink)}
+.msg.err{display:block;background:color-mix(in srgb,var(--coral) 16%,#fff);color:var(--ink)}
+form .btn{justify-self:start}
+form .btn[disabled]{opacity:.6;cursor:wait}
+@media (max-width:900px){.contact .wrap{grid-template-columns:1fr;gap:32px}.contact .side img{display:none}}
+@media (max-width:560px){.two{grid-template-columns:1fr}form{padding:22px}}
+
+footer{background:var(--ink);color:var(--silver);padding:44px 0;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
+footer .logo{color:#fff;font-size:24px}
+footer a{color:#fff;text-decoration:none;font-weight:600}
+footer .note{margin-inline-start:auto;text-align:start;margin-top:0;color:var(--silver)}
+
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+body.swap main{opacity:.35;transition:opacity .15s}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="/app/">Kvizoo</a>
+    <nav class="links">
+      <a href="#how" data-i="nav.how">How it works</a>
+      <a href="#schools" data-i="nav.schools">For schools</a>
+      <a href="#price" data-i="price.kicker">Price</a>
+    </nav>
+    <label class="lang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+      <select id="lang" aria-label="Language"></select></label>
+    <a class="btn" href="#contact" data-i="nav.contact">Contact</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="kicker" data-i="hero.kicker">Exam prep from your own materials</span>
+      <h1 data-i="hero.title">Your lecture slides, turned into <span>a course for your exam.</span></h1>
+      <p class="lead" data-i="hero.lead">Upload your slides or notes and pick your exam date. Kvizoo turns them into short lessons, flashcards and quizzes, planned day by day until the exam.</p>
+      <div class="ctas">
+        <a class="btn" href="/app/"><span data-i="hero.cta1">Try it free</span><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
+        <a class="btn ghost" href="#how" data-i="hero.cta2">See how it works</a>
+      </div>
+      <p class="hnote" data-i="hero.note">First lesson free · No card · Phone or computer · 20 languages</p>
+    </div>
+    <div class="stage">
+      <div class="phone back"><img src="/about-us/img/question.webp" width="390" height="844" alt="" ></div>
+      <div class="phone"><img src="/about-us/img/map.webp" width="390" height="844" alt="Kvizoo screen: the course map with levels" data-i-alt="how.map.alt" fetchpriority="high"></div>
+      <img class="penny-hero" src="/about-us/img/penny-happy.svg" alt="" width="132" height="125">
+    </div>
+  </div>
+</section>
+<section class="how" id="how">
+  <div class="wrap">
+    <div class="head"><span class="kicker" data-i="how.kicker">How it works</span><h2 data-i="how.title">Four steps.</h2></div>
+    <div class="steps">
+      <div class="step reveal"><div class="phone sm"><img src="/about-us/img/upload.webp" width="390" height="844" loading="lazy" data-i-alt="how.s1.alt" alt=""></div><h3 data-i="how.s1.title"></h3><p data-i="how.s1.text"></p></div>
+      <div class="step reveal"><div class="phone sm"><img src="/about-us/img/plan.webp" width="390" height="844" loading="lazy" data-i-alt="how.s2.alt" alt=""></div><h3 data-i="how.s2.title"></h3><p data-i="how.s2.text"></p></div>
+      <div class="step reveal"><div class="phone sm"><img src="/about-us/img/question.webp" width="390" height="844" loading="lazy" data-i-alt="how.s3.alt" alt=""></div><h3 data-i="how.s3.title"></h3><p data-i="how.s3.text"></p></div>
+      <div class="step reveal"><div class="phone sm"><img src="/about-us/img/mistake.webp" width="390" height="844" loading="lazy" data-i-alt="how.s4.alt" alt=""></div><h3 data-i="how.s4.title"></h3><p data-i="how.s4.text"></p></div>
+    </div>
+    <p class="note" data-i="how.shot.note"></p>
+    <div class="duo reveal">
+      <div class="phones">
+        <div class="phone sm"><img src="/about-us/img/slide.webp" width="390" height="844" loading="lazy" data-i-alt="how.slide.alt" alt=""></div>
+        <div class="phone sm"><img src="/about-us/img/map.webp" width="390" height="844" loading="lazy" data-i-alt="how.map.alt" alt=""></div>
+      </div>
+      <div><h3 data-i="how.map.title"></h3><p data-i="how.map.text"></p><p style="margin-top:28px"><a class="btn" href="/app/" data-i="price.cta">Try Kvizoo free</a></p></div>
+    </div>
+  </div>
+</section>
+<section class="why" id="why">
+  <div class="wrap">
+    <span class="kicker" data-i="why.kicker">Why it works</span>
+    <h2 data-i="why.title">It's not magic. It's how memory works.</h2>
+    <p style="font-size:19px;color:var(--grey);margin-top:16px;max-width:42em" data-i="why.lead"></p>
+    <div class="grid">
+      <div class="card reveal"><div class="ico" style="background:color-mix(in srgb,var(--lav) 30%,#fff);color:var(--purple)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></div><h3 data-i="why.p1.title"></h3><p data-i="why.p1.text"></p></div>
+      <div class="card reveal"><div class="ico" style="background:var(--tint2);color:var(--green)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div><h3 data-i="why.p2.title"></h3><p data-i="why.p2.text"></p></div>
+      <div class="card reveal bars" id="bars">
+        <div class="row"><span data-i="why.bar1">Testing yourself</span><div class="track"><div class="fill" style="--w:92%;background:var(--purple)"></div></div></div>
+        <div class="row"><span data-i="why.bar2">A little every day</span><div class="track"><div class="fill" style="--w:88%;background:var(--green)"></div></div></div>
+        <div class="row"><span data-i="why.bar3">Re-reading</span><div class="track"><div class="fill" style="--w:24%;background:var(--silver)"></div></div></div>
+        <div class="row"><span data-i="why.bar4">Highlighting</span><div class="track"><div class="fill" style="--w:18%;background:var(--silver)"></div></div></div>
+      </div>
+      <p class="src" data-i="why.source"></p>
+    </div>
+  </div>
+</section>
+
+<section class="schools" id="schools">
+  <div class="wrap">
+    <span class="kicker" data-i="schools.kicker">For schools, teachers and study groups</span>
+    <h2 data-i="schools.title" style="max-width:20em"></h2>
+    <div class="grid">
+      <div class="feat reveal"><div class="ico" style="background:color-mix(in srgb,var(--lav) 30%,#fff);color:var(--purple)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg></div><h3 data-i="schools.f1.title"></h3><p data-i="schools.f1.text"></p></div>
+      <div class="feat reveal"><div class="ico" style="background:color-mix(in srgb,var(--sky) 28%,#fff);color:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 18h.01"/></svg></div><h3 data-i="schools.f2.title"></h3><p data-i="schools.f2.text"></p></div>
+      <div class="feat reveal"><div class="ico" style="background:var(--tint2);color:var(--green)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></div><h3 data-i="schools.f3.title"></h3><p data-i="schools.f3.text"></p></div>
+      <div class="feat reveal"><div class="ico" style="background:color-mix(in srgb,var(--peach) 40%,#fff);color:var(--orange)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></div><h3 data-i="schools.f4.title"></h3><p data-i="schools.f4.text"></p></div>
+    </div>
+    <div class="offer reveal"><img src="/about-us/img/penny-point.svg" alt="" width="96" height="91"><p data-i="schools.offer"></p><a class="btn mint" href="#contact" data-i="schools.cta">Write to me</a></div>
+  </div>
+</section>
+
+<section class="story" id="story">
+  <div class="wrap">
+    <div class="origin reveal">
+      <div>
+        <span class="kicker" data-i="story.kicker">Why Kvizoo exists</span>
+        <h2 data-i="story.title">It started with one exam and 458 slides.</h2>
+        <p data-i="story.text"></p>
+      </div>
+      <div>
+        <div class="stats">
+          <div class="stat"><b data-count="12">12</b><span data-i="story.stat.chapters">chapters</span></div>
+          <div class="stat"><b data-count="653">653</b><span data-i="story.stat.cards">flashcards</span></div>
+          <div class="stat"><b data-count="98">98</b><span data-i="story.stat.questions">exam-style questions</span></div>
+        </div>
+        <p class="after" data-i="story.after"></p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="pf" id="price">
+  <div class="wrap">
+    <div class="price">
+      <span class="kicker" data-i="price.kicker">Price</span>
+      <h2 data-i="price.title">Try it free. Pay only if it helps.</h2>
+      <ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i="price.free"></span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i="price.pro"></span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span data-i="price.groups"></span></li>
+      </ul>
+      <a class="btn" href="/app/" data-i="price.cta">Try Kvizoo free</a>
+    </div>
+    <div class="faq">
+      <h2 data-i="faq.title" style="margin-bottom:22px">Honest answers</h2>
+      <details><summary data-i="faq.q1"></summary><p data-i="faq.a1"></p></details>
+      <details><summary data-i="faq.q2"></summary><p data-i="faq.a2"></p></details>
+      <details><summary data-i="faq.q3"></summary><p data-i="faq.a3"></p></details>
+      <details><summary data-i="faq.q4"></summary><p data-i="faq.a4"></p></details>
+    </div>
+  </div>
+</section>
+
+<section class="contact" id="contact">
+  <div class="wrap">
+    <div class="side">
+      <span class="kicker" data-i="contact.kicker">Contact</span>
+      <h2 data-i="contact.title">Want Kvizoo for your school, class or study group?</h2>
+      <p class="lead" data-i="contact.lead"></p>
+      <p class="mailme"><span data-i="contact.or">Or email me directly:</span> <a href="mailto:hello@kvizoo.com">hello@kvizoo.com</a></p>
+      <img src="/about-us/img/penny-think.svg" alt="" width="150" height="142">
+    </div>
+    <form id="form" novalidate>
+      <div class="two">
+        <label><span data-i="contact.name">Your name</span><input name="name" autocomplete="name" required maxlength="120"></label>
+        <label><span data-i="contact.email">Your email</span><input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+      </div>
+      <div class="two">
+        <label><span data-i="contact.role">You are</span>
+          <select name="role">
+            <option value="teacher" data-i="contact.role.teacher">a teacher or lecturer</option>
+            <option value="school" data-i="contact.role.school">from a school or university</option>
+            <option value="group" data-i="contact.role.group">running a study group or community</option>
+            <option value="student" data-i="contact.role.student">a student</option>
+            <option value="other" data-i="contact.role.other">something else</option>
+          </select></label>
+        <label><span data-i="contact.org">School or group (optional)</span><input name="org" autocomplete="organization" maxlength="160"></label>
+      </div>
+      <label><span data-i="contact.msg">Your message</span><textarea name="message" required maxlength="4000" data-i-ph="contact.msg.ph" placeholder="Hi Marek, we'd like to try Kvizoo with…"></textarea></label>
+      <input class="hp" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="msg" id="formMsg" role="status" aria-live="polite"></div>
+      <button class="btn" type="submit" id="send"><span data-i="contact.send">Send message</span><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>
+      <p class="priv"><span data-i="contact.privacy"></span> <a href="/app/#/privacy" data-i="foot.privacy">Privacy</a></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="/app/">Kvizoo</a>
+    <a href="/app/" data-i="foot.app">Open the app</a>
+    <a href="/app/#/privacy" data-i="foot.privacy">Privacy</a>
+    <a href="/app/#/terms" data-i="foot.terms">Terms</a>
+    <a href="mailto:hello@kvizoo.com">hello@kvizoo.com</a>
+    <span class="note" data-i="foot.note"></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // The 20 languages the app speaks; the names are written in each language itself.
+  var LANGS = [["en","English"],["cs","Čeština"],["sk","Slovenčina"],["de","Deutsch"],["pl","Polski"],["es","Español"],["fr","Français"],["it","Italiano"],["pt","Português"],["uk","Українська"],["ru","Русский"],["tr","Türkçe"],["ar","العربية"],["hi","हिन्दी"],["bn","বাংলা"],["id","Bahasa Indonesia"],["vi","Tiếng Việt"],["ja","日本語"],["ko","한국어"],["zh","中文"]];
+  var CODES = LANGS.map(function (l) { return l[0]; });
+  var cache = {}, cur = "en", T = {};
+  var sel = document.getElementById("lang");
+  LANGS.forEach(function (l) { var o = document.createElement("option"); o.value = l[0]; o.textContent = l[1]; sel.appendChild(o); });
+
+
+  function pick() {
+    var q = new URLSearchParams(location.search).get("lang");
+    if (q && CODES.indexOf(q) >= 0) return q;
+    if (window.PAGE_LANG) return window.PAGE_LANG;
+    try { var s = JSON.parse(localStorage.getItem("pc.lang") || "null"); if (s && CODES.indexOf(s) >= 0) return s; } catch (e) { /* blocked: guess */ }
+    var nav = navigator.languages || [navigator.language || "en"];
+    for (var k = 0; k < nav.length; k++) { var c = String(nav[k]).toLowerCase().split("-")[0]; if (c === "nb" || c === "no") c = "en"; if (CODES.indexOf(c) >= 0) return c; }
+    return "en";
+  }
+  function load(code) {
+    if (cache[code]) return Promise.resolve(cache[code]);
+    return fetch("/about-us/i18n/" + code + ".json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { cache[code] = d; return d; });
+  }
+  function apply(d) {
+    T = d;
+    document.querySelectorAll("[data-i]").forEach(function (el) { var t = d[el.getAttribute("data-i")]; if (t != null) el.innerHTML = t; });
+    document.querySelectorAll("[data-i-alt]").forEach(function (el) { var t = d[el.getAttribute("data-i-alt")]; if (t != null) el.alt = t; });
+    document.querySelectorAll("[data-i-ph]").forEach(function (el) { var t = d[el.getAttribute("data-i-ph")]; if (t != null) el.placeholder = t; });
+    if (d["meta.title"]) document.title = d["meta.title"];
+    if (d["meta.desc"]) document.querySelector('meta[name=description]').content = d["meta.desc"];
+    sel.setAttribute("aria-label", d["nav.lang"] || "Language");
+  }
+  function setLang(code, save) {
+    document.body.classList.add("swap");
+    // English is the base: every other language falls back to it key by key.
+    return Promise.all([load("en"), code === "en" ? null : load(code)]).then(function (r) {
+      var d = Object.assign({}, r[0], r[1] || {});
+      apply(d); cur = code; sel.value = code;
+      document.documentElement.lang = code;
+      document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+      // Same key as the app, so "Try Kvizoo free" opens the app in this language.
+      if (save) try { localStorage.setItem("pc.lang", JSON.stringify(code)); } catch (e) { /* fine */ }
+    }).catch(function () { if (code !== "en") return setLang("en"); }).then(function () { document.body.classList.remove("swap"); });
+  }
+  sel.addEventListener("change", function () {
+    setLang(sel.value, true);
+    var u = new URL(location.href); u.searchParams.set("lang", sel.value); history.replaceState(null, "", u);
+  });
+  var first = pick();
+  // The page is filled from en.json even for English, so the HTML text above is only the no-JavaScript fallback.
+  setLang(first, false);
+
+  // Reveal on scroll, count-ups, the 458 slides filling in, the research bars.
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function countUp(el) {
+    var end = +el.getAttribute("data-count"); if (reduce) { el.textContent = end; return; }
+    var t0 = performance.now(), dur = 1400;
+    (function step(t) { var p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); })(t0);
+  }
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var el = e.target; el.classList.add("in"); io.unobserve(el);
+        el.querySelectorAll("[data-count]").forEach(countUp);
+      });
+    }, { threshold: .18 });
+    document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+  } else document.querySelectorAll(".reveal").forEach(function (el) { el.classList.add("in"); });
+
+  // Contact form: FormSubmit sends it to hello@kvizoo.com (no server of our own).
+  var form = document.getElementById("form"), msg = document.getElementById("formMsg"), btn = document.getElementById("send");
+  function show(kind, html) { msg.className = "msg " + kind; msg.innerHTML = html; }
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    var f = new FormData(form);
+    if (f.get("_honey")) return;
+    var label = form.role.options[form.role.selectedIndex].textContent;
+    var body = {
+      name: f.get("name"), email: f.get("email"), role: label, organisation: f.get("org") || "-",
+      message: f.get("message"), language: cur, page: location.href,
+      _subject: "Kvizoo about-us page: " + (f.get("org") || f.get("name")) + " (" + f.get("role") + ")",
+      _template: "table", _captcha: "false"
+    };
+    btn.disabled = true; var old = btn.firstElementChild.textContent; btn.firstElementChild.textContent = T["contact.sending"] || "Sending…";
+    fetch("https://formsubmit.co/ajax/hello@kvizoo.com", { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (String(d.success) !== "true") throw new Error(d.message || "failed");
+        form.reset(); show("ok", T["contact.ok"]);
+      })
+      .catch(function () { show("err", (T["contact.err"] || "") + ' <a href="mailto:hello@kvizoo.com">hello@kvizoo.com</a>'); })
+      .then(function () { btn.disabled = false; btn.firstElementChild.textContent = old; });
+  });
+})();
+</script>
+</body>
+</html>
