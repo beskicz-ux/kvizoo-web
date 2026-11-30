@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Written by gen-seo-pages.mjs: change it there. -->
+<title>Kartičky z PDF a prezentací: jak si je udělat ručně i s AI · Kvizoo</title>
+<meta name="description" content="Jak udělat kartičky na učení z PDF, PowerPointu nebo zápisků: co má být na kartičce, kolik jich dělat a jak je nechat vygenerovat automaticky.">
+<link rel="canonical" href="https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/">
+<meta name="theme-color" content="#F5F5FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1222" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kvizoo">
+<meta property="og:locale" content="cs_CZ">
+<meta property="og:url" content="https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/">
+<meta property="og:title" content="Kartičky z PDF a prezentací: jak si je udělat ručně i s AI · Kvizoo">
+<meta property="og:description" content="Jak udělat kartičky na učení z PDF, PowerPointu nebo zápisků: co má být na kartičce, kolik jich dělat a jak je nechat vygenerovat automaticky.">
+<meta property="og:image" content="https://kvizoo.com/app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kvizoo: příprava na zkoušku ze tvých slidů">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kartičky z PDF a prezentací: jak si je udělat ručně i s AI · Kvizoo">
+<meta name="twitter:description" content="Jak udělat kartičky na učení z PDF, PowerPointu nebo zápisků: co má být na kartičce, kolik jich dělat a jak je nechat vygenerovat automaticky.">
+<meta name="twitter:image" content="https://kvizoo.com/app/og.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/app/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;600;700;800&display=swap">
+<style>
+:root{--bg:#F5F5FA;--surface:#FFFFFF;--line:#E2E3EE;--text:#161A2D;--muted:#61667D;--accent:#6C5CE7;--accent-ink:#4B3CC4;--accent-soft:#E8E5FF;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1222;--surface:#171B30;--line:#232945;--text:#EEF0FA;--muted:#959BB8;--accent:#8F83FF;--accent-ink:#C3BCFF;--accent-soft:#272450}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.6 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent-ink)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font:800 22px/1 "Bricolage Grotesque",system-ui,sans-serif;color:var(--accent);text-decoration:none}
+.btn{display:inline-block;background:var(--accent);color:#fff;font-weight:700;text-decoration:none;padding:13px 22px;border-radius:999px;line-height:1.2}
+.btn.sm{padding:9px 16px;font-size:15px}
+.crumbs{font-size:14px;color:var(--muted);margin:4px 0 0}
+.crumbs a{color:var(--muted)}
+.kicker{color:var(--muted);font-weight:600;margin:24px 0 6px}
+h1{font:800 clamp(32px,8vw,48px)/1.08 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:800 clamp(22px,5vw,28px)/1.2 "Bricolage Grotesque",system-ui,sans-serif;margin:0 0 10px}
+h3{font-size:17px;margin:14px 0 2px}
+.lead{font-size:19px;margin:0 0 20px}
+.cta{margin:0 0 8px}
+.note{color:var(--muted);font-size:14px;margin:8px 0 0}
+section{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;margin:16px 0}
+section>:last-child{margin-bottom:0}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+.tag{display:inline-block;font-size:13px;line-height:1.5;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;padding:0 8px;margin-left:6px}
+dl{margin:0}
+dt{font-weight:700;margin-top:12px}
+dd{margin:2px 0 0;color:var(--muted)}
+ol.steps{list-style:none;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding-left:44px;margin:14px 0}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);font-weight:800;display:grid;place-items:center}
+ol.steps b{display:block}
+details{border-top:1px solid var(--line);padding:12px 0}
+details:last-child{padding-bottom:0}
+summary{font-weight:700;cursor:pointer}
+details p{margin:8px 0 0}
+.unis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;list-style:none;padding:0;margin:8px 0 0}
+.unis li{margin:0}
+.unis a{display:block;height:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--text);font-weight:700}
+.unis a:hover{border-color:var(--accent)}
+.unis small{display:block;color:var(--muted);font-weight:400}
+.city{margin:16px 0 0;font-size:15px;color:var(--muted);font-weight:700}
+.fine{color:var(--muted);font-size:14px}
+footer{color:var(--muted);font-size:14px;padding:8px 0 48px}
+footer a{color:var(--muted)}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/#page","url":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/","name":"Kartičky z PDF a prezentací: jak si je udělat ručně i s AI · Kvizoo","description":"Jak udělat kartičky na učení z PDF, PowerPointu nebo zápisků: co má být na kartičce, kolik jich dělat a jak je nechat vygenerovat automaticky.","inLanguage":"cs","isPartOf":{"@id":"https://kvizoo.com/#web"},"breadcrumb":{"@id":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/#crumbs"},"dateModified":"2026-11-30","mainEntity":{"@id":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/#article"}},{"@type":"Article","@id":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/#article","headline":"Kartičky z PDF a prezentací","description":"Jak udělat kartičky na učení z PDF, PowerPointu nebo zápisků: co má být na kartičce, kolik jich dělat a jak je nechat vygenerovat automaticky.","inLanguage":"cs","datePublished":"2026-11-30","dateModified":"2026-11-30","author":{"@id":"https://kvizoo.com/#org","@type":"Organization","name":"Kvizoo","url":"https://kvizoo.com/"},"publisher":{"@id":"https://kvizoo.com/#org","@type":"Organization","name":"Kvizoo","url":"https://kvizoo.com/"},"image":"https://kvizoo.com/app/og.png","mainEntityOfPage":{"@id":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/#page"},"about":[{"@type":"Thing","name":"Příprava na zkoušku"},{"@id":"https://kvizoo.com/#app"}]},{"@type":"WebApplication","@id":"https://kvizoo.com/#app","name":"Kvizoo","url":"https://kvizoo.com/app/","applicationCategory":"EducationalApplication","operatingSystem":"Web","browserRequirements":"Moderní prohlížeč na mobilu nebo počítači","description":"Kvizoo je webová aplikace pro přípravu na zkoušky na vysoké škole. Nahraješ do ní slidy z přednášek (PDF, PowerPoint, Word nebo fotky zápisků) a zadáš datum zkoušky. Kvizoo z nich udělá kurz po úrovních jako v Duolingu: krátké lekce, kartičky, kvízy a zkouškové otázky, rozvržené do dnů, které do zkoušky zbývají. Co zapomínáš a v čem chybuješ, to se ti vrací k opakování.","publisher":{"@id":"https://kvizoo.com/#org","@type":"Organization","name":"Kvizoo","url":"https://kvizoo.com/"}},{"@type":"BreadcrumbList","@id":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/#crumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Kvizoo","item":"https://kvizoo.com/app/"},{"@type":"ListItem","position":2,"name":"Příprava na zkoušky","item":"https://kvizoo.com/priprava-na-zkousky/"},{"@type":"ListItem","position":3,"name":"Kartičky z PDF","item":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/"}]},{"@type":"FAQPage","@id":"https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/#faq","mainEntity":[{"@type":"Question","name":"Jak vytvořit kartičky z PDF?","acceptedAnswer":{"@type":"Answer","text":"Ručně: z každého nadpisu, definice a výčtu udělej otázku a odpověď. Automaticky: nahraj PDF do Kvizoo a kartičky se vytvoří samy, spolu s kvízy a plánem opakování do dne zkoušky."}},{"@type":"Question","name":"Jde udělat kartičky i z PowerPointu nebo z fotek zápisků?","acceptedAnswer":{"@type":"Answer","text":"Ano. Kvizoo bere PowerPoint (.pptx, .ppt), Word, text i fotky slidů nebo ručně psaných zápisků, až 20 souborů do jednoho kurzu."}},{"@type":"Question","name":"Jsou kartičky lepší než výpisky?","acceptedAnswer":{"@type":"Answer","text":"Na zapamatování ano. Výpisky čteš, kartičkami se zkoušíš, a zkoušení ukládá látku do paměti lépe než čtení. Výpisky se hodí na první pochopení látky."}},{"@type":"Question","name":"Jak často kartičky opakovat?","acceptedAnswer":{"@type":"Answer","text":"Novou kartičku druhý den, pak za pár dní, pak těsně před zkouškou. Ty, které nejdou, častěji. V Kvizoo se to hlídá samo."}},{"@type":"Question","name":"Co je Kvizoo?","acceptedAnswer":{"@type":"Answer","text":"Kvizoo je webová aplikace pro přípravu na zkoušky na vysoké škole. Nahraješ do ní slidy z přednášek (PDF, PowerPoint, Word nebo fotky zápisků) a zadáš datum zkoušky. Kvizoo z nich udělá kurz po úrovních jako v Duolingu: krátké lekce, kartičky, kvízy a zkouškové otázky, rozvržené do dnů, které do zkoušky zbývají. Co zapomínáš a v čem chybuješ, to se ti vrací k opakování."}}]}]}</script>
+</head>
+<body>
+<header class="wrap top"><a class="logo" href="/app/"><img src="/app/favicon.svg" width="32" height="32" alt="">Kvizoo</a><a class="btn sm" href="/app/">Vytvořit kurz</a></header>
+<main class="wrap">
+<nav class="crumbs" aria-label="Drobečková navigace"><a href="/app/">Kvizoo</a> › <a href="/priprava-na-zkousky/">Příprava na zkoušky</a> › <span aria-current="page">Kartičky z PDF</span></nav>
+<p class="kicker">Kartičky na učení</p>
+<h1>Kartičky z PDF a prezentací</h1>
+<p class="lead">Kartičky (flashcards) jsou nejjednodušší způsob, jak se zkoušet: na jedné straně otázka, na druhé odpověď. Výroba z dvouset slidů ale zabere hodiny. Tady je, jak je dělat dobře, a jak si je nechat udělat z PDF nebo prezentace automaticky.</p>
+<section>
+<h2>Jak vypadá dobrá kartička</h2>
+<ul>
+<li><b>Jedna kartička, jedna věc.</b> „Vyjmenuj a popiš všechny fáze mitózy“ rozděl na pět kartiček. Na dlouhé kartičky odpovíš napůl a nepoznáš, jestli je umíš.</li>
+<li><b>Otázka, ne heslo.</b> Místo „Elasticita poptávky“ napiš „Co měří cenová elasticita poptávky?“. Na otázku se dá odpovědět, na heslo jen přikývnout.</li>
+<li><b>Krátká odpověď.</b> Jedna věta nebo pár klíčových slov. Souvislosti patří do lekce nebo do zápisků.</li>
+<li><b>Tvoje materiály.</b> Kartičky ze slidů tvého přednášejícího používají jeho pojmy a jeho definice, a ty se u zkoušky počítají.</li>
+</ul>
+</section>
+<section>
+<h2>Jak udělat kartičky ze slidů ručně</h2>
+<ol class="steps">
+<li><b>Projdi slide a najdi, na co se dá zeptat</b>Nadpis, definice, výčet, vzorec, graf. Z každého jedna až tři otázky.</li>
+<li><b>Napiš otázku a odpověď</b>Na papír, do tabulky, nebo do aplikace na kartičky. Odpověď piš vlastními slovy.</li>
+<li><b>Zkoušej se a třiď</b>Odpověz zpaměti, pak otoč. Kartičky rozděl na „umím“ a „neumím“ a k druhé hromádce se vracej častěji.</li>
+</ol>
+<p>Počítej zhruba s 1–2 minutami na kartičku. Na předmět se 150 slidy to jsou klidně 4–6 hodin jen výroby, a to ses ještě nic neučil.</p>
+</section>
+<section>
+<h2>Jak udělat kartičky z PDF automaticky</h2>
+<p>Kvizoo vezme PDF, PowerPoint, Word nebo fotky zápisků a kartičky z nich vyrobí samo. Nezůstane ale u kartiček: přidá krátké lekce, kvízy a zkouškové otázky a všechno rozvrhne do dnů, které zbývají do zkoušky.</p>
+<p>Kartičky, které ti nejdou, se vracejí častěji. Když odpovíš špatně, uvidíš slide, ze kterého otázka vychází, takže si odpověď můžeš ověřit ve vlastních materiálech.</p>
+<p class="cta"><a class="btn" href="/app/">Vytvořit kurz ze slidů</a></p>
+<p class="note">PDF, PowerPoint, Word i fotky slidů nebo zápisků</p>
+</section>
+<section>
+<h2>Kolik kartiček je tak akorát</h2>
+<p>Na jednu přednášku obvykle 15–30. Méně znamená, že ti něco chybí, o hodně víc znamená, že si děláš kartičky i z drobností, na které se nikdo nezeptá.</p>
+<p>Kartičky samy nestačí na všechno. Na souvislosti a otevřené otázky potřebuješ zkusit odpověď celou napsat nebo říct. Kartičky jsou základ, <a href="/priprava-na-zkousky/kviz-z-pdf/">kvízy a zkouškové otázky</a> nadstavba.</p>
+</section>
+<section id="otazky">
+<h2>Časté otázky</h2>
+<details><summary>Jak vytvořit kartičky z PDF?</summary><p>Ručně: z každého nadpisu, definice a výčtu udělej otázku a odpověď. Automaticky: nahraj PDF do Kvizoo a kartičky se vytvoří samy, spolu s kvízy a plánem opakování do dne zkoušky.</p></details>
+<details><summary>Jde udělat kartičky i z PowerPointu nebo z fotek zápisků?</summary><p>Ano. Kvizoo bere PowerPoint (.pptx, .ppt), Word, text i fotky slidů nebo ručně psaných zápisků, až 20 souborů do jednoho kurzu.</p></details>
+<details><summary>Jsou kartičky lepší než výpisky?</summary><p>Na zapamatování ano. Výpisky čteš, kartičkami se zkoušíš, a zkoušení ukládá látku do paměti lépe než čtení. Výpisky se hodí na první pochopení látky.</p></details>
+<details><summary>Jak často kartičky opakovat?</summary><p>Novou kartičku druhý den, pak za pár dní, pak těsně před zkouškou. Ty, které nejdou, častěji. V Kvizoo se to hlídá samo.</p></details>
+<details><summary>Co je Kvizoo?</summary><p>Kvizoo je webová aplikace pro přípravu na zkoušky na vysoké škole. Nahraješ do ní slidy z přednášek (PDF, PowerPoint, Word nebo fotky zápisků) a zadáš datum zkoušky. Kvizoo z nich udělá kurz po úrovních jako v Duolingu: krátké lekce, kartičky, kvízy a zkouškové otázky, rozvržené do dnů, které do zkoušky zbývají. Co zapomínáš a v čem chybuješ, to se ti vrací k opakování.</p></details>
+</section>
+<section>
+<h2>Další návody</h2>
+<ul class="unis">
+<li><a href="/priprava-na-zkousky/kviz-z-pdf/">Kvíz z PDF<small>Vyzkoušej se ze slidů</small></a></li>
+<li><a href="/priprava-na-zkousky/opakovani-v-rozestupech/">Opakování v rozestupech<small>Spaced repetition</small></a></li>
+<li><a href="/priprava-na-zkousky/aktivni-vybavovani/">Aktivní vybavování<small>Active recall</small></a></li>
+<li><a href="/priprava-na-zkousky/anki-quizlet-chatgpt/">Anki, Quizlet, ChatGPT a Kvizoo<small>Srovnání nástrojů</small></a></li>
+</ul>
+<p class="note"><a href="/priprava-na-zkousky/">Příprava na zkoušky: všechny návody a vysoké školy</a> · <a href="/priprava-na-zkousky/jak-se-ucit-ze-slidu/">Jak se učit ze slidů z přednášek</a></p>
+</section>
+</main>
+<footer class="wrap">Kvizoo · <a href="mailto:hello@kvizoo.com">hello@kvizoo.com</a> · <a href="/app/#/terms">Podmínky</a> · <a href="/app/#/privacy">Ochrana soukromí</a></footer>
+<script src="/app/hit.js" defer></script>
+</body>
+</html>

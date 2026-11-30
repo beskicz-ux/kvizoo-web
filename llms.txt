@@ -10,6 +10,27 @@ Kvizoo (https://kvizoo.com) is a web app for university exam prep: students uplo
 - [Jak se učit ze slidů z přednášek](https://kvizoo.com/priprava-na-zkousky/jak-se-ucit-ze-slidu/): postup na zkoušku v 6 krocích, kolik slidů denně, co dělat, když je zkouška za pár dní
 - [Aplikace Kvizoo](https://kvizoo.com/app/): nahrání slidů a kurz (běží v prohlížeči, potřebuje JavaScript)
 
+## Návody
+
+- [Jak se učit na zkoušku na vysoké škole](https://kvizoo.com/priprava-na-zkousky/jak-se-ucit-na-zkousku/): Jak se efektivně učit na zkoušku na vysoké škole: zjisti, co bude, rozděl látku do dní, zkoušej se a opakuj v rozestupech. Plán krok za krokem.
+- [Jak se naučit na zkoušku za 3 dny](https://kvizoo.com/priprava-na-zkousky/zkouska-za-3-dny/): Zkouška je za 3 dny a nemáš nic? Plán po dnech: co vybrat, co vynechat, jak se zkoušet a proč nejít spát ve čtyři ráno. I verze na jeden den.
+- [Kartičky z PDF a prezentací](https://kvizoo.com/priprava-na-zkousky/karticky-z-pdf/): Jak udělat kartičky na učení z PDF, PowerPointu nebo zápisků: co má být na kartičce, kolik jich dělat a jak je nechat vygenerovat automaticky.
+- [Kvíz a test z PDF nebo prezentace](https://kvizoo.com/priprava-na-zkousky/kviz-z-pdf/): Jak si udělat kvíz nebo zkušební test z PDF, PowerPointu či zápisků. Typy otázek, na co si dát pozor a jak nechat test vygenerovat automaticky.
+- [AI na učení ke zkouškám](https://kvizoo.com/priprava-na-zkousky/ai-na-uceni/): Jak používat AI a ChatGPT při učení na zkoušku: na vysvětlování, otázky a zkoušení. Kde AI pomáhá, kde škodí a na co si dát pozor.
+- [Zkouškové období: jak si ho naplánovat](https://kvizoo.com/priprava-na-zkousky/zkouskove-obdobi/): Jak si naplánovat zkouškové období na vysoké škole: pořadí zkoušek, rozestupy mezi termíny, denní režim a co dělat, když zkoušku neuděláš.
+- [Příprava na státnice](https://kvizoo.com/priprava-na-zkousky/statnice/): Jak se připravit na státnice: kdy začít, jak zpracovat státnicové okruhy, jak se zkoušet na ústní zkoušku a co dělat poslední týden.
+- [Příprava na maturitu z vlastních zápisků](https://kvizoo.com/priprava-na-zkousky/maturita/): Jak se učit na maturitu: jak zpracovat maturitní otázky, kdy začít, jak trénovat ústní zkoušku a jak si ze zápisků udělat kartičky a kvízy.
+- [Opakování v rozestupech (spaced repetition)](https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/): Co je opakování v rozestupech, proč funguje líp než učení na poslední chvíli a jak si rozvrhnout opakování do dne zkoušky. S příkladem plánu.
+- [Aktivní vybavování (active recall)](https://kvizoo.com/priprava-na-zkousky/aktivni-vybavovani/): Co je aktivní vybavování, proč funguje líp než čtení a zvýrazňování a pět způsobů, jak ho použít při učení na zkoušku ze slidů a zápisků.
+- [Anki, Quizlet, ChatGPT nebo Kvizoo: co na zkoušku](https://kvizoo.com/priprava-na-zkousky/anki-quizlet-chatgpt/): Srovnání nástrojů na učení: Anki, Quizlet, ChatGPT a Kvizoo. Na co se který hodí, kolik práce dá příprava a co vybrat podle toho, kolik máš času.
+- [Jak se učit na zkoušku podle předmětu](https://kvizoo.com/priprava-na-zkousky/predmety/): přehled předmětů
+- [Jak se naučit na zkoušku z mikroekonomie](https://kvizoo.com/priprava-na-zkousky/predmety/mikroekonomie/): Jak se naučit mikroekonomii na zkoušku: co u ní bývá, kde se ztrácejí body, jak se učit grafy a pojmy a jak si ze slidů udělat kartičky a kvízy.
+- [Jak se naučit na zkoušku z makroekonomie](https://kvizoo.com/priprava-na-zkousky/predmety/makroekonomie/): Jak se naučit makroekonomii na zkoušku: HDP, inflace, nezaměstnanost, modely a hospodářská politika. Co se plete a jak si látku ze slidů procvičit.
+- [Jak se naučit na zkoušku ze statistiky](https://kvizoo.com/priprava-na-zkousky/predmety/statistika/): Jak se naučit statistiku na zkoušku: popisná statistika, pravděpodobnost, testování hypotéz. Co se učit nazpaměť, co počítat a jak si teorii procvičit.
+- [Jak se naučit na zkoušku z anatomie](https://kvizoo.com/priprava-na-zkousky/predmety/anatomie/): Jak se naučit anatomii na zkoušku: stovky latinských názvů, kartičky, opakování v rozestupech a jak si z přednášek udělat kvízy do dne zkoušky.
+- [Jak se naučit na zkoušku z práva](https://kvizoo.com/priprava-na-zkousky/predmety/pravo/): Jak se učit právo na zkoušku: definice, lhůty a podmínky nazpaměť, práce se zákonem a jak si ze skript a přednášek udělat kartičky a kvízy.
+- [Jak se naučit na zkoušku z účetnictví](https://kvizoo.com/priprava-na-zkousky/predmety/ucetnictvi/): Jak se naučit účetnictví na zkoušku: MD a Dal, účtová osnova, rozvaha a výsledovka. Co se učit nazpaměť, co procvičovat na příkladech.
+
 ## Vysoké školy
 
 - [Příprava na zkoušky na ZČU v Plzni](https://kvizoo.com/priprava-na-zkousky/zcu/): Západočeská univerzita v Plzni

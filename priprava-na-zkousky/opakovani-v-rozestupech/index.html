@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Written by gen-seo-pages.mjs: change it there. -->
+<title>Opakování v rozestupech (spaced repetition): jak a kdy opakovat · Kvizoo</title>
+<meta name="description" content="Co je opakování v rozestupech, proč funguje líp než učení na poslední chvíli a jak si rozvrhnout opakování do dne zkoušky. S příkladem plánu.">
+<link rel="canonical" href="https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/">
+<meta name="theme-color" content="#F5F5FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1222" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Kvizoo">
+<meta property="og:locale" content="cs_CZ">
+<meta property="og:url" content="https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/">
+<meta property="og:title" content="Opakování v rozestupech (spaced repetition): jak a kdy opakovat · Kvizoo">
+<meta property="og:description" content="Co je opakování v rozestupech, proč funguje líp než učení na poslední chvíli a jak si rozvrhnout opakování do dne zkoušky. S příkladem plánu.">
+<meta property="og:image" content="https://kvizoo.com/app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kvizoo: příprava na zkoušku ze tvých slidů">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Opakování v rozestupech (spaced repetition): jak a kdy opakovat · Kvizoo">
+<meta name="twitter:description" content="Co je opakování v rozestupech, proč funguje líp než učení na poslední chvíli a jak si rozvrhnout opakování do dne zkoušky. S příkladem plánu.">
+<meta name="twitter:image" content="https://kvizoo.com/app/og.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/app/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;600;700;800&display=swap">
+<style>
+:root{--bg:#F5F5FA;--surface:#FFFFFF;--line:#E2E3EE;--text:#161A2D;--muted:#61667D;--accent:#6C5CE7;--accent-ink:#4B3CC4;--accent-soft:#E8E5FF;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1222;--surface:#171B30;--line:#232945;--text:#EEF0FA;--muted:#959BB8;--accent:#8F83FF;--accent-ink:#C3BCFF;--accent-soft:#272450}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.6 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent-ink)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font:800 22px/1 "Bricolage Grotesque",system-ui,sans-serif;color:var(--accent);text-decoration:none}
+.btn{display:inline-block;background:var(--accent);color:#fff;font-weight:700;text-decoration:none;padding:13px 22px;border-radius:999px;line-height:1.2}
+.btn.sm{padding:9px 16px;font-size:15px}
+.crumbs{font-size:14px;color:var(--muted);margin:4px 0 0}
+.crumbs a{color:var(--muted)}
+.kicker{color:var(--muted);font-weight:600;margin:24px 0 6px}
+h1{font:800 clamp(32px,8vw,48px)/1.08 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:800 clamp(22px,5vw,28px)/1.2 "Bricolage Grotesque",system-ui,sans-serif;margin:0 0 10px}
+h3{font-size:17px;margin:14px 0 2px}
+.lead{font-size:19px;margin:0 0 20px}
+.cta{margin:0 0 8px}
+.note{color:var(--muted);font-size:14px;margin:8px 0 0}
+section{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;margin:16px 0}
+section>:last-child{margin-bottom:0}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+.tag{display:inline-block;font-size:13px;line-height:1.5;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;padding:0 8px;margin-left:6px}
+dl{margin:0}
+dt{font-weight:700;margin-top:12px}
+dd{margin:2px 0 0;color:var(--muted)}
+ol.steps{list-style:none;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding-left:44px;margin:14px 0}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);font-weight:800;display:grid;place-items:center}
+ol.steps b{display:block}
+details{border-top:1px solid var(--line);padding:12px 0}
+details:last-child{padding-bottom:0}
+summary{font-weight:700;cursor:pointer}
+details p{margin:8px 0 0}
+.unis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;list-style:none;padding:0;margin:8px 0 0}
+.unis li{margin:0}
+.unis a{display:block;height:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--text);font-weight:700}
+.unis a:hover{border-color:var(--accent)}
+.unis small{display:block;color:var(--muted);font-weight:400}
+.city{margin:16px 0 0;font-size:15px;color:var(--muted);font-weight:700}
+.fine{color:var(--muted);font-size:14px}
+footer{color:var(--muted);font-size:14px;padding:8px 0 48px}
+footer a{color:var(--muted)}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/#page","url":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/","name":"Opakování v rozestupech (spaced repetition): jak a kdy opakovat · Kvizoo","description":"Co je opakování v rozestupech, proč funguje líp než učení na poslední chvíli a jak si rozvrhnout opakování do dne zkoušky. S příkladem plánu.","inLanguage":"cs","isPartOf":{"@id":"https://kvizoo.com/#web"},"breadcrumb":{"@id":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/#crumbs"},"dateModified":"2026-11-30","mainEntity":{"@id":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/#article"}},{"@type":"Article","@id":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/#article","headline":"Opakování v rozestupech (spaced repetition)","description":"Co je opakování v rozestupech, proč funguje líp než učení na poslední chvíli a jak si rozvrhnout opakování do dne zkoušky. S příkladem plánu.","inLanguage":"cs","datePublished":"2026-11-30","dateModified":"2026-11-30","author":{"@id":"https://kvizoo.com/#org","@type":"Organization","name":"Kvizoo","url":"https://kvizoo.com/"},"publisher":{"@id":"https://kvizoo.com/#org","@type":"Organization","name":"Kvizoo","url":"https://kvizoo.com/"},"image":"https://kvizoo.com/app/og.png","mainEntityOfPage":{"@id":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/#page"},"about":[{"@type":"Thing","name":"Příprava na zkoušku"},{"@id":"https://kvizoo.com/#app"}]},{"@type":"WebApplication","@id":"https://kvizoo.com/#app","name":"Kvizoo","url":"https://kvizoo.com/app/","applicationCategory":"EducationalApplication","operatingSystem":"Web","browserRequirements":"Moderní prohlížeč na mobilu nebo počítači","description":"Kvizoo je webová aplikace pro přípravu na zkoušky na vysoké škole. Nahraješ do ní slidy z přednášek (PDF, PowerPoint, Word nebo fotky zápisků) a zadáš datum zkoušky. Kvizoo z nich udělá kurz po úrovních jako v Duolingu: krátké lekce, kartičky, kvízy a zkouškové otázky, rozvržené do dnů, které do zkoušky zbývají. Co zapomínáš a v čem chybuješ, to se ti vrací k opakování.","publisher":{"@id":"https://kvizoo.com/#org","@type":"Organization","name":"Kvizoo","url":"https://kvizoo.com/"}},{"@type":"BreadcrumbList","@id":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/#crumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Kvizoo","item":"https://kvizoo.com/app/"},{"@type":"ListItem","position":2,"name":"Příprava na zkoušky","item":"https://kvizoo.com/priprava-na-zkousky/"},{"@type":"ListItem","position":3,"name":"Opakování v rozestupech","item":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/"}]},{"@type":"FAQPage","@id":"https://kvizoo.com/priprava-na-zkousky/opakovani-v-rozestupech/#faq","mainEntity":[{"@type":"Question","name":"Co je spaced repetition?","acceptedAnswer":{"@type":"Answer","text":"Česky opakování v rozestupech. Učební technika, při které se k látce vracíš v prodlužujících se intervalech, například po 1, 3 a 7 dnech, místo abys ji opakoval mnohokrát za sebou."}},{"@type":"Question","name":"Jaké intervaly opakování jsou nejlepší?","acceptedAnswer":{"@type":"Answer","text":"Záleží na tom, za jak dlouho je zkouška. Obecně platí: první opakování do druhého dne, další intervaly prodlužuj a poslední opakování nech na den před zkouškou."}},{"@type":"Question","name":"Funguje opakování v rozestupech i týden před zkouškou?","acceptedAnswer":{"@type":"Answer","text":"Ano, jen jsou rozestupy kratší: druhý den, čtvrtý den a den před zkouškou. Pořád je to lepší než všechno v jeden večer."}},{"@type":"Question","name":"Potřebuju na to aplikaci?","acceptedAnswer":{"@type":"Answer","text":"Nepotřebuješ, stačí kartičky a tři krabičky. Aplikace ale hlídá termíny za tebe, a to je u stovek otázek hlavní důvod, proč u toho lidé vydrží."}},{"@type":"Question","name":"Co je Kvizoo?","acceptedAnswer":{"@type":"Answer","text":"Kvizoo je webová aplikace pro přípravu na zkoušky na vysoké škole. Nahraješ do ní slidy z přednášek (PDF, PowerPoint, Word nebo fotky zápisků) a zadáš datum zkoušky. Kvizoo z nich udělá kurz po úrovních jako v Duolingu: krátké lekce, kartičky, kvízy a zkouškové otázky, rozvržené do dnů, které do zkoušky zbývají. Co zapomínáš a v čem chybuješ, to se ti vrací k opakování."}}]}]}</script>
+</head>
+<body>
+<header class="wrap top"><a class="logo" href="/app/"><img src="/app/favicon.svg" width="32" height="32" alt="">Kvizoo</a><a class="btn sm" href="/app/">Vytvořit kurz</a></header>
+<main class="wrap">
+<nav class="crumbs" aria-label="Drobečková navigace"><a href="/app/">Kvizoo</a> › <a href="/priprava-na-zkousky/">Příprava na zkoušky</a> › <span aria-current="page">Opakování v rozestupech</span></nav>
+<p class="kicker">Jak funguje paměť</p>
+<h1>Opakování v rozestupech (spaced repetition)</h1>
+<p class="lead">Co se naučíš dnes, z velké části do týdne zapomeneš. Opakování v rozestupech je způsob, jak zapomínání předběhnout: vracíš se k látce ve chvíli, kdy ti začíná mizet, a pokaždé ti vydrží déle.</p>
+<section>
+<h2>Křivka zapomínání</h2>
+<p>Německý psycholog Hermann Ebbinghaus už v roce 1885 popsal, že čerstvě naučenou látku zapomínáme nejrychleji hned po učení a pak čím dál pomaleji. Každé zopakování zapomínání zpomalí.</p>
+<p>Z toho plyne praktická věc: deset opakování v jeden večer ti dá méně než čtyři opakování rozložená do dvou týdnů. Stejný čas, jiný výsledek.</p>
+</section>
+<section>
+<h2>Co říká výzkum</h2>
+<p>Rozložené učení patří k nejlépe ověřeným poznatkům o paměti. Přehled 254 studií (Cepeda a kol., 2006) potvrdil, že látka opakovaná s odstupy se pamatuje déle než stejné množství opakování v jednom kuse.</p>
+<p>Stejně to hodnotí přehled studijních technik (Dunlosky a kol., 2013): rozložené učení a zkoušení se jsou dvě techniky s nejvyšší užitečností.</p>
+</section>
+<section>
+<h2>Jak si rozestupy nastavit</h2>
+<p>Přesné intervaly nejsou věda, kterou musíš trefit na den. Důležité je, aby se prodlužovaly a aby poslední opakování bylo těsně před zkouškou.</p>
+<dl>
+<dt>Zkouška za 14 dní</dt><dd>Opakuj po 1 dni, po 3 dnech, po 7 dnech a den před zkouškou.</dd>
+<dt>Zkouška za 7 dní</dt><dd>Opakuj druhý den, čtvrtý den a den před zkouškou.</dd>
+<dt>Zkouška za 3 dny</dt><dd>Opakuj ještě ten večer, druhý den ráno a ráno před zkouškou.</dd>
+</dl>
+<p>Co ti nejde, opakuj častěji. Co umíš bez zaváhání, můžeš posunout dál.</p>
+</section>
+<section>
+<h2>Tři chyby, které rozestupy zabíjejí</h2>
+<ul>
+<li><b>Opakování čtením.</b> Rozestupy fungují, když se při opakování zkoušíš. Přečíst si slide znovu nestačí.</li>
+<li><b>Začátek příliš pozdě.</b> Když začneš tři dny před zkouškou, není kam rozestupy rozložit.</li>
+<li><b>Všechno stejně často.</b> Opakovat i to, co dávno umíš, bere čas látce, která ho potřebuje.</li>
+</ul>
+</section>
+<section>
+<h2>Proč to skoro nikdo nedělá ručně</h2>
+<p>Hlídat u dvou set otázek, kterou jsi kdy viděl a kdy ji máš vidět znovu, je účetnictví, které nikoho nebaví. Proto na to existují aplikace.</p>
+<p>Kvizoo plán rozestupů počítá samo podle data zkoušky: nová látka přibývá po úrovních a starší se vrací k opakování, častěji ta, ve které chybuješ. Nemusíš nic nastavovat. Druhá půlka úspěchu je <a href="/priprava-na-zkousky/aktivni-vybavovani/">aktivní vybavování</a>.</p>
+<p class="cta"><a class="btn" href="/app/">Vytvořit kurz ze slidů</a></p>
+<p class="note">PDF, PowerPoint, Word i fotky slidů nebo zápisků</p>
+</section>
+<section id="otazky">
+<h2>Časté otázky</h2>
+<details><summary>Co je spaced repetition?</summary><p>Česky opakování v rozestupech. Učební technika, při které se k látce vracíš v prodlužujících se intervalech, například po 1, 3 a 7 dnech, místo abys ji opakoval mnohokrát za sebou.</p></details>
+<details><summary>Jaké intervaly opakování jsou nejlepší?</summary><p>Záleží na tom, za jak dlouho je zkouška. Obecně platí: první opakování do druhého dne, další intervaly prodlužuj a poslední opakování nech na den před zkouškou.</p></details>
+<details><summary>Funguje opakování v rozestupech i týden před zkouškou?</summary><p>Ano, jen jsou rozestupy kratší: druhý den, čtvrtý den a den před zkouškou. Pořád je to lepší než všechno v jeden večer.</p></details>
+<details><summary>Potřebuju na to aplikaci?</summary><p>Nepotřebuješ, stačí kartičky a tři krabičky. Aplikace ale hlídá termíny za tebe, a to je u stovek otázek hlavní důvod, proč u toho lidé vydrží.</p></details>
+<details><summary>Co je Kvizoo?</summary><p>Kvizoo je webová aplikace pro přípravu na zkoušky na vysoké škole. Nahraješ do ní slidy z přednášek (PDF, PowerPoint, Word nebo fotky zápisků) a zadáš datum zkoušky. Kvizoo z nich udělá kurz po úrovních jako v Duolingu: krátké lekce, kartičky, kvízy a zkouškové otázky, rozvržené do dnů, které do zkoušky zbývají. Co zapomínáš a v čem chybuješ, to se ti vrací k opakování.</p></details>
+</section>
+<section>
+<h2>Další návody</h2>
+<ul class="unis">
+<li><a href="/priprava-na-zkousky/aktivni-vybavovani/">Aktivní vybavování<small>Active recall</small></a></li>
+<li><a href="/priprava-na-zkousky/karticky-z-pdf/">Kartičky z PDF<small>Ručně i automaticky</small></a></li>
+<li><a href="/priprava-na-zkousky/jak-se-ucit-na-zkousku/">Jak se učit na zkoušku<small>Postup v 6 krocích</small></a></li>
+<li><a href="/priprava-na-zkousky/anki-quizlet-chatgpt/">Anki, Quizlet, ChatGPT a Kvizoo<small>Srovnání nástrojů</small></a></li>
+</ul>
+<p class="note"><a href="/priprava-na-zkousky/">Příprava na zkoušky: všechny návody a vysoké školy</a> · <a href="/priprava-na-zkousky/jak-se-ucit-ze-slidu/">Jak se učit ze slidů z přednášek</a></p>
+</section>
+</main>
+<footer class="wrap">Kvizoo · <a href="mailto:hello@kvizoo.com">hello@kvizoo.com</a> · <a href="/app/#/terms">Podmínky</a> · <a href="/app/#/privacy">Ochrana soukromí</a></footer>
+<script src="/app/hit.js" defer></script>
+</body>
+</html>
