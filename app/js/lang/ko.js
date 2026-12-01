@@ -665,5 +665,16 @@ export default {
  "goal15": "보통",
  "goal20": "꾸준히",
  "goal30": "진지하게",
- "goal60": "올인"
+ "goal60": "올인",
+ "rdWhyFade": "{name}: {days} 동안 복습 안 함.",
+ "rdWhyLevels": "{y}개 레벨 중 {x}개 완료.",
+ "rdWhyFresh": "배운 내용이 모두 생생해요.",
+ "rdWhyNone": "첫 레벨을 끝내면 플라스크가 차기 시작해요.",
+ "rdChLine": "{x}/{y} 학습",
+ "rdNotStarted": "아직 시작 안 함",
+ "exDay0": "오늘 시험이에요. 행운을 빌어요!",
+ "exToday": "오늘 {a} / {b}",
+ "exGoalDone": "하루 목표 달성",
+ "exStreak": "연속 학습",
+ "exLast7": "최근 7일"
 };

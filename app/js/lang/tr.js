@@ -674,5 +674,16 @@ export default {
  "goal15": "Normal",
  "goal20": "İstikrarlı",
  "goal30": "Ciddi",
- "goal60": "Tam gaz"
+ "goal60": "Tam gaz",
+ "rdWhyFade": "{name}: {days} tekrarsız.",
+ "rdWhyLevels": "{y} seviyeden {x} tanesi bitti.",
+ "rdWhyFresh": "Öğrendiğin her şey taze.",
+ "rdWhyNone": "İlk seviyeni bitir, şişe dolmaya başlasın.",
+ "rdChLine": "{x}/{y} öğrenildi",
+ "rdNotStarted": "Henüz başlanmadı",
+ "exDay0": "Sınav bugün. Bol şans!",
+ "exToday": "Bugün {a} / {b}",
+ "exGoalDone": "Günlük hedef tamam",
+ "exStreak": "Çalışma serisi",
+ "exLast7": "Son 7 gün"
 };

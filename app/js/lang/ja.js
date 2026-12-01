@@ -665,5 +665,16 @@ export default {
  "goal15": "ふつう",
  "goal20": "しっかり",
  "goal30": "本気",
- "goal60": "全力"
+ "goal60": "全力",
+ "rdWhyFade": "{name}：{days}復習していません。",
+ "rdWhyLevels": "{y}レベル中{x}レベル完了。",
+ "rdWhyFresh": "覚えたことはすべて新鮮です。",
+ "rdWhyNone": "最初のレベルを終えると、フラスコが満ちはじめます。",
+ "rdChLine": "{x}/{y} 学習済み",
+ "rdNotStarted": "未着手",
+ "exDay0": "今日は試験。がんばって！",
+ "exToday": "今日 {a} / {b}",
+ "exGoalDone": "今日の目標達成",
+ "exStreak": "連続学習",
+ "exLast7": "過去7日間"
 };

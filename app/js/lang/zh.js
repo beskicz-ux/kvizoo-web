@@ -665,5 +665,16 @@ export default {
  "goal15": "常规",
  "goal20": "稳定",
  "goal30": "认真",
- "goal60": "全力以赴"
+ "goal60": "全力以赴",
+ "rdWhyFade": "{name}：已经 {days} 没复习。",
+ "rdWhyLevels": "已完成 {x}/{y} 个关卡。",
+ "rdWhyFresh": "你学过的内容都还很新鲜。",
+ "rdWhyNone": "完成第一个关卡，烧瓶就会开始装满。",
+ "rdChLine": "已学 {x}/{y}",
+ "rdNotStarted": "还没开始",
+ "exDay0": "今天考试。祝你好运！",
+ "exToday": "今天 {a} / {b}",
+ "exGoalDone": "每日目标已完成",
+ "exStreak": "连续学习",
+ "exLast7": "最近 7 天"
 };

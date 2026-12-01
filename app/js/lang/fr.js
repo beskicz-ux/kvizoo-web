@@ -683,5 +683,16 @@ export default {
  "goal15": "Normal",
  "goal20": "Régulier",
  "goal30": "Sérieux",
- "goal60": "À fond"
+ "goal60": "À fond",
+ "rdWhyFade": "{name} : {days} sans révision.",
+ "rdWhyLevels": "{x} niveaux sur {y} terminés.",
+ "rdWhyFresh": "Tout ce que tu as appris est frais.",
+ "rdWhyNone": "Termine ton premier niveau et la fiole commence à se remplir.",
+ "rdChLine": "{x}/{y} appris",
+ "rdNotStarted": "Pas encore commencé",
+ "exDay0": "Examen aujourd'hui. Bonne chance !",
+ "exToday": "Aujourd'hui {a} sur {b}",
+ "exGoalDone": "Objectif du jour atteint",
+ "exStreak": "Série d'étude",
+ "exLast7": "7 derniers jours"
 };

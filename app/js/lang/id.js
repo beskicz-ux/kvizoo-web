@@ -665,5 +665,16 @@ export default {
  "goal15": "Biasa",
  "goal20": "Tekun",
  "goal30": "Serius",
- "goal60": "Total"
+ "goal60": "Total",
+ "rdWhyFade": "{name}: {days} tanpa mengulang.",
+ "rdWhyLevels": "{x} dari {y} level selesai.",
+ "rdWhyFresh": "Semua yang sudah kamu pelajari masih segar.",
+ "rdWhyNone": "Selesaikan level pertamamu dan tabungnya mulai terisi.",
+ "rdChLine": "{x}/{y} dipelajari",
+ "rdNotStarted": "Belum dimulai",
+ "exDay0": "Ujian hari ini. Semoga sukses!",
+ "exToday": "Hari ini {a} dari {b}",
+ "exGoalDone": "Target harian tercapai",
+ "exStreak": "Rentetan belajar",
+ "exLast7": "7 hari terakhir"
 };

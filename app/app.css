@@ -1186,12 +1186,12 @@ body .pc-rest.slim .rest-bar{height:5px; margin-top:6px}
 .fl-shine{position:absolute; left:18px; top:14px; width:22px; height:10px; border-radius:50%; background:#ffffffa8; transform:rotate(-30deg)}
 .bub{position:absolute; bottom:6px; width:7px; height:7px; border-radius:50%; background:#ffffffb0; opacity:0}
 .bub.b1{left:30%} .bub.b2{left:55%; width:5px; height:5px} .bub.b3{left:70%; width:6px; height:6px}
-.hc.in .fl-liq{animation:flFill 1s cubic-bezier(.3,.8,.3,1) .15s both}
-.hc.in .fl-liq svg{animation:flWave 2.4s linear infinite}
-.hc.in .fl-liq svg.w2{animation-duration:3.6s; animation-direction:reverse}
-.hc.in .bub{animation:flBub 2.2s ease-in .9s infinite}
-.hc.in .bub.b2{animation-delay:1.5s} .hc.in .bub.b3{animation-delay:2.1s}
-.hc.in .flask{animation:flPop .5s cubic-bezier(.3,1.7,.5,1) both}
+:is(.hc.in, .dp) .fl-liq{animation:flFill 1s cubic-bezier(.3,.8,.3,1) .15s both}
+:is(.hc.in, .dp) .fl-liq svg{animation:flWave 2.4s linear infinite}
+:is(.hc.in, .dp) .fl-liq svg.w2{animation-duration:3.6s; animation-direction:reverse}
+:is(.hc.in, .dp) .bub{animation:flBub 2.2s ease-in .9s infinite}
+:is(.hc.in, .dp) .bub.b2{animation-delay:1.5s} :is(.hc.in, .dp) .bub.b3{animation-delay:2.1s}
+:is(.hc.in, .dp) .flask{animation:flPop .5s cubic-bezier(.3,1.7,.5,1) both}
 @keyframes flFill{from{height:0}}
 @keyframes flWave{to{transform:translateX(-50%)}}
 @keyframes flBub{0%{opacity:0; transform:translateY(0)} 15%{opacity:1} 100%{opacity:0; transform:translateY(-70px) translateX(4px)}}
@@ -1225,8 +1225,8 @@ body .pc-rest.slim .rest-bar{height:5px; margin-top:6px}
 .dy.ex svg{width:14px; height:14px}
 .road p{margin:10px 0 0; text-align:center; font:700 14px var(--font); color:var(--muted)}
 .road p b{font:800 15px var(--head); color:var(--text)}
-.hc.in .dy span{animation:dyIn .35s cubic-bezier(.3,1.7,.5,1) calc(.15s + var(--i) * 45ms) both}
-.hc.in .dy.now:not(.done) span{animation:dyIn .35s cubic-bezier(.3,1.7,.5,1) .15s both, dyNow 1.8s ease-in-out .8s infinite}
+:is(.hc.in, .dp) .dy span{animation:dyIn .35s cubic-bezier(.3,1.7,.5,1) calc(.15s + var(--i) * 45ms) both}
+:is(.hc.in, .dp) .dy.now:not(.done) span{animation:dyIn .35s cubic-bezier(.3,1.7,.5,1) .15s both, dyNow 1.8s ease-in-out .8s infinite}
 @keyframes dyIn{from{transform:scale(0)}}
 @keyframes dyNow{50%{box-shadow:inset 0 0 0 3px #7B6CF6, 0 0 0 5px color-mix(in srgb, #7B6CF6 30%, transparent)}}
 
@@ -1241,7 +1241,7 @@ body .pc-rest.slim .rest-bar{height:5px; margin-top:6px}
 
 @media (prefers-reduced-motion:reduce){
   .hc{transition:opacity .12s}
-  .hc.in *, .hc.in .flask{animation:none !important}
+  .hc.in *, .hc.in .flask, .dp *{animation:none !important}
 }
 
 /* ---------- landing (logged-out first page), 2026-11-15: Penny turning your stuff into a course on the left, one line and two buttons on the right ---------- */
@@ -1715,3 +1715,78 @@ body a.pc-unlock:active{transform:translateY(4px); box-shadow:0 1px 0 #4B3CC4; f
 .qz-mform .ob-in{flex:1 1 auto; min-width:0}
 .qz-plan .ob-foot .qz-mform .ld-b{width:auto; flex:none; min-height:52px; padding:0 16px; font-size:14px}
 .qz-mok{margin:14px 0 0; text-align:center; font-weight:700; line-height:1.45; text-wrap:pretty}
+
+/* Readiness and countdown as full pages on a phone (Marek, 2026-12-01). v3 from Apple's HIG after v2 felt crowded:
+   no glow, no tints; the accent only on the one prominent button and on today's bar; grouped lists from Settings;
+   a 7-day bar chart with no grid and no numbers, the daily goal as a dashed rule. */
+.dp{padding-bottom:32px}
+.dp-hero{display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; padding:24px 8px 4px}
+.dp-hero .flask, .dp-hero .cal{margin-bottom:18px}
+.dp-hero h2{font:800 28px/1.2 var(--head); margin:0; text-wrap:balance}
+.dp-hero p{margin:0; color:var(--muted); font-size:17px; line-height:1.35; max-width:30ch; text-wrap:pretty}
+.dp .flask{width:168px; height:168px}
+.dp .fl-n{font-size:40px}
+.dp .fl-shine{left:34px; top:26px; width:32px; height:14px}
+.dp .bub{width:9px; height:9px} .dp .bub.b2{width:6px; height:6px} .dp .bub.b3{width:7px; height:7px}
+.dp .cal{width:140px; height:148px}
+.dp .tr-ring{width:12px; height:24px; left:33px; top:2px; border-radius:6px}
+.dp .tr-ring.r2{left:auto; right:33px}
+.dp .tr-pg{top:12px; border-radius:22px}
+.dp .tr-pg:before{height:34px}
+.dp .tr-pg b{top:17px; font-size:62px}
+.dp .dp-go{margin-top:28px; box-sizing:border-box; text-decoration:none}
+.dp-go span{min-width:0; padding:0 16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dp .grp{margin-top:32px}
+.dp-row > div{flex:1; min-width:0}
+.dp-row b{display:block; font:700 17px var(--font); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dp-row small{display:block; margin-top:2px; color:var(--muted); font-size:13px}
+.dp-row .sv{flex:none; margin-inline-start:12px}
+.dp-foot{margin:8px 16px 0; color:var(--muted); font-size:13px; line-height:1.4; text-wrap:pretty}
+.dp-chart{padding:16px 16px 12px}
+.dp-chart > b{display:block; font:700 17px var(--font); margin-bottom:16px; font-variant-numeric:tabular-nums}
+.dp-set{margin-top:24px}
+.dpw{position:relative; display:grid; grid-template-columns:repeat(7, 1fr); gap:10px; height:140px}
+.dpw-d{display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0}
+.dpw-c{flex:1; width:100%; display:flex; align-items:flex-end; justify-content:center}
+.dpw-b{width:100%; max-width:28px; height:var(--h); border-radius:6px; background:color-mix(in srgb, var(--muted) 35%, transparent); transform-origin:bottom; animation:dpRise .6s cubic-bezier(.2,.8,.2,1) both}
+.dpw-d.now .dpw-b{background:var(--accent)}
+.dpw-d small{font:600 12px/15px var(--font); color:var(--muted); text-transform:capitalize}
+.dpw-d.now small{color:var(--text)}
+.dpw-goal{position:absolute; left:0; right:0; bottom:calc(21px + 119px * var(--g)); border-top:1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); pointer-events:none}
+@keyframes dpRise{from{transform:scaleY(0)}}
+
+/* Profile chapters: open rows, no frame, a thicker bar */
+.prof .pchs{background:none; border:0; border-radius:0; box-shadow:none; overflow:visible; display:grid; gap:16px}
+.prof .pch{padding:0; border:0}
+.prof .pch .bar{height:10px; margin-top:8px; background:color-mix(in srgb, var(--chc) 16%, var(--fill))}
+/* Profile: the overview is four tinted tiles (each its own colour, no frame) and the chapters are open rows. */
+.prof .pt{border:0; box-shadow:none; background:color-mix(in srgb, var(--tc) 13%, var(--bg)); border-radius:18px; padding:16px 14px}
+.prof .pt:nth-child(1){--tc:#22C07F} .prof .pt:nth-child(2){--tc:#FF5A47} .prof .pt:nth-child(3){--tc:#3B8BF5} .prof .pt:nth-child(4){--tc:#F5A524}
+.prof .pt span{color:color-mix(in srgb, var(--tc) 45%, var(--muted))}
+a.pt{color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent; transition:transform .12s ease}
+a.pt:active{transform:scale(.97)}
+
+/* Profile on a phone: the tutor's panel and the name line up with the tiles under them (both had the page gutter twice). */
+@media (max-width:767px){
+  .prof .prof-hero{margin:max(14px, env(safe-area-inset-top)) 0 0}
+  .prof > .prof-t{padding:18px 0 2px}
+}
+
+/* The rest of the app in the Readiness/Exam style (Marek, 2026-12-01: "apply it to the rest"). Apple HIG: grouped lists,
+   colour sparingly, short rows. The hero banners with the tutor and the map stay: that is the app's look. */
+/* Progress: the overview as Settings rows */
+.pov .srow > svg:first-child{width:30px; height:30px; flex:none}
+.pov .srow > b:first-letter, .dp-row b:first-letter{text-transform:uppercase}
+a.srow{text-decoration:none}
+/* Practice: one list instead of three framed cards with big circles */
+.prow2 .pic{width:34px; height:34px; border-radius:10px; display:grid; place-items:center; flex:none; background:var(--pc); color:#fff}
+.prow2 .pic svg{width:20px; height:20px}
+.prow2.off{cursor:default} .prow2.off .pic{opacity:.45} .prow2.off b{color:var(--muted)}
+.prow2 .pbadge{flex:none; min-width:24px; height:24px; padding:0 7px; box-sizing:border-box; border-radius:12px; display:grid; place-items:center; background:var(--wrong); color:#fff; font:800 13px var(--head)}
+/* Notes: a plain header per chapter, its sections in one grouped list */
+.nch-h{background:none; color:var(--text); box-shadow:none; border-radius:0; min-height:0; padding:0 4px; margin-bottom:8px}
+.nch-h small{color:var(--muted); opacity:1; text-transform:none; letter-spacing:0; font:600 13px var(--font)}
+.nch-h b{font:800 20px var(--head)}
+.nch-ic{display:none}
+.nlist .note{border:0; border-bottom:1px solid var(--line); border-radius:0; margin:0; box-shadow:none; background:none}
+.nlist .note:last-child{border-bottom:0}

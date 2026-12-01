@@ -692,5 +692,16 @@ export default {
  "goal15": "Normálne",
  "goal20": "Poctivo",
  "goal30": "Vážne",
- "goal60": "Naplno"
+ "goal60": "Naplno",
+ "rdWhyFade": "{name}: {days} bez opakovania.",
+ "rdWhyLevels": "Hotovo {x} z {y} úrovní.",
+ "rdWhyFresh": "Všetko, čo vieš, máš čerstvé.",
+ "rdWhyNone": "Dokonči prvú úroveň a banka sa začne plniť.",
+ "rdChLine": "{x}/{y} naučené",
+ "rdNotStarted": "Zatiaľ nezačaté",
+ "exDay0": "Test je dnes. Veľa šťastia!",
+ "exToday": "Dnes {a} z {b}",
+ "exGoalDone": "Denný cieľ splnený",
+ "exStreak": "Séria",
+ "exLast7": "Posledných 7 dní"
 };

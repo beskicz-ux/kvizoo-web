@@ -101,9 +101,8 @@ const levelRing = (p, [fw, fh, lip]) => {
   const d = `M${cx} ${cy - ry}A${rx} ${ry} 0 1 1 ${cx} ${cy + ry}A${rx} ${ry} 0 1 1 ${cx} ${cy - ry}`;
   return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t"/>${p > 0 ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${Math.max(4, p)} 100"/>` : ""}</svg>`;
 };
-function readiness() {
+function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
-  const now = Date.now();
   return Math.round(ls.reduce((a, l) => { const last = lastReview(l); return a + lessonPct(l) * (last ? Math.pow(.5, Math.max(0, now - last) / (7 * DAY)) : 0); }, 0) / ls.length * 100);
 }
 
@@ -275,6 +274,8 @@ export async function courseRoute(parts, nav, render) {
   if (sub === "notes") return viewNotes(arg);
   if (sub === "practice") return viewPractice();
   if (sub === "progress") return viewProfile();
+  if (sub === "ready") return viewReady();
+  if (sub === "exam") return viewExam();
   if (sub === "settings") return viewSettings();
   if (sub === "contact") return viewContact();
   if (sub === "voice") return viewVoice({ token: TOKEN, art: tutorArt(curTutor(), "bob"), topbar: "", onOut: () => { store.del("session"); nav("#/login"); } });
@@ -288,12 +289,12 @@ let ctx = null;
 const TAB_COL = { home: "var(--accent)", notes: "var(--accent)", review: "var(--accent)", progress: "var(--accent)", more: "var(--accent)" }; // one selected colour for every tab
 function setTabs(slug, sub) {
   const n = $("#nav");
-  const show = !sub || ["notes", "practice", "progress", "settings", "contact"].includes(sub);
+  const show = !sub || ["notes", "practice", "progress", "ready", "exam", "settings", "contact"].includes(sub);
   n.hidden = !show; document.body.classList.toggle("has-tabs", show);
   // the app's name above the menu; CSS shows it from 768px up, where the tab bar is a rail on the left (Marek, 2026-11-17)
   if (!$(".nav-brand", n)) $(".nav-in", n).insertAdjacentHTML("afterbegin", `<b class="nav-brand"></b>`);
   $(".nav-brand", n).textContent = t("brand");
-  const on = { "": "home", notes: "notes", practice: "review", progress: "progress", settings: "more", contact: "more" }[sub || ""];
+  const on = { "": "home", notes: "notes", practice: "review", progress: "progress", ready: "progress", exam: "progress", settings: "more", contact: "more" }[sub || ""];
   $$("a", n).forEach(a => {
     const k = a.dataset.k;
     // More (like Duolingo's): settings, contact and log out live here, not on the progress page (Marek, 2026-11-12)
@@ -395,8 +396,8 @@ const courseTitle = () => C.meta.subject || C.meta.title || "P";
 function topbar() {
   const left = daysToExam(), r = readiness(), title = C.meta.subject || C.meta.title || "";
   return `<header class="tb"><button class="subj" title="${esc(title)}">${courseSq(SLUG, title || "P")}<b>${esc(shortSubj(title))}</b>${CHEV_DOWN}</button>
-    <div class="mets"><a class="met ready" href="#/s/${SLUG}/progress" aria-label="${t("readinessTitle")}: ${r} %">${ringIcon(r)}<span>${r} %</span></a>
-    ${left == null ? "" : `<a class="met" href="#/s/${SLUG}/progress" aria-label="${esc(daysTxt(Math.max(0, left)))} ${t("toExam")}">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${esc(daysTxt(Math.max(0, left)))}</span></a>`}</div></header>`;
+    <div class="mets"><a class="met ready" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "ready"}" aria-label="${t("readinessTitle")}: ${r} %">${ringIcon(r)}<span>${r} %</span></a>
+    ${left == null ? "" : `<a class="met" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "exam"}" aria-label="${esc(daysTxt(Math.max(0, left)))} ${t("toExam")}">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${esc(daysTxt(Math.max(0, left)))}</span></a>`}</div></header>`;
 }
 // The subject switcher: every course of the account, the current one ticked, and + New subject.
 // The account's list is fetched when the top bar is drawn and kept, so the sheet opens complete (no row popping in later);
@@ -787,7 +788,7 @@ function viewNotes(arg) {
     const lockRows = locked.map(l => `<a class="note nlk" href="#/unlock"><span class="nn">${LOCK_IC}</span><b>${esc(l.title)}</b><i class="nlk-go">${t("notesUnlock")}</i></a>`).join("");
     const empty = !secs.length && !locked.length ? `<p class="note-empty">${t("notesEmpty")}</p>` : "";
     const line = secs.length ? ` · <span class="nr">${t("notesRead", { x: nRead, y: secs.length })}</span>` : "";
-    return `<section class="nch" id="nch${ui}" style="--chc:${col}"><div class="nch-h"><div><small>${t("chapter", { n: ui + 1 })}${line}</small><b>${esc(u.title)}</b></div><span class="nch-ic">${NOTES_ICON}</span></div>${rows}${lockRows}${empty}</section>`;
+    return `<section class="nch" id="nch${ui}" style="--chc:${col}"><div class="nch-h"><div><small>${t("chapter", { n: ui + 1 })}${line}</small><b>${esc(u.title)}</b></div><span class="nch-ic">${NOTES_ICON}</span></div>${rows || lockRows ? `<div class="sgrp nlist">${rows}${lockRows}</div>` : ""}${empty}</section>`;
   }).join("");
   const banner = `<div class="banner c-blue nbanner"><div class="t"><h2>${t("notesTitle")}</h2><p>${t("notesBanner")}</p>${all ? `<span class="nb-count">${t("notesRead", { x: read, y: all })}</span>` : ""}</div><div class="art">${tutorArt(curTutor())}</div><i class="arc"></i><i class="cloud"></i></div>`;
   view().innerHTML = framed("notes", `${topbar()}<div class="pg notes-pg">${banner}${C.units.length ? chapters : `<p class="note-empty">${t("notesNone")}</p>`}</div>`);
@@ -1113,13 +1114,14 @@ function viewPractice() {
   const due = dueIds().length, mis = mistakeIds().length, seen = Object.keys(S.cards).length + Object.keys(S.q).length, mixN = Math.min(seen, ROUND);
   const go = kind => `#/s/${SLUG}/review/${kind}`;
   // Outlined rows (2px edge, title, subtitle, an illustration bleeding off the right edge), like a calm list rather than coloured blocks.
-  const row = (href, c, icon, title, sub, badge) => `<a class="prow ${c} ${href ? "" : "off"}" ${href ? `href="${href}"` : `aria-disabled="true"`}><div class="t"><b>${title}</b><span>${sub}</span></div>${badge ? `<span class="badge">${badge}</span>` : ""}<div class="ill" aria-hidden="true"><i></i><i></i>${icon}</div></a>`;
+  // one grouped list (Apple HIG), a small icon on each row, the count of mistakes as a badge
+  const row = (href, c, icon, title, sub, badge) => `<${href ? `a href="${href}"` : `div aria-disabled="true"`} class="srow dp-row prow2 ${c}${href ? "" : " off"}"><span class="pic">${icon}</span><div><b>${title}</b><small>${sub}</small></div>${badge ? `<span class="pbadge">${badge}</span>` : ""}${href ? CHEV : ""}</${href ? "a" : "div"}>`;
   // The hero offers the one best next step: due flashcards, else a quick quiz.
   const [heroHref, heroLabel] = due ? [go("due"), `${t("pracCards")} · ${due}`] : mixN ? [go("mix"), t("pracQuiz")] : ["", ""];
   view().innerHTML = framed("practice", `${topbar()}<div class="pg prac">
     <div class="banner c-purple"><div class="t"><h2>${t("pracTitle")}</h2><p>${t("pracBanner")}</p>${heroHref ? `<a class="hero-go" href="${heroHref}">${esc(heroLabel)}</a>` : ""}</div><div class="art">${tutorArt(curTutor())}</div><i class="arc"></i><i class="cloud"></i></div>
     <h2 class="sec">${t("pracAll")}</h2>
-    <div class="prows">
+    <div class="sgrp">
       ${row(due ? go("due") : "", "c-purple", HUB.cards, t("pracCards"), due ? pl("due", due) : t("pracCardsNone"))}
       ${row(mixN ? go("mix") : "", "c-blue", HUB.bolt, t("pracQuiz"), mixN ? pl("quizQs", mixN) : t("pracEmpty"))}
       ${row(mis ? go("mistakes") : "", "c-red", HUB.target, t("pracMistakes"), mis ? t("pracMistakesSub") : t("pracNoMistakes"), mis || "")}
@@ -1140,15 +1142,76 @@ function viewProfile() {
   const ls = allLessons(), done = ls.filter(l => lessonPct(l) >= 1).length, left = daysToExam(), r = readiness();
   const name = store.get("name", "") || t("student"), tu = curTutor();
   const tutorLine = lang() === "cs" ? tutorWith(tu) : t("withTutor", { name: tutorOf(tu).name });
-  const tile = (icon, v, label) => `<div class="pt">${icon}<div><b>${esc(v)}</b><span>${esc(label)}</span></div></div>`;
+  // Settings-style rows (Apple HIG: grouped lists, colour sparingly), not four tinted tiles
+  const ov = (icon, label, v, to) => to ? `<a class="srow" href="#/s/${SLUG}/${to}">${icon}<b>${esc(label)}</b><span class="sv">${esc(v)}</span>${CHEV}</a>` : `<div class="srow static">${icon}<b>${esc(label)}</b><span class="sv">${esc(v)}</span></div>`;
   view().innerHTML = framed("progress", `<div class="prof"><div class="prof-hero"><i class="pb1"></i><i class="pb2"></i><i class="pb3"></i>
       <div class="prof-art">${tutorArt(tu)}</div></div>
-    <div class="prof-t"><h1>${esc(name)}</h1><p>${esc(C.meta.subject || C.meta.title || "")} · ${esc(tutorLine)}</p>${examDate() ? `<p class="prof-meta">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${t("exam")}: ${esc(fmtDay(examDate()))}</span></p>` : ""}</div>
-    <div class="pg"><h2 class="grp">${t("profOverview")}</h2><div class="ptiles">
-      ${tile(ringIcon(r, 34), r + " %", t("readiness"))}${tile(calIcon(examDate() ? new Date(examDate() + "T12:00").getDate() : ""), left == null ? "–" : daysTxt(Math.max(0, left)), t("toExam"))}
-      ${tile(doneIcon, `${done}/${ls.length}`, t("profLevels"))}${tile(timeIcon, studyTime(totalMs()), t("profTime"))}</div>
-    <h2 class="grp">${t("profChapters")}</h2><div class="pchs">${C.units.map((u, ui) => { const its = u.lessons.flatMap(l => l.items), p = its.length ? Math.round(its.filter(mastered).length / its.length * 100) : 0; return `<div class="pch" style="--chc:${chapterColour(ui)}"><span class="sq">${ui + 1}</span><div><b>${esc(u.title)}</b><div class="bar"><i style="width:${p}%"></i></div></div><em>${p} %</em></div>`; }).join("")}</div></div></div>`);
+    <div class="prof-t"><h1>${esc(name)}</h1><p>${esc(C.meta.subject || C.meta.title || "")} · ${esc(tutorLine)}</p></div>
+    <div class="pg"><h2 class="grp">${t("profOverview")}</h2><div class="sgrp pov">
+      ${ov(ringIcon(r, 30), t("readinessTitle"), r + " %", "ready")}${ov(calIcon(), t("exam"), left == null ? "–" : daysTxt(Math.max(0, left)), left == null ? "" : "exam")}
+      ${ov(doneIcon, t("profLevels"), `${done}/${ls.length}`)}${ov(timeIcon, t("profTime"), studyTime(totalMs()))}</div>
+    <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${chapRows(ui => { const its = C.units[ui].lessons.flatMap(l => l.items); return its.length ? Math.round(its.filter(mastered).length / its.length * 100) : 0; })}</div></div></div>`);
   bindTopbar();
+}
+
+/* ---------- readiness and countdown: full pages (on a phone the top bar opens these; Marek, 2026-12-01) ----------
+   v3, after Marek found v2 crowded: built only from Apple's HIG. Colour sparingly (the accent only on the one prominent button
+   and today's bar), one summary sentence under the picture (Weather), one prominent full-width button with a verb, grouped
+   lists with short rows and a footer, a small 7-day bar chart without grid or numbers, today highlighted. */
+const dpHead = title => `<header class="set-h"><a class="set-x" href="#/s/${SLUG}" aria-label="${t("close")}">${CLOSE}</a><h1>${esc(title)}</h1><span></span></header>`;
+// the one thing to do next, named: due cards first, then the next unfinished level, else a mixed quiz
+function nextTask() {
+  if (dueIds().length) return [`#/s/${SLUG}/review/due`, t("taskCards")];
+  const l = openLessons().find(l => lessonPct(l) < 1);
+  if (l) return [`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, t("taskLearn", { name: l.title })];
+  return [`#/s/${SLUG}/review/mix`, t("taskMix")];
+}
+const dpGo = () => { const [href, label] = nextTask(); return `<a class="btn-p dp-go" href="${href}"><span>${esc(label)}</span></a>`; };
+// a chapter as a list row: name, how much is learned, a percent on the right
+const chapRows = pct => C.units.map((u, ui) => {
+  const ci = u.lessons.flatMap(l => l.items), m = ci.filter(mastered).length;
+  return `<div class="srow static dp-row"><div><b>${esc(u.title)}</b><small>${esc(m ? t("rdChLine", { x: m, y: ci.length }) : t("rdNotStarted"))}</small></div><span class="sv">${pct(ui)} %</span></div>`;
+}).join("");
+function viewReady() {
+  const r = readiness(), ls = allLessons(), done = ls.filter(l => lessonPct(l) >= 1).length, now = Date.now();
+  const wave = "M0 6 Q 12.5 0 25 6 T 50 6 T 75 6 T 100 6 T 125 6 T 150 6 T 175 6 T 200 6 V 120 H 0 Z";
+  const started = ls.filter(l => lessonPct(l) > 0 && lastReview(l)), age = l => (now - lastReview(l)) / DAY;
+  // one sentence: the level losing the most to time, else what's left to learn, else all fresh
+  const stale = started.filter(l => age(l) >= 4).sort((a, b) => lessonPct(b) * age(b) - lessonPct(a) * age(a))[0];
+  const why = !started.length ? t("rdWhyNone") : stale ? t("rdWhyFade", { name: stale.title, days: daysTxt(Math.floor(age(stale))) })
+    : done < ls.length ? t("rdWhyLevels", { x: done, y: ls.length }) : t("rdWhyFresh");
+  const rows = chapRows(chapterReady);
+  view().innerHTML = `<div class="set dp">${dpHead(t("readinessTitle"))}
+    <section class="dp-hero"><div class="flask" style="--lvl:${Math.max(3, r)}%" aria-hidden="true"><i class="fl-liq"><svg viewBox="0 0 200 120" preserveAspectRatio="none"><path d="${wave}"/></svg><svg class="w2" viewBox="0 0 200 120" preserveAspectRatio="none"><path d="${wave}"/></svg></i>
+        <i class="bub b1"></i><i class="bub b2"></i><i class="bub b3"></i><i class="fl-shine"></i><b class="fl-n" data-to="${r}">0 %</b></div>
+      <p>${esc(why)}</p></section>
+    ${dpGo()}
+    <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${rows}</div>
+    <p class="dp-foot">${t("popReadySub")}</p></div>`;
+  countUp(view());
+}
+function viewExam() {
+  const ex = examDate(); if (!ex) return ctx.nav(`#/s/${SLUG}/progress`);
+  const left = Math.max(0, daysToExam()), now = today(), goal = STUDENT?.minutes || 0;
+  const tmp = document.createElement("div"); tmp.innerHTML = popHtml("exam");
+  const cal = tmp.querySelector(".cal").outerHTML;
+  const msOn = d => S.done[d]?.ms || 0, todayMs = msOn(now), met = goal && todayMs >= goal * 60000;
+  // the last 7 days: grey bars, today in the accent, the daily goal as a dashed rule
+  const wk = [...Array(7)].map((_, i) => addDays(now, i - 6)), mins = wk.map(d => msOn(d) / 60000), top = Math.max(goal, ...mins, 1);
+  const bars = wk.map((d, i) => `<div class="dpw-d${d === now ? " now" : ""}"><span class="dpw-c"><span class="dpw-b" style="--h:${mins[i] ? Math.max(3, mins[i] / top * 100) : 0}%"></span></span><small>${esc(wd(d))}</small></div>`).join("");
+  const head = goal ? (met ? t("exGoalDone") : t("exToday", { a: studyTime(todayMs), b: t("timeM", { m: goal }) })) : studyTime(todayMs);
+  const cur = studyStreak();
+  view().innerHTML = `<div class="set dp">${dpHead(t("exam"))}
+    <section class="dp-hero">${cal}<h2>${left ? `${esc(daysTxt(left))} ${t("toExam")}` : t("exDay0")}</h2><p>${esc(fmtDay(ex))}</p></section>
+    ${dpGo()}
+    <h2 class="grp">${t("exLast7")}</h2>
+    <div class="sgrp dp-chart"><b>${esc(head)}</b><div class="dpw"${goal ? ` style="--g:${(goal / top).toFixed(3)}"` : ""}>${goal ? `<i class="dpw-goal"></i>` : ""}${bars}</div></div>
+    <div class="sgrp dp-set"><div class="srow static"><b>${t("exStreak")}</b><span class="sv">${esc(daysTxt(cur))}</span></div>
+      <button class="srow" id="dpGoal"><b>${t("setGoal")}</b><span class="sv">${goal ? t("timeM", { m: goal }) : ""}</span>${CHEV}</button>
+      <button class="srow" id="dpDate"><b>${t("setDate")}</b><span class="sv">${esc(fmtDay(ex))}</span>${CHEV}</button></div></div>`;
+  $("#dpDate").onclick = () => dateSheet(viewExam);
+  $("#dpGoal").onclick = () => goalSheet(viewExam);
+  countDown(view());
 }
 
 /* ---------- settings: full screen, closes with X ---------- */
@@ -1253,11 +1316,11 @@ async function saveStudent(fields) {
   catch (e) { toast(errText(e.code)); return false; }
 }
 // The same month calendar as the setup's date step.
-function dateSheet() {
+function dateSheet(after = viewSettings) {
   const s = sheet(`<h2 class="sh-h">${t("setDate")}</h2>${calHtml()}<div id="calPlan" aria-live="polite"></div><button class="btn-p" id="shSave" disabled>${t("save")}</button>`);
   const pages = allLessons().reduce((a, l) => a + l.items.length, 0) / 3;
   const cal = bindCal(examDate(), (n, iso) => { $("#calPlan").innerHTML = planHtml(n, iso, pages); $("#shSave").disabled = !iso || iso === examDate(); });
-  $("#shSave").onclick = async () => { const iso = cal.get(); if (iso && await saveStudent({ examDate: iso })) { s.close(); viewSettings(); } };
+  $("#shSave").onclick = async () => { const iso = cal.get(); if (iso && await saveStudent({ examDate: iso })) { s.close(); after(); } };
 }
 // Daily reminder: "On · 18:00" or "Off". On means this browser holds a push subscription; pc-api keeps the matching row.
 async function remindShow() {
@@ -1282,13 +1345,13 @@ async function remindToggle() {
 // The only daily goals there are (Marek 2026-11-11). Older picks like 45 or 90 show as the nearest.
 export const GOALS = [10, 15, 20, 30, 60];
 export const snapGoal = m => GOALS.reduce((a, g) => Math.abs(g - m) < Math.abs(a - m) ? g : a, GOALS[0]);
-function goalSheet() {
+function goalSheet(after = viewSettings) {
   const cur = snapGoal(STUDENT?.minutes || 20);
   // One clean list, one tap saves: a name for the pace on the left, the minutes on the right.
   const s = sheet(`<h2 class="sh-h">${t("goalTitle")}</h2><div class="goals">${GOALS.map(m => `<button class="goal ${m === cur ? "on" : ""}" data-m="${m}"><b>${t("goal" + m)}</b><span>${t("timeM", { m })}</span></button>`).join("")}</div>`);
   $$("[data-m]", s.el).forEach(b => b.onclick = async () => {
     $$("[data-m]", s.el).forEach(x => x.classList.toggle("on", x === b));
-    if (await saveStudent({ minutes: +b.dataset.m })) { s.close(); viewSettings(); }
+    if (await saveStudent({ minutes: +b.dataset.m })) { s.close(); after(); }
   });
 }
 function tutorSheet() {

@@ -665,5 +665,16 @@ export default {
  "goal15": "Bình thường",
  "goal20": "Đều đặn",
  "goal30": "Nghiêm túc",
- "goal60": "Hết mình"
+ "goal60": "Hết mình",
+ "rdWhyFade": "{name}: {days} chưa ôn.",
+ "rdWhyLevels": "Đã xong {x}/{y} cấp độ.",
+ "rdWhyFresh": "Mọi thứ bạn đã học đều còn mới.",
+ "rdWhyNone": "Hoàn thành cấp độ đầu tiên và bình sẽ bắt đầu đầy lên.",
+ "rdChLine": "{x}/{y} đã học",
+ "rdNotStarted": "Chưa bắt đầu",
+ "exDay0": "Hôm nay thi rồi. Chúc may mắn!",
+ "exToday": "Hôm nay {a} / {b}",
+ "exGoalDone": "Đã đạt mục tiêu ngày",
+ "exStreak": "Chuỗi ngày học",
+ "exLast7": "7 ngày qua"
 };
