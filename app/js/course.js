@@ -1,16 +1,19 @@
 // The course itself: the map, notes, review, the profile with settings, the lesson players and sync.
-import { $, $$, view, esc, store, api, today, addDays, shuffle, pick, norm, md, mdi, sfx, confetti, toast, ic } from "./util.js";
+import { $, $$, view, esc, store, api, today, addDays, shuffle, pick, norm, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
+import { levelFinished } from "./native.js";
 import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, studyTime, courseLang } from "./i18n.js";
 import { ham, teacher } from "./art.js";
 import { mergeState, defaults } from "./merge.js";
 import { daysBetween } from "./forecast.js";
 import { viewVoice } from "./voice.js";
+import { widgetSync, widgetOnOpen, widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { slideRef } from "./slides.js";
 import { mix, chapterColour, TAB_ICONS, PRAC_ICONS, ringIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LEVEL_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme } from "./ui.js";
 import { phaseOf, iconFor, barTarget, phaseStart, stageText } from "./build.js";
 import { calHtml, bindCal, planHtml, carouselHtml, bindCarousel, startNewSubject } from "./app.js";
-import { pushSupported, pushState, askPush, current, sendSub, turnOff, saveText, remindTime } from "./push.js";
+import { iapAvailable, iapRestore, iapListen } from "./iap.js";
+import { pushSupported, pushState, askPush, current, sendSub, turnOff, saveText, remindTime, isApp, appRemindSupported, appRemindState, appRemindOnNow, appRemindPlan, appRemindOn, appRemindOff } from "./push.js";
 
 const DAY = 86400000;
 export const TUTORS = [
@@ -32,6 +35,12 @@ export function tutorArt(id, cls = "", mood = "open") {
 
 /* ---------- state ---------- */
 let ACCESS = { paid: true, building: false, status: "ready" }, restTimer = null;
+// Apple 3.1.1 (2026-12-02): in the iPhone app plans are sold only through In-App Purchase (iap.js). The buy UI (Unlock,
+// the store) shows there only when the App Store answers with our products (APP_IAP); without it a locked lesson is just
+// locked. A plan bought on the web still opens everything (3.1.3(b)), so a student with a running plan keeps the way to open
+// a course with it (APP_PLAN).
+let APP_PLAN = false, APP_IAP = false;
+const sells = () => !isApp() || APP_PLAN || APP_IAP;
 let TAPPED = null; // the locked lesson the student tapped, so the store can name it
 let C = null, SLUG = null, STUDENT = null, S = defaults(), ITEM = {}, LESSON = {}, TOKEN = null;
 const lsKey = () => "progress." + SLUG;
@@ -88,6 +97,10 @@ const allLessons = () => C.units.flatMap(u => u.lessons);
 const openLessons = () => allLessons().filter(l => !l.locked);
 const lockedCount = () => allLessons().length - openLessons().length;
 const lastReview = l => Math.max(0, ...l.items.map(it => Math.max(S.cards[it.id]?.last || 0, S.q[it.id]?.last || 0)), S.lessons[l.id]?.ts || 0);
+// The iPhone widget (widget.js): raw [mastered share, last review] per lesson, so it can redo readiness() itself.
+let widgetOpenOn = false;
+const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, examDate: examDate(), lessons: allLessons().map(l => [Math.round(lessonPct(l) * 1000) / 1000, lastReview(l)]), firstDay: Object.keys(S.done).sort()[0] || null });
+  if (!widgetOpenOn) { widgetOpenOn = true; widgetOnOpen(() => { ctx?.nav(`#/s/${SLUG}/settings`); setTimeout(() => dateSheet(), 400); }); } };
 // Readiness: the average over every topic of how much is mastered; a topic's score halves for each 7 days since it was last reviewed.
 // One level's readiness, 0-100: how much of it is mastered, halving for each 7 days since it was last practised.
 const lessonReady = l => { const last = lastReview(l); return Math.round(lessonPct(l) * (last ? Math.pow(.5, Math.max(0, Date.now() - last) / (7 * DAY)) : 0) * 100); };
@@ -244,7 +257,10 @@ async function loadCourse(slug) {
   if (sess.slug !== slug) throw Object.assign(new Error("no_session"), { status: 401 });
   TOKEN = sess.token;
   if (C && SLUG === slug) return;
-  const [r, voice] = await Promise.all([api("course", { session: TOKEN }), api("voice_status", { session: TOKEN }).catch(() => null)]);
+  const [r, voice, st] = await Promise.all([api("course", { session: TOKEN }), api("voice_status", { session: TOKEN }).catch(() => null), isApp() ? api("status", { session: TOKEN }).catch(() => null) : null]);
+  APP_PLAN = !!st?.pro?.active;
+  APP_IAP = isApp() && await iapAvailable();
+  if (APP_IAP) iapListen(() => TOKEN, pro => { if (pro?.active && !ACCESS.paid) resetCourse(); });
   const cr = await fetch(r.url);
   if (!cr.ok) throw new Error("server");
   C = await cr.json(); SLUG = slug; STUDENT = r.student; ACCESS = r.access || { paid: true, building: false, status: "ready" };
@@ -255,6 +271,7 @@ async function loadCourse(slug) {
   TAGS = lessonTags();
   S = Object.assign(defaults(), store.get(lsKey(), {}));
   await SYNC.pull();
+  appRemindPlan(remindPlan());
 }
 export async function courseRoute(parts, nav, render) {
   const [slug, sub, arg] = parts;
@@ -269,6 +286,7 @@ export async function courseRoute(parts, nav, render) {
     return;
   }
   ctx = { nav, render, slug };
+  pushWidget();
   setTabs(slug, sub);
   if (!sub) return viewMap();
   if (sub === "notes") return viewNotes(arg);
@@ -278,7 +296,7 @@ export async function courseRoute(parts, nav, render) {
   if (sub === "exam") return viewExam();
   if (sub === "settings") return viewSettings();
   if (sub === "contact") return viewContact();
-  if (sub === "voice") return viewVoice({ token: TOKEN, art: tutorArt(curTutor(), "bob"), topbar: "", onOut: () => { store.del("session"); nav("#/login"); } });
+  if (sub === "voice") return viewVoice({ token: TOKEN, art: tutorArt(curTutor(), "bob"), topbar: "", onOut: () => { store.del("session"); widgetClear(); nav("#/login"); } });
   if (sub === "lesson") return startLesson(arg === "first" ? openLessons()[0]?.id ?? arg : arg); // "first": the ready screen's button
   if (sub === "test") return startTest(+arg);
   if (sub === "gold") return startGold(arg);
@@ -353,7 +371,9 @@ function viewContact() {
     <input type="file" id="fbFile" accept="image/*" hidden>
     <div class="fb-pic" id="fbPic"></div>
     <button class="btn-t fb-add" id="fbAdd">＋ ${t("fbImg")}</button>
-    <button class="btn-p" id="fbSend">${t("fbSend")}</button>${ask ? `<a class="btn-t" href="#/s/${SLUG}">${t("fbSkip")}</a>` : ""}</div>`;
+    <button class="btn-p" id="fbSend">${t("fbSend")}</button>${ask ? `<a class="btn-t" href="#/s/${SLUG}">${t("fbSkip")}</a>` : `<p class="fb-mail" id="fbMail" hidden><a></a></p>`}</div>`;
+  // Support by e-mail too (Apple 1.5, 2026-12-02): the operator's address from store.config.json, as in the site's footer.
+  fetch("store.config.json").then(r => r.json()).then(c => { const el = $("#fbMail"), m = c.operator?.email; if (!el || !m) return; const a = el.firstChild; a.href = `mailto:${m}`; a.textContent = m; el.hidden = false; }).catch(() => { });
   FB_WHERE = "contact";
   const ta = $("#fbText"), go = $("#fbSend"), file = $("#fbFile"), pic = $("#fbPic"), add = $("#fbAdd");
   const draw = () => { pic.innerHTML = img ? `<img src="${img}" alt=""><button class="fb-rm" aria-label="${t("close")}">${CLOSE}</button>` : ""; add.hidden = !!img; const x = pic.querySelector(".fb-rm"); if (x) x.onclick = () => { img = ""; draw(); }; };
@@ -376,7 +396,7 @@ async function shrinkImage(f) {
 async function logOut() {
   if (!confirm(t("setLogoutQ"))) return;
   await SYNC.push();
-  ["session", "code", "readySeen", "email", "name", lsKey()].forEach(k => store.del(k)); TOKEN = null; resetCourse();
+  ["session", "code", "readySeen", "email", "name", lsKey()].forEach(k => store.del(k)); TOKEN = null; resetCourse(); widgetClear();
   location.hash = "#/";
 }
 // The subject's name on the top bar, kept short so the button is always the same size: no "(…)" and no ": detail".
@@ -655,7 +675,7 @@ function viewMap() {
   });
   // What the map leaves off: the other locked lessons, and the slides a free start didn't read yet. Taps go to the store (PRO or MAX).
   const hidden = cut ? allLessons().filter(l => l.locked).length - GRAY_SHOWN : 0, more = ACCESS.paid ? 0 : C.meta?.morePages || 0;
-  if (hidden > 0 || more > 0) {
+  if ((hidden > 0 || more > 0) && sells()) {
     out += `<a class="mmore" href="#/unlock" style="top:${y}px;left:${CX}px"><i class="ul-ic">${ic.lock}</i><span><b>${esc(hidden > 0 ? t("mapMore", { x: lessonCount(hidden) }) : t("mapMoreSlidesOnly", { p: pl("pages", more) }))}</b>${hidden > 0 && more > 0 ? `<small>${esc(t("mapMoreSlides", { p: pl("pages", more) }))}</small>` : ""}<em>${t("mapMoreGo")}</em></span><i class="ul-go">${CHEV}</i></a>`;
     y += 150;
   }
@@ -684,7 +704,7 @@ function viewMap() {
   window.onscroll = onScroll;
   $$("[data-lesson],[data-test]", mw).forEach(b => b.onclick = () => {
     const st = b.dataset.state;
-    if (st === "paywall") { TAPPED = b.dataset.lesson ?? null; return ACCESS.paid ? toast(t(ACCESS.status === "failed" ? "restFailed" : "restBuilding")) : ctx.nav("#/unlock"); }
+    if (st === "paywall") { TAPPED = b.dataset.lesson ?? null; return ACCESS.paid ? toast(t(ACCESS.status === "failed" ? "restFailed" : "restBuilding")) : sells() ? ctx.nav("#/unlock") : toast(t("lockedApp")); }
     if (st === "next") return toast(t(b.dataset.test != null ? "testLocked" : "levelLocked"));
     if (st === "gold") return goldSheet(b.dataset.lesson, b.dataset.test);
     ctx.nav(b.dataset.test != null ? `#/s/${SLUG}/test/${b.dataset.test}` : `#/s/${SLUG}/lesson/${b.dataset.lesson}`);
@@ -713,7 +733,7 @@ function sidePanel(locked, page = "map") {
 const UL_LOCK = `<svg viewBox="0 0 40 40" aria-hidden="true"><g class="ul-sh"><path d="M13 23v-9.5a7 7 0 0 1 14 0V23" fill="none" stroke="#FFE9A8" stroke-width="4.5" stroke-linecap="round"/></g><rect x="7" y="18.5" width="26" height="19" rx="6" fill="#E0A410"/><rect x="7" y="16.5" width="26" height="19" rx="6" fill="#FFC531"/><circle cx="20" cy="24.5" r="2.8" fill="#7A4F00"/><path d="M20 25.5V30" stroke="#7A4F00" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 function unlockCard(locked) {
   if (!locked) return "";
-  if (!ACCESS.paid) return `<a class="pc-unlock" href="#/unlock"><i class="ul-bubs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i><i class="ul-ic">${UL_LOCK}</i><div><b>${t("unlockCard")}</b><span>${t("unlockCardSub").replace("%", locked)}</span></div><i class="ul-go">${CHEV}</i></a>`;
+  if (!ACCESS.paid) return !sells() ? "" : `<a class="pc-unlock" href="#/unlock"><i class="ul-bubs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i><i class="ul-ic">${UL_LOCK}</i><div><b>${t("unlockCard")}</b><span>${t("unlockCardSub").replace("%", locked)}</span></div><i class="ul-go">${CHEV}</i></a>`;
   if (ACCESS.status === "failed") return `<div class="pc-unlock off" role="status"><div><b>${t("restFailed")}</b></div></div>`;
   return `<div class="pc-unlock pc-rest" role="status">${restInner()}</div>`;
 }
@@ -785,7 +805,7 @@ function viewNotes(arg) {
     const nRead = secs.filter(x => S.read[x.id]).length;
     all += secs.length; read += nRead;
     const rows = secs.map((x, i) => `<details class="note${S.read[x.id] ? " read" : ""}" data-sec="${esc(x.id)}"><summary><span class="nn">${S.read[x.id] ? TICK : i + 1}</span><b>${esc(x.title)}</b>${CHEV}</summary><div class="md">${md(x.body)}</div>${srcBlock(x)}</details>`).join("");
-    const lockRows = locked.map(l => `<a class="note nlk" href="#/unlock"><span class="nn">${LOCK_IC}</span><b>${esc(l.title)}</b><i class="nlk-go">${t("notesUnlock")}</i></a>`).join("");
+    const lockRows = locked.map(l => sells() ? `<a class="note nlk" href="#/unlock"><span class="nn">${LOCK_IC}</span><b>${esc(l.title)}</b><i class="nlk-go">${t("notesUnlock")}</i></a>` : `<div class="note nlk"><span class="nn">${LOCK_IC}</span><b>${esc(l.title)}</b></div>`).join("");
     const empty = !secs.length && !locked.length ? `<p class="note-empty">${t("notesEmpty")}</p>` : "";
     const line = secs.length ? ` · <span class="nr">${t("notesRead", { x: nRead, y: secs.length })}</span>` : "";
     return `<section class="nch" id="nch${ui}" style="--chc:${col}"><div class="nch-h"><div><small>${t("chapter", { n: ui + 1 })}${line}</small><b>${esc(u.title)}</b></div><span class="nch-ic">${NOTES_ICON}</span></div>${rows || lockRows ? `<div class="sgrp nlist">${rows}${lockRows}</div>` : ""}${empty}</section>`;
@@ -812,7 +832,7 @@ const ROUND = 10;
 function startLesson(id) {
   const l = LESSON[id];
   if (l?.locked) TAPPED = id;
-  if (!l || l.locked) return ctx.nav(l && !ACCESS.paid ? "#/unlock" : "#/s/" + SLUG);
+  if (!l || l.locked) return ctx.nav(l && !ACCESS.paid && sells() ? "#/unlock" : "#/s/" + SLUG);
   const todo = l.items.filter(it => !mastered(it));
   const pool = todo.length ? todo : l.items;
   const own = pool.slice(0, ROUND - 2), back = reviewPicks(l, 2);
@@ -1080,14 +1100,21 @@ function finish(st) {
   if (st.test != null) { const k = "test:" + st.test; S.lessons[k] = { ts: Date.now(), best: Math.max(S.lessons[k]?.best || 0, pct / 100) }; }
   const won = st.gold && pct >= GOLD_AT;
   if (won) S.lessons["gold:" + st.gold.id] = { ts: Date.now(), best: pct / 100 };
-  save(); SYNC.push();
+  save(); SYNC.push(); pushWidget();
+  appRemindPlan(remindPlan()); // today is studied now: no reminder today
   const more = l && lessonPct(l) < 1;
   clearCheer();
+  // The iPhone app asks about reminders once, after the first lesson finished all the way, never at launch (Apple 4.5.4).
+  // It takes the slot of the tester question below, which then comes after the next lesson.
+  const askRemind = l && !more && !st.gold && appRemindSupported() && !store.get("remindAsked");
+  if (askRemind) setTimeout(async () => { if (location.hash.includes("/lesson/") && !store.get("remindAsked") && await appRemindState() === "default") remindAsk(); }, 4500);
   // perfect / great / done: the headline, the stars and the size of the confetti all follow the score. A round with nothing answered gets no stars.
   const stars = !st.answered ? 0 : pct === 100 ? 3 : pct >= 80 ? 2 : 1;
   sfx.done(); if (!st.gold || won) confetti(stars === 3 ? 160 : 70);
+  // A level just finished all the way: counts toward the App Store rating prompt (iPhone app only, after a good round).
+  if (l && !more && !st.gold) levelFinished(SLUG + ":" + l.id, stars >= 2);
   // once, after the first lesson finished all the way: ask the tester what was confusing. Only after the celebration has played out (about 4 s), not on top of it.
-  if (l && !more && !st.gold && !store.get("fbAsked") && !store.get("session")?.guest) setTimeout(() => { if (location.hash.includes("/lesson/") && !store.get("fbAsked")) { store.set("fbAsked", 1); feedbackForm("lesson"); } }, 4500);
+  if (l && !more && !st.gold && !askRemind && !store.get("fbAsked") && !store.get("session")?.guest) setTimeout(() => { if (location.hash.includes("/lesson/") && !store.get("fbAsked")) { store.set("fbAsked", 1); feedbackForm("lesson"); } }, 4500);
   const what = t(st.test != null ? "testDone" : more ? "doneMore" : "doneTitle");
   const head = st.gold ? t(won ? "goldWon" : "goldMiss", { n: GOLD_AT }) : stars === 3 ? t("donePerfect") : stars === 2 ? t("doneGreat") : what;
   const sub = [st.gold || head === what ? "" : what, l || st.test != null || st.gold ? st.title : ""].filter(Boolean).join(" · "); // what was finished still gets said when the headline praises instead
@@ -1097,7 +1124,7 @@ function finish(st) {
   const boxes = [[t("endReady"), ready, " %", "p", gain], [t("correct"), pct, " %", "g"], [t("endTime"), studyTime(Date.now() - st.started), null, "b"]];
   // The free start is over (every open lesson finished, the rest locked, not bought): Continue goes to the store, naming
   // the next lesson, instead of back to a map with nothing left to open (Marek, 2026-11-17).
-  const sell = l && !more && !st.gold && !ACCESS.paid && lockedCount() > 0 && openLessons().every(x => lessonPct(x) >= 1);
+  const sell = l && !more && !st.gold && !ACCESS.paid && sells() && lockedCount() > 0 && openLessons().every(x => lessonPct(x) >= 1);
   if (sell) TAPPED = allLessons().find(x => x.locked)?.id ?? null;
   // A new visitor plays the first lesson before making an account (Marek, 2026-11-27): after the reward, Continue asks for
   // the name and password; the course's home comes after that.
@@ -1223,23 +1250,26 @@ function viewSettings() {
       ${row("date", "date", t("setDate"), examDate() ? esc(fmtDay(examDate())) : "")}
       ${row("goal", "goal", t("setGoal"), STUDENT?.minutes ? t("timeM", { m: STUDENT.minutes }) : "")}
       <button class="srow" data-s="tutor"><span class="s-ic stut">${tutorArt(curTutor())}</span><b>${t("setTutor")}</b><span class="sv">${esc(tutorOf(curTutor()).name)}</span>${CHEV}</button>
-      ${row("remind", "bell", t("setRemind"), `<span id="remindV"></span>`)}
+      ${isApp() && !appRemindSupported() ? "" : row("remind", "bell", t("setRemind"), `<span id="remindV"></span>`)}
       <button class="srow" data-s="clook">${courseSq(SLUG, courseTitle(), "s-ic")}<b>${t("setCourseLook")}</b><span class="sv"></span>${CHEV}</button>
       ${C.meta.voice ? row("voice", "voice", t("setVoice")) : ""}</div>
     <h2 class="grp">${t("grpApp")}</h2><div class="sgrp">
       ${row("lang", "lang", t("setLang"), esc(langName(lang())))}
       <label class="srow">${setIcon("sound")}<b>${t("setSound")}</b><span class="sv"></span><input type="checkbox" class="sw" id="sndSw" ${snd ? "checked" : ""} role="switch"></label>
+      ${canHaptic() ? `<label class="srow">${setIcon("haptics")}<b>${t("setHaptics")}</b><span class="sv"></span><input type="checkbox" class="sw" id="hapSw" ${store.get("haptics", true) !== false ? "checked" : ""} role="switch"></label>` : ""}
       ${row("look", "look", t("setLook"), t({ auto: "lookAuto", light: "lookLight", dark: "lookDark" }[th] || "lookAuto"))}</div>
     <h2 class="grp">${t("grpAccount")}</h2><div class="sgrp">
       ${row("email", "mail", t("setEmail"), esc(email), { chev: false, cls: "static" })}
       ${row("pay", "pay", t("setSubjects"), "")}
       <div id="proRow"></div>
+      ${isApp() ? `<div id="iapRow"></div>` : ""}
       ${row("out", "out", t("setLogout"), "", { chev: false, cls: "muted" })}</div>
     <p class="set-foot"><a href="#/terms">${t("footTerms")}</a> · <a href="#/privacy">${t("footPrivacy")}</a> · <a href="#" id="contact">${t("footContact")}</a></p>
     <p class="set-foot"><a href="#" id="delAcc" class="del">${t("setDelete")}</a></p></div>`;
   $("#sndSw").onchange = e => { store.set("sound", e.target.checked); if (e.target.checked) sfx.right?.(); };
+  if ($("#hapSw")) $("#hapSw").onchange = e => { store.set("haptics", e.target.checked); if (e.target.checked) haptic("select"); };
   $("#contact").onclick = e => { e.preventDefault(); contactUs(); };
-  $("#delAcc").onclick = e => { e.preventDefault(); toast(t("deleteSoon")); };
+  $("#delAcc").onclick = e => { e.preventDefault(); deleteSheet(); };
   const H = {
     date: dateSheet, goal: goalSheet, tutor: tutorSheet, look: lookSheet, pay: paySheet, clook: courseLookSheet,
     remind: remindToggle,
@@ -1249,12 +1279,20 @@ function viewSettings() {
   };
   $$("[data-s]").forEach(b => b.onclick = () => H[b.dataset.s]?.());
   remindShow();
+  // Restore purchases (Apple 3.1.1): in the app whenever the App Store sells here.
+  if (isApp()) iapAvailable().then(ok => {
+    const el = $("#iapRow"); if (!el) return;
+    if (!ok) return el.remove();
+    el.outerHTML = row("restore", "pay", t("iapRestore"), "", { chev: false });
+    $('[data-s="restore"]').onclick = restoreTap;
+  });
   api("account", { session: TOKEN }).then(a => {
     const el = $("#proRow"); if (!el) return;
     const sv = $('[data-s="pay"] .sv'); if (sv) sv.textContent = String(a.courses.length || 1);
     // The plan row is always there for an account, so upgrading is one tap from Settings even before the first purchase.
     if (!a.account) return;
     const p = a.pro?.active ? a.pro : null;
+    if (!p && isApp() && !APP_IAP) return el.remove(); // nothing to get here in the app
     el.outerHTML = row("pro", "pay", t("setPro"), p ? esc(`${p.plan.toUpperCase()} · ${proLine(p)}`) : `<span class="soon">${esc(t("planGet"))}</span>`);
     $('[data-s="pro"]').onclick = () => p ? proSheet(p) : ctx.nav("#/unlock");
   }).catch(() => { });
@@ -1270,13 +1308,17 @@ async function proSheet(p) {
   const all = await plans(), of = id => all.find(x => x.id === id), name = p.plan.toUpperCase();
   const price = id => `${money(of(id), p.currency)} / ${t("stMonthShort")}`;
   const pct = p.slides ? Math.min(100, Math.round(p.slidesUsed / p.slides * 100)) : 0;
-  const live = p.active && !p.cancelAtEnd;
+  // A web plan changes on the web; an App Store plan only in Apple's own sheet (Apple ID > Subscriptions), never here or on the web.
+  const apple = p.store === "apple";
+  const live = p.active && !p.cancelAtEnd && !isApp() && !apple;
   const s = sheet(`<h2 class="sh-h">${name}</h2><p class="sh-p">${esc(proLine(p))}</p>
     <div class="pl-meter"><div class="bar"><i style="width:${pct}%"></i></div><small>${esc(t("planUsed", { used: p.slidesUsed, x: p.slides }))}</small></div>
     ${live && p.plan === "pro" ? `<button class="btn-p" data-to="max">${esc(t("planToMax", { price: price("max") }))}</button><p class="sh-note">${esc(t("planToMaxNote"))}</p>` : ""}
     ${live && p.plan === "max" && p.next ? `<button class="btn-p" data-to="max">${esc(t("planKeepMax"))}</button>` : ""}
     ${live && p.plan === "max" && !p.next ? `<button class="btn-s" data-to="pro">${esc(t("planToPro", { price: price("pro") }))}</button><p class="sh-note">${esc(t("planToProNote", { date: proDate(p) }))}</p>` : ""}
-    ${p.gift ? `<p class="sh-note">${esc(t("giftNote"))}</p>` : p.cancelAtEnd ? `<button class="btn-p" id="proGo">${esc(t("proResume", { plan: name }))}</button>` : live ? `<button class="btn-t" id="proGo">${esc(t("proCancel"))}</button>` : ""}`);
+    ${apple ? `<p class="sh-note">${esc(t("iapAppleNote"))}</p>${isApp() ? `<button class="btn-s" id="iapManage">${esc(t("iapManage"))}</button>` : ""}` : p.gift ? `<p class="sh-note">${esc(t("giftNote"))}</p>` : p.cancelAtEnd && !isApp() ? `<button class="btn-p" id="proGo">${esc(t("proResume", { plan: name }))}</button>` : live ? `<button class="btn-t" id="proGo">${esc(t("proCancel"))}</button>` : ""}`);
+  const mg = $("#iapManage", s.el);
+  if (mg) mg.onclick = async () => { try { await globalThis.Capacitor.Plugins.KvizooStore.manage(); } catch { toast(t("iapAppleNote")); } s.close(); viewSettings(); };
   const done = (r, to) => {
     s.close();
     if (r.url) { window.open(r.url, "_blank", "noopener"); toast(t("planPay")); }
@@ -1312,7 +1354,7 @@ async function proSheet(p) {
   };
 }
 async function saveStudent(fields) {
-  try { const r = await api("update_student", { session: TOKEN, ...fields }); STUDENT = { ...STUDENT, ...(r.student || fields) }; toast(t("saved")); return true; }
+  try { const r = await api("update_student", { session: TOKEN, ...fields }); STUDENT = { ...STUDENT, ...(r.student || fields) }; toast(t("saved")); if (fields.examDate) pushWidget(); return true; }
   catch (e) { toast(errText(e.code)); return false; }
 }
 // The same month calendar as the setup's date step.
@@ -1325,11 +1367,13 @@ function dateSheet(after = viewSettings) {
 // Daily reminder: "On · 18:00" or "Off". On means this browser holds a push subscription; pc-api keeps the matching row.
 async function remindShow() {
   const el = $("#remindV"); if (!el) return;
+  if (isApp()) { el.textContent = await appRemindOnNow() ? t("setRemindOn", { time: remindTime() }) : t("setRemindOff"); return; }
   const sub = await current();
   if (sub) saveText(tutorOf(curTutor()).name); // the language or the tutor may have changed since; the reminder follows
   el.textContent = sub ? t("setRemindOn", { time: remindTime() }) : t("setRemindOff");
 }
 async function remindToggle() {
+  if (isApp()) return appRemindToggle();
   if (!pushSupported()) return toast(t("pushNoSupport"));
   if (pushState() === "denied") return toast(t("pushDenied"));
   try {
@@ -1341,6 +1385,58 @@ async function remindToggle() {
     }
   } catch (e) { toast(errText(e.code)); }
   remindShow();
+}
+// The iPhone app's reminders: local notifications on this phone (push.js), planned from the course's own state.
+const remindPlan = () => ({ title: tutorOf(curTutor()).name, studiedToday: !!S?.done?.[today()]?.ms, examDate: examDate() });
+async function appRemindToggle() {
+  const st = await appRemindState();
+  if (await appRemindOnNow()) { await appRemindOff(); toast(t("remindOffDone")); }
+  else if (st === "denied") toast(t("pushDeniedApp"));
+  else if (await appRemindOn(remindPlan())) toast(t("notifyOn", { time: remindTime() }));
+  remindShow();
+}
+// Settings > Restore purchases: Apple's subscriptions for this Apple ID go to pc-api, which links them to this account.
+async function restoreTap() {
+  const b = $('[data-s="restore"]'); if (b) b.disabled = true;
+  try {
+    const r = await iapRestore(TOKEN);
+    if (r.cancelled) return;
+    if (r.pro?.active) { APP_PLAN = true; toast(t("iapRestored")); return viewSettings(); } // restore opens no subject: the course stays as it is
+    toast(t(r.other ? "erriap_other" : "iapNothing"));
+  } catch (e) { toast(errText(e.code)); }
+  finally { if (b?.isConnected) b.disabled = false; }
+}
+// The one ask, after the first finished lesson. "Continue" leads to iOS's own question (Apple 5.1.1(iv): no "Allow" of our
+// own); "Not now" is final until the student turns reminders on in Settings.
+function remindAsk() {
+  store.set("remindAsked", 1);
+  const s = sheet(`<div class="sh-ic" aria-hidden="true">${setIcon("bell")}</div><h2 class="sh-h">${esc(t("setRemind"))}</h2>
+    <p class="sh-p">${esc(t("notifyNote", { time: remindTime() }))}</p>
+    <button class="btn-p" id="raGo">${esc(t("next"))}</button><button class="btn-t" id="raNo">${esc(t("notifySkip"))}</button>`);
+  $("#raGo").onclick = async () => { s.close(); if (await appRemindOn(remindPlan())) toast(t("notifyOn", { time: remindTime() })); };
+  $("#raNo").onclick = () => s.close();
+}
+// Delete account (Apple 5.1.1(v), 2026-12-02): one sheet, one red button. pc-api stops a running plan in Stripe, then removes
+// the account, every subject, progress and uploaded slides. This phone forgets everything after.
+function deleteSheet() {
+  const s = sheet(`<h2 class="sh-h">${esc(t("delAccH"))}</h2><p class="sh-p">${esc(t("delAccBody"))}</p>
+    <p class="sh-p" id="delPro" hidden></p><p class="ob-err" id="delErr" hidden role="alert"></p>
+    <button class="btn-p del" id="delYes">${esc(t("delAccYes"))}</button><button class="btn-t" id="delNo">${esc(t("delAccNo"))}</button>`);
+  // An App Store plan can't be cancelled by Kvizoo (Apple 5.1.1(v)): the student is told to cancel it in Apple ID settings.
+  api("account", { session: TOKEN }).then(a => { const p = $("#delPro"); if (p && a.pro?.active && !a.pro.gift) { p.textContent = t(a.pro.store === "apple" ? "delAccPro" : "delAccProWeb"); p.hidden = false; } }).catch(() => { });
+  $("#delNo").onclick = () => s.close();
+  $("#delYes").onclick = async () => {
+    const b = $("#delYes"), err = $("#delErr");
+    b.disabled = true; b.classList.add("busy"); err.hidden = true;
+    try { await api("delete_account", { session: TOKEN, confirm: true }); }
+    catch (e) { b.disabled = false; b.classList.remove("busy"); err.textContent = errText(e.code); err.hidden = false; return; }
+    await appRemindOff().catch(() => { });
+    try { await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription().then(x => x?.unsubscribe()); } catch { /* the server row is gone either way */ }
+    try { Object.keys(localStorage).filter(k => k.startsWith("pc.") && !["pc.lang", "pc.theme", "pc.sound"].includes(k)).forEach(k => localStorage.removeItem(k)); } catch { /* private mode */ }
+    TOKEN = null; resetCourse(); s.close();
+    toast(t("delAccDone"));
+    location.hash = "#/";
+  };
 }
 // The only daily goals there are (Marek 2026-11-11). Older picks like 45 or 90 show as the nearest.
 export const GOALS = [10, 15, 20, 30, 60];
@@ -1386,7 +1482,7 @@ function courseLookSheet() {
 function paySheet() {
   const title = C.meta.subject || C.meta.title || "";
   const s = sheet(`<h2 class="sh-h">${t("setSubjects")}</h2><div class="sh-list"><div class="subrow on">${courseSq(SLUG, title || "P")}<div><b><span>${esc(C.meta.title || title)}</span></b><small>${t(ACCESS.paid ? "payPaid" : "payFree")}</small></div></div></div>
-    ${ACCESS.paid ? "" : `<button class="btn-p" id="payGo">${t("payUnlock")}</button>`}`);
+    ${ACCESS.paid || !sells() ? "" : `<button class="btn-p" id="payGo">${t("payUnlock")}</button>`}`);
   rollTitles(s.el);
   const b = $("#payGo"); if (b) b.onclick = () => { s.close(); ctx.nav("#/unlock"); };
 }

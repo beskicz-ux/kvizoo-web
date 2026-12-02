@@ -2,7 +2,7 @@
 // pc-api sends an empty push once a day at 18:00 the student's time, only on a day they haven't studied yet
 // (action "remind", pg_cron hourly). An empty push needs no payload encryption: the service worker writes the words itself,
 // from the text this page leaves in IndexedDB. Not Cache Storage: Anna's Penny worker on the same origin deletes every other cache.
-import { api } from "./util.js";
+import { api, store, iso } from "./util.js";
 import { t, lang } from "./i18n.js";
 
 // The public half of the VAPID key pair. The private half is the pc-api secret PC_VAPID_JWK (and in .env).
@@ -61,3 +61,50 @@ export async function turnOff(session) {
     try { const s = await (await ready()).pushManager.getSubscription(); await s?.unsubscribe(); } catch { /* the server row is gone either way */ }
   }
 }
+
+/* ---------- the iPhone app (Capacitor, 2026-12-02) ----------
+   The app's web view has no service worker and no PushManager, so the web push above never runs there. Instead the app
+   schedules its own local notifications (@capacitor/local-notifications, reached as window.Capacitor.Plugins, no bundler):
+   one at REMIND_HOUR on each of the next REMIND_DAYS days, none today once today's lesson is done, none from the exam day
+   on, the same rules as pc-api's "remind". The list is rebuilt whenever a course opens and after every round, so a
+   student who studied today hears nothing today. Nothing goes through pc-api. On by a tap only: Settings → Reminders, or
+   the one ask after the first finished lesson (never at launch; Apple 4.5.4, the app works fully without it). */
+export const REMIND_DAYS = 21;
+const IDS = Array.from({ length: REMIND_DAYS }, (_, i) => 7100 + i);
+export const isApp = () => !!globalThis.Capacitor?.isNativePlatform?.();
+// The app's own look (2026-12-02): html.native hides every scroll bar (app.css); iOS shows its own only while scrolling.
+if (isApp()) globalThis.document?.documentElement.classList.add("native");
+const LN = () => globalThis.Capacitor?.Plugins?.LocalNotifications;
+export const appRemindSupported = () => isApp() && !!LN();
+// "unsupported" | "default" (never asked) | "granted" | "denied"
+export async function appRemindState() {
+  if (!appRemindSupported()) return "unsupported";
+  try { const p = (await LN().checkPermissions()).display; return p === "granted" ? "granted" : p === "denied" ? "denied" : "default"; }
+  catch { return "unsupported"; }
+}
+export const appRemindOnNow = async () => !!store.get("remindApp") && await appRemindState() === "granted";
+async function cancelAll() { try { await LN()?.cancel({ notifications: IDS.map(id => ({ id })) }); } catch { /* nothing was scheduled */ } }
+// plan: { title, studiedToday, examDate } — the tutor's name, whether today's lesson is done, the exam day (YYYY-MM-DD) or null
+export async function appRemindPlan(plan) {
+  if (!appRemindSupported()) return;
+  await cancelAll();
+  if (!await appRemindOnNow()) return;
+  const now = new Date(), list = [];
+  for (let i = 0; i < REMIND_DAYS; i++) {
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, REMIND_HOUR, 0, 0);
+    if (plan.examDate && iso(at) >= plan.examDate) break;
+    if (at <= now || (i === 0 && plan.studiedToday)) continue;
+    list.push({ id: IDS[i], title: plan.title || t("brand"), body: t("pushBody"), schedule: { at, allowWhileIdle: true } });
+  }
+  if (list.length) await LN().schedule({ notifications: list }).catch(() => { });
+}
+// From a tap only: iOS shows its own question once; after a no, only the Settings app can change it.
+export async function appRemindOn(plan) {
+  // iOS asks once; after a yes, turning reminders back on in Settings needs no second question
+  const p = await appRemindState() === "granted" ? "granted" : await LN().requestPermissions().then(r => r.display).catch(() => "denied");
+  if (p !== "granted") return false;
+  store.set("remindApp", true);
+  await appRemindPlan(plan);
+  return true;
+}
+export async function appRemindOff() { store.set("remindApp", false); await cancelAll(); }

@@ -49,6 +49,8 @@ body.plain .app{padding-bottom:0}
 .btn-p.busy::after{content:""; position:absolute; inset:0; margin:auto; width:22px; height:22px; border-radius:50%; border:3px solid #fff6; border-top-color:#fff; animation:spin .8s linear infinite}
 .ob-g.busy{opacity:.55; pointer-events:none}
 .btn-p + .btn-p{margin-top:10px}
+.btn-p.del{background:var(--wrong)} /* Delete account: the one red button, iOS's destructive colour */
+.sh-ic{display:flex; justify-content:center; margin:4px 0 12px} .sh-ic .s-ic{width:56px; height:56px; border-radius:16px} .sh-ic .s-ic svg{width:30px; height:30px}
 .btn-t{display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:48px; border:0; background:none; color:var(--accent-ink); font:700 15px var(--font); text-decoration:none; cursor:pointer}
 .btn-t.sm{width:auto; min-height:36px; font-size:14px}
 .btn-t svg{width:18px; height:18px}
@@ -1790,3 +1792,23 @@ a.srow{text-decoration:none}
 .nch-ic{display:none}
 .nlist .note{border:0; border-bottom:1px solid var(--line); border-radius:0; margin:0; box-shadow:none; background:none}
 .nlist .note:last-child{border-bottom:0}
+
+/* ---------- the iPhone app (html.native, push.js): no scroll bars anywhere, as in a native app; scrolling still works ---------- */
+html.native, html.native *{scrollbar-width:none}
+html.native ::-webkit-scrollbar{display:none; width:0; height:0}
+.sh-legal{text-align:start; margin-bottom:14px} .sh-legal .ob-h{font-size:22px; margin:4px 0 6px} .sh-legal h2{font-size:16px; margin:16px 0 4px} .sh-legal p{margin:0; line-height:1.5}
+.fb-mail{text-align:center; margin:14px 0 0; color:var(--muted)}
+
+/* ---------- native feel on touch (2026-12-02) ----------
+   UI chrome is not text: no selection and no long-press callout (copy / look up / save image) on buttons, bars,
+   headers and settings rows. Lesson, question and note text stays selectable: nothing here reaches .md, .note,
+   inputs or editable text, and those are switched back on explicitly in case they sit inside chrome. */
+button, [role=button], [role=switch], [role=tab], summary, label.srow, .nav, .dock, .mtop, .set-h, .sh-h, .pg-h,
+.ob-top, .ob-bar, .cam-top, .cam-bar, .qz-bar, .grp, .s-ic, button img, button svg, .nav img, .nav svg{
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
+.md, .md *, .note, .note *, input, textarea, [contenteditable]{-webkit-touch-callout:default; -webkit-user-select:text; user-select:text}
+/* No double-tap-to-zoom wait on anything tappable. */
+a, button, label, summary, select, [role=button], [role=switch], [role=tab], input[type=checkbox], input[type=radio]{touch-action:manipulation}
+/* Inputs stay at 16 px or more (base.css: input,textarea,select{font-size:max(16px, 1em)}), so iOS never zooms in on focus.
+   iPhone app only: the bottom tab bar hides while the keyboard is up (the web view shrinks above the keyboard). */
+.native.kb .nav{display:none}

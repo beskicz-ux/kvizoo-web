@@ -7,11 +7,14 @@ import { openCamera, canCamera } from "./camera.js";
 import { countPages, validFile, daysBetween, ACCEPT, slidesOf, fileSlides, studyPlan } from "./forecast.js";
 import { phaseOf, QUEUED, stepsHtml, barTarget, phaseStart, clock, stageText } from "./build.js";
 import { courseRoute, tutorArt, TUTORS, tutorWith, resetCourse, storeInfo, snapGoal, money } from "./course.js";
-import { BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, langSheet, applyTheme, sheet, yearWheel } from "./ui.js";
-import { pushSupported, pushState, askPush, subscribe, sendSub, remindTime } from "./push.js";
+import { BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel } from "./ui.js";
+import { pushSupported, pushState, askPush, subscribe, sendSub, remindTime, isApp } from "./push.js";
+import { widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { friendCodeFrom, withFriend, withoutFriend, cleanCode, GIFT_TEXT } from "./friend.js";
+import { initNative } from "./native.js";
 import { quizRoute, quizArrived, setupBar } from "./quiz.js";
+import { iapProducts, iapBuy, iapRestore } from "./iap.js";
 
 const draft = () => { const d = store.get("draft", null); if (d && !STEPS.includes(d.step)) d.step = d.slug ? "account" : "files"; return d; };
 const saveDraft = d => store.set("draft", d);
@@ -23,7 +26,8 @@ const SOURCES = ["tiktok", "instagram", "youtube", "google", "friend", "other"];
 const STEPS = ["files", "date", "tutor", "source", "notify", "account"], COUNTED = 5;
 const AFTER = ["source", "notify", "account"]; // once the free lessons are queued, the steps before these can't change
 // The reminders screen shows only where a browser can push and hasn't been asked yet (or the student is coming back to it).
-const showNotify = d => pushSupported() && (pushState() === "default" || !!d?.notifyAsked);
+// The iPhone app has no web push: it asks after the first finished lesson instead (course.js remindAsk).
+const showNotify = d => !isApp() && pushSupported() && (pushState() === "default" || !!d?.notifyAsked);
 const tutorName = id => (TUTORS.find(x => x.id === id) || TUTORS[0]).name;
 const MIN_AGE = 15; // same as pc-api
 const nav = h => { if (location.hash === h) render(); else location.hash = h; };
@@ -314,6 +318,9 @@ const tokenClaims = tok => {
   try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))); } catch { return {}; }
 };
 async function googleButton(box, onToken, signup = false) {
+  // Not in the iPhone app (2026-12-02): Apple 4.8 asks for Sign in with Apple next to any third-party login. E-mail and
+  // password is the app's login there, and a Google account signs in to it after "Forgot password" sets a password.
+  if (isApp()) return;
   const id = (await storeConfig().catch(() => ({}))).google?.clientId;
   if (!id || !box?.isConnected) return;
   const g = await loadGsi().catch(() => null);
@@ -974,6 +981,9 @@ function accDetails(d) {
 }
 
 /* ---------- unlock: the store, after the free lessons ---------- */
+// What Apple asks to show next to an auto-renewable subscription's buy button (3.1.2): that it renews monthly until cancelled
+// in Apple ID settings, with Terms (EULA) and Privacy links, and a Restore purchases link.
+const appleTerms = () => `<p class="ob-note c st-apple">${esc(t("iapTerms"))} <a href="#/terms" target="_blank" rel="noopener">${t("footTerms")}</a> · <a href="#/privacy" target="_blank" rel="noopener">${t("footPrivacy")}</a> · <a href="#" id="iapRestore">${esc(t("iapRestore"))}</a></p>`;
 const UNITS_SHOWN = 3; // chapters listed before "show all", so the page fits one screen (Marek, 2026-11-12: "too long")
 async function viewUnlock() {
   hideNav(); plain();
@@ -981,7 +991,7 @@ async function viewUnlock() {
   const s = session(); if (!s) return nav("#/login");
   // render() has already dropped the map's layout class, so the old map would show squeezed while this loads
   view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
-  const [cfg, st, info] = await Promise.all([storeConfig(), api("status", { session: s.token }).catch(e => e), storeInfo(s.slug)]);
+  const [cfg, st, info, iap] = await Promise.all([storeConfig(), api("status", { session: s.token }).catch(e => e), storeInfo(s.slug), isApp() ? iapProducts() : null]);
   if (st.status === 401) { store.del("session"); return nav("#/login"); }
   if (st.paid) return nav("#/s/" + s.slug);
   document.body.classList.add("store");
@@ -994,22 +1004,28 @@ async function viewUnlock() {
   // Czech courses pay in Kč, every other language in $; a running subscription keeps its own currency.
   const pro = st.pro?.active ? st.pro : null, need = info?.pages || 0, cur = pro?.currency || st.currency || "czk";
   const proOpen = !!pro && pro.slidesLeft >= need;
-  const upsell = !!pro && !proOpen && pro.plan === "pro"; // contextual: this subject is what doesn't fit, MAX is what fits it
+  // In the app, plans are sold only through In-App Purchase (Apple 3.1.1), at Apple's prices for the student's storefront
+  // (iap: StoreKit's products). A plan bought on the web still opens the subject here (3.1.3(b)), but the app never sells
+  // on top of it (no second subscription, no upgrade): that stays on the web. No App Store (products not loading): nothing to buy.
+  const apple = isApp() && !!iap && (!pro || pro.store === "apple");
+  if (isApp() && !pro && !apple) return nav("#/s/" + s.slug);
+  const upsell = !!pro && !proOpen && pro.plan === "pro" && (!isApp() || apple); // contextual: this subject is what doesn't fit, MAX is what fits it
   const plans = cfg.plans;
   let pick = upsell ? "max" : (plans.find(p => p.default) || plans[0])?.id;
   const planOf = id => plans.find(p => p.id === id);
-  const amount = p => `${money(p, cur)} / ${t("stMonthShort")}`;
+  const priceOf = p => apple ? iap[p.id]?.displayPrice || "" : money(p, cur);
+  const amount = p => `${priceOf(p)} / ${t("stMonthShort")}`;
   const proName = pro ? pro.plan.toUpperCase() : "";
   // A little calendar page with the exam's day, then "Zkouška za 5 dní" and the full date
   const urg = info?.exam ? `<p class="st-urg"><i class="st-cal" aria-hidden="true">${+String(info.exam).slice(8, 10) || ""}</i><span><b>${esc(t("stTlExam"))}${left > 0 ? " " + esc(inDays(left)) : ""}</b><small>${esc(fmtDay(info.exam))}</small></span></p>` : "";
-  const tap = info?.tapped ? `<p class="st-tap">${ic.lock}<span>${esc(t("stTapped").replace("%", info.tapped))}</span></p>` : `<p class="ob-sub">${t("unlockSub")}</p>`;
+  const tap = info?.tapped ? `<p class="st-tap">${ic.lock}<span>${esc(t("stTapped").replace("%", info.tapped))}</span></p>` : isApp() ? "" : `<p class="ob-sub">${t("unlockSub")}</p>`;
   // Every locked lesson by title, and a rough size from the slide pages (~3 practice items and ~0.25 exam questions per page,
   // measured on Anna's 458-page course). Shown as an estimate only.
   const est = n => Math.max(10, Math.round(n / 10) * 10);
   const what = info?.units.length ? `<h2 class="st-h">${t("stWhat")}</h2>${info.pages ? `<p class="st-est">${esc(t("unlockEst", { items: est(info.pages * 3), exam: est(info.pages * .25) }))}</p>` : ""}<ul class="st-units${info.units.length > UNITS_SHOWN + 1 ? " cut" : ""}" id="units">${info.units.map(u => `<li style="--chc:var(--ch${u.ci % 6 + 1})"><i>${ic.lock}</i><span class="st-u"><b>${esc(u.title)}</b>${u.titles?.length ? `<span class="st-ul">${esc(u.titles.join(" · "))}</span>` : ""}</span><small>${esc(lessonCount(u.n))}</small></li>`).join("")}</ul>${info.units.length > UNITS_SHOWN + 1 ? `<button class="st-all" id="unitsAll" type="button">${esc(t("stAll", { n: info.units.length }))}</button>` : ""}` : "";
   const opt = p => `<label class="st-opt pl-${esc(p.id)}" data-plan="${esc(p.id)}"><input type="radio" name="plan" value="${esc(p.id)}"${p.id === pick ? " checked" : ""}><i class="st-dot">${ic.check}</i>
       <span class="st-o-t">${L(p.badge) ? `<em>${esc(L(p.badge))}</em>` : ""}<b>${esc(L(p.name) || "")}</b><small>${esc(L(p.pitch) || "")}</small></span>
-      <span class="st-o-p"><b>${esc(money(p, cur))}</b><small>${esc("/ " + t("stMonthShort"))}</small></span></label>`;
+      <span class="st-o-p"><b>${esc(priceOf(p))}</b><small>${esc("/ " + t("stMonthShort"))}</small></span></label>`;
   const feats = () => { const p = planOf(pick); return p ? `<h2 class="st-h">${esc(t("stGet").replace("%", L(p.name) || ""))}</h2><ul class="st-feats">${L(p.features).map(x => `<li>${ic.check}<span>${esc(x)}</span></li>`).join("")}</ul>` : ""; };
   // Subscribed: this subject opens from the month's slides. PRO without room: MAX, priced, in one tap. MAX without room: the date.
   const slidesLine = pro ? `<p class="st-perday">${esc(t("stProLeft", { need, n: pro.slidesLeft, x: pro.slides }))}</p>` : "";
@@ -1021,14 +1037,14 @@ async function viewUnlock() {
       <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p st-buy" data-up>${esc(t("stUpBtn", { price: amount(planOf("max")) }))}</button>`
     : pro ? `<div class="st-proon"><h3 class="st-pname">${proName}</h3><p>${esc(t("stCapMax", { date: renew }))}</p>${slidesLine}</div>`
     : `<fieldset class="st-opts"><legend class="sr">${esc(t("stTitle"))}</legend>${plans.map(opt).join("")}</fieldset>
-      <label class="ob-check st-consent"><input type="checkbox" id="terms"><span>${t("storeTerms").replace("%", `<a href="#/terms" target="_blank" rel="noopener">${t("storeTermsLink")}</a>`)}</span></label>
+      ${apple ? "" : `<label class="ob-check st-consent"><input type="checkbox" id="terms"><span>${t("storeTerms").replace("%", `<a href="#/terms" target="_blank" rel="noopener">${t("storeTermsLink")}</a>`)}</span></label>`}
       <p class="ob-err" id="err" hidden role="alert"></p>
       <button class="btn-p st-buy" id="buy"></button>
-      ${testMode ? `<p class="st-test" role="note">${t("storeTest")}</p>` : ""}
+      ${apple ? appleTerms() : `${testMode ? `<p class="st-test" role="note">${t("storeTest")}</p>` : ""}
       <p class="ob-note c">${t("storeSecure")}</p>
       <details class="st-friend" id="fcBox"${store.get("invite") ? " open" : ""}><summary>${esc(t("friendAsk"))}</summary>
         <form id="fc" class="st-fc" novalidate><input class="ob-in" id="fcIn" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="${esc(t("friendPh"))}" aria-label="${esc(t("friendPh"))}" value="${esc(store.get("invite") || "")}">
-        <button class="btn-s" id="fcGo">${esc(t("friendGo"))}</button></form><p class="ob-err" id="fcErr" hidden role="alert"></p></details>`;
+        <button class="btn-s" id="fcGo">${esc(t("friendGo"))}</button></form><p class="ob-err" id="fcErr" hidden role="alert"></p></details>`}`;
   view().innerHTML = `<div class="ob st"><div class="ob-hd"><button class="ob-bk" id="stepBack" aria-label="${t("back")}">${CLOSE}</button></div>
     <div class="st-grid">
       <div class="st-top">
@@ -1054,6 +1070,7 @@ async function viewUnlock() {
   if (upBtn) upBtn.onclick = async () => {
     $("#err").hidden = true; waiting(upBtn, true);
     try {
+      if (apple) { if (!await appleBought("max", upBtn)) waiting(upBtn, false); return; }
       const r = await api("checkout", { session: s.token, plan: "max", terms: true });
       if (r.url) { location.href = r.url; return; } // the card needs the student (3-D Secure): Stripe's invoice page
       resetCourse(); confetti(); sfx.done(); toast(t("planMaxOn")); nav("#/s/" + s.slug);
@@ -1074,15 +1091,37 @@ async function viewUnlock() {
       sfx.wrong(); $("#fcErr").textContent = t(GIFT_TEXT[r.gift] || "friendBad"); $("#fcErr").hidden = false; go.disabled = false;
     } catch (er) { fail($("#fcErr"), er); go.disabled = false; }
   };
+  // Apple's sheet, then pc-api. True when the purchase went through (the page moves on); false leaves the button to try again.
+  async function appleBought(plan) {
+    const r = await iapBuy(plan, s.token, st.accountId);
+    if (r.status === "cancelled") return false;
+    if (r.status === "pending") { toast(t("iapPending")); return false; }
+    resetCourse(); confetti(); sfx.done(); toast(t(plan === "max" && pro ? "planMaxOn" : "unlockDone"));
+    nav(r.r?.capped ? "#/unlock" : "#/s/" + s.slug); // capped: the plan is on but this subject needs more slides than it has left
+    return true;
+  }
+  const rs = $("#iapRestore");
+  if (rs) rs.onclick = async e => {
+    e.preventDefault(); rs.setAttribute("aria-busy", "true");
+    try { const r = await iapRestore(s.token); if (r.pro?.active) { resetCourse(); toast(t("iapRestored")); return nav("#/s/" + s.slug); } toast(t(r.other ? "erriap_other" : "iapNothing")); }
+    catch (er) { fail($("#err"), er); }
+    rs.removeAttribute("aria-busy");
+  };
   const buy = $("#buy");
   if (!buy) return;
-  const label = () => `${t(testMode ? "storeBuyTest" : "storeBuy")} · ${amount(planOf(pick))}`;
+  const label = () => `${t(testMode && !apple ? "storeBuyTest" : "storeBuy")} · ${amount(planOf(pick))}`;
   const sync = () => { buy.textContent = label(); $$(".st-opt").forEach(o => o.classList.toggle("on", o.dataset.plan === pick)); $("#feats").innerHTML = feats(); };
   $$(".st-opt input").forEach(r => r.onchange = () => { pick = r.value; $("#err").hidden = true; sync(); });
-  $("#terms").onchange = () => { $("#err").hidden = true; $(".st-consent").classList.remove("miss"); };
+  const terms = $("#terms");
+  if (terms) terms.onchange = () => { $("#err").hidden = true; $(".st-consent").classList.remove("miss"); };
   sync();
   buy.onclick = async () => {
     $("#err").hidden = true;
+    if (apple) {
+      buy.disabled = true; buy.textContent = t("storeBuying");
+      try { if (await appleBought(pick)) return; } catch (e) { fail($("#err"), e); }
+      buy.disabled = false; buy.textContent = label(); return;
+    }
     if (!$("#terms").checked) { $(".st-consent").classList.add("miss"); return fail($("#err"), { code: "no_terms" }); }
     buy.disabled = true; buy.textContent = t("storeBuying");
     try {
@@ -1126,16 +1165,18 @@ function legalFrame(html) {
   view().innerHTML = `<div class="ob ob-legalpage"><div class="ob-hd"><button class="ob-bk" id="stepBack" aria-label="${t("back")}">${BACK}</button></div>${html}</div>`;
   $("#stepBack").onclick = () => history.length > 1 ? history.back() : nav("#/");
 }
-async function viewTerms() {
+async function viewTerms() { legalFrame(await termsHtml()); }
+async function viewPrivacy() { legalFrame(await privacyHtml()); }
+async function termsHtml() {
   const cfg = await storeConfig().catch(() => ({})), planOf = id => (cfg.plans || []).find(p => p.id === id);
   const both = p => p ? `${money(p, "czk")} (${money(p, "usd")})` : "";
-  legalFrame(`<h1 class="ob-h">${t("termsTitle")}</h1><p class="ob-note">${t("termsVersion")}</p>
+  return (`<h1 class="ob-h">${t("termsTitle")}</h1><p class="ob-note">${t("termsVersion")}</p>
     <h2>${t("termsSeller")}</h2><p>${operatorHtml(cfg.operator || {})}</p>
     ${[1, 2, 3, 4, 5, 6, 7].map(n => `<h2>${t("termsH" + n)}</h2><p>${t("termsP" + n, { pro: both(planOf("pro")), max: both(planOf("max")) })}</p>`).join("")}`);
 }
-async function viewPrivacy() {
+async function privacyHtml() {
   const who = operatorHtml((await storeConfig().catch(() => ({}))).operator || {});
-  legalFrame(`<h1 class="ob-h">${t("privTitle")}</h1><p class="ob-note">${t("privVersion")}</p>
+  return (`<h1 class="ob-h">${t("privTitle")}</h1><p class="ob-note">${t("privVersion")}</p>
     ${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<h2>${t("privH" + n)}</h2><p>${t("privP" + n)}</p>`).join("")}
     <h2>${t("privOperator")}</h2><p>${who}</p>`);
 }
@@ -1278,7 +1319,7 @@ async function viewWait() {
     } else {
       painted = key;
       const title = ready ? (free ? "waitFreeReady" : "waitReady") : failed ? "waitFailed" : free ? (waiting ? "waitFreeQueued" : "waitFreeTitle") : waiting ? "waitQueued" : "waitTitle";
-      const sub = ready ? (free ? "waitFreeReadySub" : "waitReadySub") : failed ? "waitFailedSub" : offline ? "waitOfflineSub" : free ? "waitFreeSub" : "waitSub";
+      const sub = ready ? (free && !isApp() ? "waitFreeReadySub" : "waitReadySub") : failed ? "waitFailedSub" : offline ? "waitOfflineSub" : free ? "waitFreeSub" : "waitSub";
       view().innerHTML = `<div class="ob ob-wait${free ? " pc-lite" : ""}"><div class="ob-top">${langBtn()}</div>
         <div class="pc-hero ${ready ? "" : "working"}">${tutor ? tutorArt(tutor, "bob") : ""}</div>
         <h1 class="ob-h">${t(title)}</h1><p class="ob-sub">${t(sub)}</p>
@@ -1292,7 +1333,7 @@ async function viewWait() {
       const w = $("#wfWrite"), n = $("#wfNew"), o = $("#wfOut");
       if (w) w.onclick = e => { e.preventDefault(); writeUs(s.token, failed ? "failed" : "wait"); };
       if (n) n.onclick = async () => { n.disabled = true; try { nav(await startNewSubject()); } catch (e) { n.disabled = false; toast(errText(e.code)); } };
-      if (o) o.onclick = () => { store.del("session"); store.del("readySeen"); nav("#/"); };
+      if (o) o.onclick = () => { store.del("session"); store.del("readySeen"); widgetClear(); nav("#/"); };
     }
     if (retakeBusy == null) showRetakes(r.retakes, s.token); // not mid-upload: that row shows "uploading" until it ends
     fresh.forEach((f, i) => f && $(`.pc-build-lessons [data-l="${i}"]`)?.classList.add("pc-pop")); // not "pop": that's the map popover in base.css
@@ -1339,6 +1380,18 @@ async function newSubject() {
     toast(errText(e.code)); nav("#/s/" + s.slug);
   }
 }
+
+// In the iPhone app a link with target="_blank" goes to iOS, which can't open the app's own capacitor:// pages, so the
+// privacy and terms links next to a checkbox did nothing (2026-12-02). There they open as a sheet over the form, which
+// keeps what was typed; any other in-app page link opens in place.
+if (isApp()) document.addEventListener("click", async e => {
+  const a = e.target.closest?.('a[target="_blank"][href^="#/"]'); if (!a) return;
+  e.preventDefault();
+  const page = a.getAttribute("href").slice(2);
+  if (page !== "privacy" && page !== "terms") return nav(a.getAttribute("href"));
+  sheet(`<div class="sh-legal">${await (page === "privacy" ? privacyHtml() : termsHtml())}</div><button class="btn-p" id="lgOk">${esc(t("done"))}</button>`);
+  $("#lgOk").onclick = () => closeSheet();
+}, true);
 
 /* ---------- router ---------- */
 export function render() {
@@ -1416,7 +1469,7 @@ function route() {
   if (parts[0] === "unlock") return viewUnlock();
   if (parts[0] === "privacy") return viewPrivacy();
   if (parts[0] === "terms") return viewTerms();
-  if (parts[0] === "paid") return viewPaid();
+  if (parts[0] === "paid") return isApp() ? nav("#/") : viewPaid(); // the app never sends anyone to Stripe
   if (parts[0] === "new-subject") return newSubject();
   // The quiz start (quiz.js). A signed-in student, or one whose free lessons are already building, has no use for it.
   if (parts[0] === "q") {
@@ -1453,6 +1506,7 @@ if (first) addEventListener("pageshow", e => { if (e.persisted) render(); });
 // so that screen already shows the plan. At most 4 s: a slow pc-api never keeps the app from opening.
 if (first) {
   applyTheme();
+  initNative(); // iPhone app only: status bar, keyboard, tab-bar haptics
   setLang(lang()).then(async () => {
     friendArrived();
     if (store.get("invite") && session()) await Promise.race([useInvite(), new Promise(r => setTimeout(r, 4000))]);

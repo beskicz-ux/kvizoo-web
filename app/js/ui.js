@@ -53,6 +53,7 @@ export const SET_ICONS = {
   voice: ["#E5446D", `<svg viewBox="0 0 24 24" ${W}><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/></svg>`],
   lang: ["#3B8BFF", `<svg viewBox="0 0 24 24" ${W}><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-3 3.2-3 13.8 0 17M12 3.5c3 3.2 3 13.8 0 17"/></svg>`],
   sound: ["#22C07F", `<svg viewBox="0 0 24 24" ${W}><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`],
+  haptics: ["#FF6B9A", `<svg viewBox="0 0 24 24" ${W}><rect x="8" y="3.5" width="8" height="17" rx="2.5"/><path d="M4.5 8.5v7M19.5 8.5v7"/></svg>`],
   look: ["#334155", `<svg viewBox="0 0 24 24" ${W}><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></svg>`],
   mail: ["#14B8A6", `<svg viewBox="0 0 24 24" ${W}><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.5 7 7.5 6 7.5-6"/></svg>`],
   pay: ["#F2A516", `<svg viewBox="0 0 24 24" ${W}><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/></svg>`],

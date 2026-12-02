@@ -51,7 +51,7 @@ export function openCamera({ onDone, fallback, fallbackLabel }) {
     if (!w || !h || closed) return;
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     c.getContext("2d").drawImage(video, 0, 0, w, h);
-    buzz(12);
+    buzz("tap");
     el.classList.remove("cam-snap"); void el.offsetWidth; el.classList.add("cam-snap");
     const shot = new Promise(res => c.toBlob(res, "image/jpeg", .9));
     shots.push(shot);

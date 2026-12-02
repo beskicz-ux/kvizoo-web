@@ -1,6 +1,7 @@
 // The voice tutor screen. Minutes are tracked on the server; the countdown here only ends the call politely on time.
 import { $, view, esc, api, ic } from "./util.js";
 import { t, errText, voiceMinutes } from "./i18n.js";
+import { isApp } from "./push.js";
 
 let conv = null, timer = null;
 async function hangUp() {
@@ -25,7 +26,7 @@ export async function viewVoice({ token, art, topbar, onOut }) {
   const note = (title, sub) => screen(`<h1>${title}</h1><p class="pc-sub">${sub}</p>`);
 
   if (!st.enabled) return note(t("voiceOffTitle"), t("voiceOffSub"));
-  if (st.remainingSeconds < 30) return screen(`<h1>${t("voiceCapTitle")}</h1><p class="pc-sub">${t("voiceCapSub")}</p><button class="btn block big" disabled>${t("voiceBuy")}</button>`);
+  if (st.remainingSeconds < 30) return screen(isApp() ? `<h1>${t("voiceCapTitle")}</h1>` : `<h1>${t("voiceCapTitle")}</h1><p class="pc-sub">${t("voiceCapSub")}</p><button class="btn block big" disabled>${t("voiceBuy")}</button>`); // the app sells nothing (Apple 3.1.1)
   if (!st.configured) return note(t("voiceSoonTitle"), t("voiceSoonSub"));
 
   screen(`<h1>${t("voiceTitle")}</h1><p class="pc-sub">${t("voiceSub")}</p>
