@@ -969,6 +969,7 @@ function accDetails(d) {
       if (push) sendSub(r.session, push).catch(() => { });
       store.del("draft");
       acct.gTok = null; acct.pass = "";
+      resetCourse(); // the course loaded as a guest still says "not paid": a gift (or Pro) must show on the map at once
       confetti(); sfx.done();
       nav("#/wait");
     } catch (er) {
@@ -993,7 +994,9 @@ async function viewUnlock() {
   view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
   const [cfg, st, info, iap] = await Promise.all([storeConfig(), api("status", { session: s.token }).catch(e => e), storeInfo(s.slug), isApp() ? iapProducts() : null]);
   if (st.status === 401) { store.del("session"); return nav("#/login"); }
-  if (st.paid) return nav("#/s/" + s.slug);
+  // Paid already (a gift, Pro, or another tab): the map's copy of the course is stale, so it loads again instead of sending
+  // the student back to the same locked lessons (Anna, 2026-12-02, bounced map -> store -> map a dozen times).
+  if (st.paid) { resetCourse(); if (st.building) toast(t("restBuilding")); return nav("#/s/" + s.slug); }
   document.body.classList.add("store");
   // The server's payment mode wins, so the page can never say "buy" while a click is free (or "test" while Stripe charges).
   // store.config.json's testMode is only the fallback for an older pc-api that doesn't report it.
