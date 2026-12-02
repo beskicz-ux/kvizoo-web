@@ -606,8 +606,14 @@ function nodes(cut = null) {
     const items = u.lessons.flatMap(l => l.items);
     if (items.length && onMap(cut, ui, u.lessons.length)) { const r = S.lessons["test:" + (u.id || ui)]; out.push({ kind: "test", ui, done: !!r, gold: !!r && r.best >= .9, locked: u.lessons.some(l => l.locked) }); }
   });
-  const cur = out.findIndex(n => !n.done);
-  out.forEach((n, i) => { n.cur = i === cur && !n.locked; n.next = cur >= 0 && i > cur; });
+  // "You are here" is the first unfinished level after the furthest finished one, and a finished level is never drawn
+  // locked. Anna (2026-12-02) opened lessons 3-5 from Today's tasks with lesson 2 half done: the map put her back on
+  // lesson 2 and greyed every finished level after it, so it looked like the app had thrown her back to the start.
+  // An earlier level she skipped stays open (plain colour, no tutor) so she can still go back to it.
+  let last = -1; out.forEach((n, i) => { if (n.done) last = i; });
+  let cur = out.findIndex((n, i) => i > last && !n.done);
+  if (cur < 0) cur = out.findIndex(n => !n.done);
+  out.forEach((n, i) => { n.cur = i === cur && !n.locked; n.next = cur >= 0 && i > cur && !n.done; });
   return { list: out, cur };
 }
 const MAPMAX = 590; // widest the map gets; wider screens get the side panel instead of empty map
