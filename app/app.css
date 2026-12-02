@@ -1817,3 +1817,14 @@ a, button, label, summary, select, [role=button], [role=switch], [role=tab], inp
 /* Side panel / home rail never taller than the screen (Anna, 2026-12-02: bottom cards cut off on a short laptop). It scrolls on its own. */
 body .side, body .home-rail{max-height:calc(100dvh - 20px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding-bottom:20px; padding-inline:4px; margin-inline:-4px; box-sizing:border-box}
 body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
+
+/* Results screen on a short laptop screen (Anna, 2026-12-02: the score boxes sat under Pokračovat). Penny, the headline and
+   the gaps shrink with the screen's height so the whole result fits above the button bar. */
+@media (max-height:820px){
+  .done-screen{padding-top:12px}
+  .done-screen .cel-art svg{height:clamp(84px, 20dvh, 170px); width:auto; margin:0 auto}
+  .done-screen .title{font-size:clamp(22px, 3.6dvh, 30px); margin-top:6px}
+  .done-screen .sub{margin-top:4px}
+  .done-screen .cel-stars{margin-top:6px}
+  .cel .statboxes{margin-top:12px}
+}

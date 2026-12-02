@@ -87,8 +87,6 @@ function grade(id, g) {
   return s;
 }
 const mastered = it => it.type === "flashcard" ? (S.cards[it.id]?.reps || 0) >= 1 : !!S.q[it.id]?.ok;
-// Gold: every card repeated at least twice and every question answered right after two tries or more.
-const solid = it => it.type === "flashcard" ? (S.cards[it.id]?.reps || 0) >= 2 : !!S.q[it.id]?.ok && (S.q[it.id]?.n || 0) >= 2;
 const dueIds = () => Object.keys(S.cards).filter(id => ITEM[id] && S.cards[id].due <= Date.now());
 const mistakeIds = () => Object.keys(S.q).filter(id => ITEM[id] && !S.q[id].ok);
 const lessonPct = l => l.items.length ? l.items.filter(mastered).length / l.items.length : (S.lessons[l.id] ? 1 : 0);
@@ -602,7 +600,7 @@ function nodes(cut = null) {
   const out = [];
   C.units.forEach((u, ui) => {
     if (!onMap(cut, ui, 0)) return;
-    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonPct(l) >= 1, gold: l.items.length > 0 && (l.items.every(solid) || !!S.lessons["gold:" + l.id]), locked: !!l.locked }));
+    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonPct(l) >= 1, gold: l.items.length > 0 && !!S.lessons["gold:" + l.id], /* only a won gold round (90 %+); a lost one used to count via every(solid), since its retries make every item "solid" (Anna, 2026-12-02) */ locked: !!l.locked }));
     const items = u.lessons.flatMap(l => l.items);
     if (items.length && onMap(cut, ui, u.lessons.length)) { const r = S.lessons["test:" + (u.id || ui)]; out.push({ kind: "test", ui, done: !!r, gold: !!r && r.best >= .9, locked: u.lessons.some(l => l.locked) }); }
   });
