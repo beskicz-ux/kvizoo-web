@@ -1846,3 +1846,23 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
   .nav a{height:46px}
   .nav-brand{font-size:23px; margin-bottom:8px}
 }
+
+/* ---------- lesson screen (Marek, 2026-12-02, "like Duolingo"): one column exactly as tall as the window ----------
+   Top row: X + progress. Middle: the question (or the results), which scrolls by itself when it doesn't fit. Bottom row:
+   the answer bar or the verdict, in the layout and not over it, so nothing can ever sit under it on any screen. The verdict
+   is put into the page (course.js answered()) and the question shrinks above it. Replaces the old measured padding (--bar-h). */
+.app:has(> .session-top), .app:has(> .done-screen){--col:max(var(--gutter), calc((100% - 640px) / 2));
+  max-width:none; margin:0; padding:0 !important; height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden}
+.app:has(> .session-top) > *, .app:has(> .done-screen) > *{flex:none; box-sizing:border-box; padding-inline:var(--col)}
+.app:has(> .session-top) > .session-top{position:static; margin:0; padding-inline:var(--col)}
+.app:has(> .session-top) > :not(.session-top, .dock, .feedback), .app:has(> .done-screen) > .done-screen{
+  flex:1 1 auto; min-height:0; margin:0; overflow-y:auto; overscroll-behavior:contain; padding-top:8px; padding-bottom:16px}
+.app:has(> .session-top) > .dock, .app:has(> .session-top) > .feedback, .app:has(> .done-screen) > .dock{position:static; left:auto; right:auto; bottom:auto; z-index:auto}
+.app:has(> .session-top) > .feedback{max-height:72dvh; overflow-y:auto}
+.app:has(> .session-top) > .feedback .fb-x{max-height:none}
+/* the flashcard keeps its height but may shrink on a short window */
+.app:has(> .session-top) > .flash .face{min-height:min(300px, 100%)}
+/* results: centred in the space above the bar when there is room, scrolling from the top when there isn't */
+.app:has(> .done-screen) > .done-screen{justify-content:flex-start}
+.app:has(> .done-screen) > .done-screen > :first-child{margin-top:auto}
+.app:has(> .done-screen) > .done-screen > :last-child{margin-bottom:auto}

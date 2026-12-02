@@ -1408,15 +1408,6 @@ export function render() {
   clearTimeout(hitTimer); hitTimer = setTimeout(() => window.pcHit?.(hitPath()), 600);
 }
 // The page name for the visit counter (web/hit.js): which screen only, never a course slug, tester code or reset token.
-// The answer bar (.dock) and the feedback panel are fixed over the page. Their real height goes into --bar-h, which the page
-// keeps free under the last answer (base.css), whatever the screen, the zoom or the length of the feedback (Marek, 2026-12-02).
-const barRO = new ResizeObserver(() => {
-  const h = Math.max(0, ...[...document.querySelectorAll(".dock, .feedback")].map(e => e.getBoundingClientRect().height));
-  document.documentElement.style.setProperty("--bar-h", Math.ceil(h) + "px");
-});
-new MutationObserver(() => {
-  for (const e of document.querySelectorAll(".dock, .feedback")) if (!e.dataset.barRo) { e.dataset.barRo = 1; barRO.observe(e); }
-}).observe(document.body, { childList: true, subtree: true });
 const HIT_PAGES = ["login", "forgot", "reset", "wait", "unlock", "privacy", "terms", "paid", "new-subject", "t"];
 const HIT_COURSE = ["notes", "practice", "progress", "settings", "contact", "voice", "lesson", "test", "gold", "review"];
 let hitTimer;

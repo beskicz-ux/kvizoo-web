@@ -938,7 +938,10 @@ function answered(st, it, ok, { record: rec = true, answerHtml = "", verdict } =
   fb.innerHTML = `<div class="in"><h3><span class="ok-ico">${ok ? ic.check : ic.x}</span>${esc(verdict || (ok ? pick([t("say1"), t("say2"), t("say3"), t("say4")]) : t("correctIs")))}</h3>
     ${ok ? "" : answerHtml}${why || note ? `<div class="fb-x">${why}${note}</div>` : ""}${ok ? "" : srcBlock(it)}
     <div class="row"><button class="btn ${ok ? "ok" : "bad"} big" style="flex:1" id="fbNext">${t("cont")}</button></div></div>`;
-  document.body.appendChild(fb);
+  // In the page, not over it: the bar takes its own row (app.css, "lesson screen"), the question shrinks above it and scrolls,
+  // and what was just answered is scrolled back into view (Anna, 2026-12-02: a long verdict covered her own answer).
+  view().appendChild(fb);
+  view().querySelector(".fill input, .opt.sel, .opt.wrong, .opt.right, .q")?.scrollIntoView({ block: "nearest" });
   armSlides(fb);
   streak(st, ok);
   const go = () => {
