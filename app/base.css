@@ -86,6 +86,9 @@ body.focus .nav{display:none}
 /* A page with the answer bar (lessons, practice, tests) keeps room under the last answer so it can scroll out from under the bar.
    body.focus was never set any more, so on a laptop the 4th answer stayed under KONTROLA (Anna, 2026-12-02). */
 body.focus .app, body:has(.dock) .app{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+/* --bar-h is the answer bar's real height (or the feedback panel's, when it is taller), measured in app.js, so every screen size and
+   font zoom keeps the last answer above it. */
+body:has(.dock) .app, body:has(.feedback) .app{padding-bottom:calc(var(--bar-h, 140px) + 24px) !important}
 
 /* =====================================================================
    3 · BUTTONS — 3D, uppercase, sink on press
@@ -597,7 +600,7 @@ body.tutor .app{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   .nav-in{flex-direction:column; align-items:center; gap:var(--s2)}
   body:not(.focus){padding-left:96px}
   .app{padding-bottom:var(--s7)}
-  body.focus .app, body:has(.dock) .app{padding-bottom:140px}
+  body.focus .app{padding-bottom:140px}
   .drawer-bg{display:none}
   .drawer{top:0; left:auto; width:420px; height:auto; border-radius:0; border-left:2px solid var(--line); animation:slidein .25s var(--ease)}
   .drawer-grip{display:none}
@@ -776,3 +779,14 @@ details.card summary::-webkit-details-marker{display:none}
 @media (min-width:700px){ .tutor-bar .chips{flex-wrap:wrap; overflow:visible; margin:0; padding:0} .tutor-bar .chip{white-space:normal} }
 .btn.nowrap{white-space:nowrap; gap:8px}
 .btn .cnt{display:inline-grid; place-items:center; min-width:26px; height:26px; padding:0 7px; border-radius:13px; background:rgba(255,255,255,.28); font-size:14px}
+
+/* Short screens (a laptop with a zoomed browser, a phone in landscape): a tighter question and answers, so four answers
+   and a New tip usually fit above the bar without scrolling (Marek, 2026-12-02). */
+@media (max-height:760px){
+  .qcard .q, .prompt{font-size:18px; margin:4px 0 12px}
+  .opts{gap:8px}
+  .opt{min-height:46px; padding:8px 14px}
+  .opt .k{width:28px; height:28px}
+  .pc-tip{padding:8px 12px; margin-bottom:10px}
+  .pc-tip p{font-size:14px}
+}
