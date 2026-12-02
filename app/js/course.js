@@ -1066,7 +1066,7 @@ const FILL_MAX = 16;
 async function aiJudge(it, given) {
   if (!TOKEN || !navigator.onLine) return false;
   try {
-    const r = await Promise.race([api("judge", { session: TOKEN, text: it.text, answers: it.answers, given }), new Promise(res => setTimeout(() => res({}), 9000))]);
+    const r = await Promise.race([api("judge", { session: TOKEN, text: it.text, answers: it.answers, given }), new Promise(res => setTimeout(() => res({}), 12000))]);
     return r.ok === true;
   } catch (e) { return false; }
 }
