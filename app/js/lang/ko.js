@@ -140,7 +140,7 @@ export default {
  "privH3": "마케팅",
  "privP3": "공부 팁과 소식은 동의한 경우에만 이메일과 문자로 보내요. 아래 연락처로 알려 주시면 언제든 동의를 철회할 수 있어요.",
  "privH4": "데이터를 처리하는 곳",
- "privP4": "Supabase(데이터베이스와 저장소), GitHub(서버에서 코스 생성), Anthropic(슬라이드로 레슨 작성), Resend(비밀번호 재설정 링크 같은 이메일 발송), Stripe(카드 결제). 데이터를 판매하지 않아요.",
+ "privP4": "Supabase(데이터베이스와 저장소), GitHub(서버에서 코스 생성), Anthropic(슬라이드로 레슨 작성), Resend(비밀번호 재설정 링크 같은 이메일 발송), Stripe(카드 결제). 데이터를 판매하지 않아요. iPhone 앱에서는 Apple(App Store)이 결제를 처리합니다. 음성 튜터가 있는 코스는 ElevenLabs도 사용합니다.",
  "privH5": "보관 기간",
  "privP5": "계정이 있는 동안 보관해요. 요청하면 계정과 데이터를 삭제해요.",
  "privH6": "내 권리",

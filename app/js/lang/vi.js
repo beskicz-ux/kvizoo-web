@@ -140,7 +140,7 @@ export default {
  "privH3": "Tiếp thị",
  "privP3": "Chúng mình chỉ gửi mẹo và tin mới qua email và SMS khi bạn đồng ý. Bạn có thể rút lại sự đồng ý bất cứ lúc nào bằng cách viết đến địa chỉ liên hệ bên dưới.",
  "privH4": "Ai xử lý dữ liệu",
- "privP4": "Supabase (cơ sở dữ liệu và lưu trữ), GitHub (khóa học được tạo trên máy chủ của GitHub), Anthropic (viết bài học từ slide của bạn), Resend (gửi email, ví dụ liên kết đặt lại mật khẩu) và Stripe (thanh toán thẻ). Chúng mình không bán dữ liệu.",
+ "privP4": "Supabase (cơ sở dữ liệu và lưu trữ), GitHub (khóa học được tạo trên máy chủ của GitHub), Anthropic (viết bài học từ slide của bạn), Resend (gửi email, ví dụ liên kết đặt lại mật khẩu) và Stripe (thanh toán thẻ). Chúng mình không bán dữ liệu. Trong ứng dụng iPhone, Apple xử lý thanh toán (App Store). Các khóa có gia sư giọng nói cũng dùng ElevenLabs.",
  "privH5": "Trong bao lâu",
  "privP5": "Chừng nào bạn còn tài khoản. Khi bạn yêu cầu, chúng mình xóa tài khoản và dữ liệu của nó.",
  "privH6": "Quyền của bạn",

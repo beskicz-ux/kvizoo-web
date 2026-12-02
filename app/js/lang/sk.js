@@ -140,7 +140,7 @@ export default {
  "privH3": "Marketing",
  "privP3": "Tipy a novinky e-mailom a SMS posielame iba s tvojím súhlasom. Môžeš ho kedykoľvek odvolať napísaním na kontakt nižšie.",
  "privH4": "Kto údaje spracúva",
- "privP4": "Supabase (databáza a úložisko), GitHub (na jeho serveroch sa kurz stavia), Anthropic (píše lekcie z tvojich slajdov), Resend (posiela e-maily, napríklad odkaz na nové heslo) a Stripe (platby kartou). Údaje nepredávame.",
+ "privP4": "Supabase (databáza a úložisko), GitHub (na jeho serveroch sa kurz stavia), Anthropic (píše lekcie z tvojich slajdov), Resend (posiela e-maily, napríklad odkaz na nové heslo) a Stripe (platby kartou). Údaje nepredávame. V aplikácii pre iPhone platby spracúva Apple (App Store). Kurzy s hlasovým doučovateľom používajú aj ElevenLabs.",
  "privH5": "Ako dlho",
  "privP5": "Dokiaľ máš účet. Na požiadanie účet aj jeho údaje vymažeme.",
  "privH6": "Tvoje práva",

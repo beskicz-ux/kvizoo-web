@@ -264,6 +264,7 @@ async function loadCourse(slug) {
   C = await cr.json(); SLUG = slug; STUDENT = r.student; ACCESS = r.access || { paid: true, building: false, status: "ready" };
   for (const l of allLessons()) l.items ||= [];
   if (voice) C.meta.voice = voice.enabled;
+  if (isApp()) C.meta.voice = false; // no voice tutor in the iPhone app (dropped 2026-11-11; no microphone permission there)
   ITEM = {}; LESSON = {};
   for (const l of allLessons()) { LESSON[l.id] = l; for (const it of l.items) { it._l = l.id; ITEM[it.id] = it; } }
   TAGS = lessonTags();
@@ -296,7 +297,7 @@ export async function courseRoute(parts, nav, render) {
   if (sub === "exam") return viewExam();
   if (sub === "settings") return viewSettings();
   if (sub === "contact") return viewContact();
-  if (sub === "voice") return viewVoice({ token: TOKEN, art: tutorArt(curTutor(), "bob"), topbar: "", onOut: () => { store.del("session"); widgetClear(); nav("#/login"); } });
+  if (sub === "voice" && !isApp()) return viewVoice({ token: TOKEN, art: tutorArt(curTutor(), "bob"), topbar: "", onOut: () => { store.del("session"); widgetClear(); nav("#/login"); } });
   if (sub === "lesson") return startLesson(arg === "first" ? openLessons()[0]?.id ?? arg : arg); // "first": the ready screen's button
   if (sub === "test") return startTest(+arg);
   if (sub === "gold") return startGold(arg);

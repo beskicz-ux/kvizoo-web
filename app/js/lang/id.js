@@ -140,7 +140,7 @@ export default {
  "privH3": "Pemasaran",
  "privP3": "Kami mengirim tips dan kabar terbaru lewat email dan SMS hanya dengan persetujuanmu. Kamu bisa menariknya kapan saja dengan menulis ke kontak di bawah.",
  "privH4": "Siapa yang mengelola data",
- "privP4": "Supabase (basis data dan penyimpanan), GitHub (kursus dibuat di servernya), Anthropic (menulis pelajaran dari slide-mu), Resend (mengirim email, misalnya tautan atur ulang kata sandi) dan Stripe (pembayaran kartu). Kami tidak menjual data.",
+ "privP4": "Supabase (basis data dan penyimpanan), GitHub (kursus dibuat di servernya), Anthropic (menulis pelajaran dari slide-mu), Resend (mengirim email, misalnya tautan atur ulang kata sandi) dan Stripe (pembayaran kartu). Kami tidak menjual data. Di aplikasi iPhone, Apple memproses pembayaran (App Store). Kursus dengan tutor suara juga memakai ElevenLabs.",
  "privH5": "Berapa lama",
  "privP5": "Selama kamu punya akun. Atas permintaan, kami menghapus akun beserta datanya.",
  "privH6": "Hak-hakmu",

@@ -140,7 +140,7 @@ export default {
  "privH3": "营销",
  "privP3": "只有在你同意的情况下，我们才会通过邮件和短信发送小技巧和最新消息。你可以随时写信到下方联系方式撤回同意。",
  "privH4": "谁处理数据",
- "privP4": "Supabase（数据库和存储）、GitHub（在其服务器上生成课程）、Anthropic（根据你的幻灯片编写课程）、Resend（发送邮件，比如重置密码的链接）和 Stripe（银行卡支付）。我们不出售数据。",
+ "privP4": "Supabase（数据库和存储）、GitHub（在其服务器上生成课程）、Anthropic（根据你的幻灯片编写课程）、Resend（发送邮件，比如重置密码的链接）和 Stripe（银行卡支付）。我们不出售数据。在 iPhone 应用中，付款由 Apple（App Store）处理。带语音导师的课程还会使用 ElevenLabs。",
  "privH5": "保存多久",
  "privP5": "只要你还有账号就会保存。经你要求，我们会删除账号及其数据。",
  "privH6": "你的权利",

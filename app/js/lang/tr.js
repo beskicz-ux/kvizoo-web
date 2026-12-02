@@ -140,7 +140,7 @@ export default {
  "privH3": "Pazarlama",
  "privP3": "İpuçlarını ve haberleri e-posta ve SMS ile yalnızca iznin olursa göndeririz. İznini istediğin zaman aşağıdaki iletişim adresine yazarak geri çekebilirsin.",
  "privH4": "Verileri kim işliyor",
- "privP4": "Supabase (veritabanı ve depolama), GitHub (kurs onun sunucularında hazırlanır), Anthropic (slaytlarından dersleri yazar), Resend (şifre sıfırlama bağlantısı gibi e-postaları gönderir) ve Stripe (kart ödemeleri). Veri satmayız.",
+ "privP4": "Supabase (veritabanı ve depolama), GitHub (kurs onun sunucularında hazırlanır), Anthropic (slaytlarından dersleri yazar), Resend (şifre sıfırlama bağlantısı gibi e-postaları gönderir) ve Stripe (kart ödemeleri). Veri satmayız. iPhone uygulamasında ödemeleri Apple (App Store) işler. Sesli öğretmenli kurslar ElevenLabs'i de kullanır.",
  "privH5": "Ne kadar süre",
  "privP5": "Hesabın olduğu sürece. İstek üzerine hesabı ve verilerini sileriz.",
  "privH6": "Hakların",

@@ -140,7 +140,7 @@ export default {
  "privH3": "Marketing",
  "privP3": "Enviamos dicas e novidades por e-mail e SMS somente com o seu consentimento. Você pode retirá-lo quando quiser, escrevendo para o contato abaixo.",
  "privH4": "Quem trata os dados",
- "privP4": "Supabase (banco de dados e armazenamento), GitHub (o curso é montado nos servidores dele), Anthropic (escreve as lições a partir dos seus slides), Resend (envia e-mails, como o link para redefinir a senha) e Stripe (pagamentos com cartão). Não vendemos dados.",
+ "privP4": "Supabase (banco de dados e armazenamento), GitHub (o curso é montado nos servidores dele), Anthropic (escreve as lições a partir dos seus slides), Resend (envia e-mails, como o link para redefinir a senha) e Stripe (pagamentos com cartão). Não vendemos dados. No app para iPhone, a Apple processa os pagamentos (App Store). Cursos com tutor de voz também usam a ElevenLabs.",
  "privH5": "Por quanto tempo",
  "privP5": "Enquanto você tiver uma conta. Se você pedir, apagamos a conta e os dados dela.",
  "privH6": "Seus direitos",
