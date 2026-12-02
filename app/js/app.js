@@ -699,9 +699,10 @@ export function bindCarousel(startId, onChange) {
   // browser's own scrolling), and when another tutor reaches the middle, it grows and the last one shrinks through a CSS
   // transition, which the browser also runs by itself at full speed. Script only swaps the "on" class.
   let x0 = 0, W = 180, seenW = -1;
+  // Layout sizes, not getBoundingClientRect: the centred pop-up opens at 94 % scale, and measuring during that zoom put
+  // every tutor off-centre for good (Anna, 2026-12-02, "buggy" picker). .car is position:relative, so offsetLeft is in its content.
   const measure = () => { // x0: where slot 0's middle sits in the scrolled content; W: a slot's width
-    const sr = slots[0].getBoundingClientRect(), cr = c.getBoundingClientRect();
-    W = sr.width || 180; x0 = c.scrollLeft + sr.left + W / 2 - cr.left; seenW = c.clientWidth;
+    W = slots[0].offsetWidth || 180; x0 = slots[0].offsetLeft + W / 2; seenW = c.clientWidth;
   };
   // how far to scroll so slot i sits exactly in the middle of the carousel
   const centre = i => { if (c.clientWidth !== seenW) measure(); return x0 + i * W - c.clientWidth / 2; };

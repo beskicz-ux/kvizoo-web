@@ -183,7 +183,7 @@ body.plain .app{padding-bottom:0}
 .badge.chill{background:color-mix(in srgb, var(--done) 16%, var(--surface)); color:var(--done)}
 
 /* tutor carousel */
-.car{display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; padding:10px 0 0; margin:0 calc(-1 * var(--gutter)); outline:none}
+.car{position:relative; display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; padding:10px 0 0; margin:0 calc(-1 * var(--gutter)); outline:none}
 .car::-webkit-scrollbar{display:none}
 .slot{flex:0 0 180px; scroll-snap-align:center; display:flex; justify-content:center; cursor:pointer}
 /* Side tutors are smaller, lower and paler; the one in the middle ("on", set by bindCarousel) grows to full size. The swipe
@@ -1813,3 +1813,7 @@ a, button, label, summary, select, [role=button], [role=switch], [role=tab], inp
 /* Inputs stay at 16 px or more (base.css: input,textarea,select{font-size:max(16px, 1em)}), so iOS never zooms in on focus.
    iPhone app only: the bottom tab bar hides while the keyboard is up (the web view shrinks above the keyboard). */
 .native.kb .nav{display:none}
+
+/* Side panel / home rail never taller than the screen (Anna, 2026-12-02: bottom cards cut off on a short laptop). It scrolls on its own. */
+body .side, body .home-rail{max-height:calc(100dvh - 20px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding-bottom:20px; padding-inline:4px; margin-inline:-4px; box-sizing:border-box}
+body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
