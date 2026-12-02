@@ -83,7 +83,9 @@ b,strong{font-weight:800}
 @media (prefers-color-scheme:dark){ .nav a.on{border-color:var(--blue-lip)} }
 .nav a:active svg{transform:scale(.9)}
 body.focus .nav{display:none}
-body.focus .app{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+/* A page with the answer bar (lessons, practice, tests) keeps room under the last answer so it can scroll out from under the bar.
+   body.focus was never set any more, so on a laptop the 4th answer stayed under KONTROLA (Anna, 2026-12-02). */
+body.focus .app, body:has(.dock) .app{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 
 /* =====================================================================
    3 · BUTTONS — 3D, uppercase, sink on press
@@ -595,7 +597,7 @@ body.tutor .app{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   .nav-in{flex-direction:column; align-items:center; gap:var(--s2)}
   body:not(.focus){padding-left:96px}
   .app{padding-bottom:var(--s7)}
-  body.focus .app{padding-bottom:140px}
+  body.focus .app, body:has(.dock) .app{padding-bottom:140px}
   .drawer-bg{display:none}
   .drawer{top:0; left:auto; width:420px; height:auto; border-radius:0; border-left:2px solid var(--line); animation:slidein .25s var(--ease)}
   .drawer-grip{display:none}
