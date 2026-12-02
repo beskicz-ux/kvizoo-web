@@ -1060,18 +1060,51 @@ function playTf(st, it) {
 }
 
 /* fill the gap */
+// Fill answers stay short (Marek, 2026-12-02: never more than 16 characters, so the AI check stays cheap). Exact match first, then a
+// small typo, and only then the server's AI judge for an answer that says the same in other words (Anna: "false" for "useless").
+const FILL_MAX = 16;
+const bare = s => norm(s).replace(/[^\p{L}\p{N}]+/gu, "");
+function typoOk(given, want) {
+  const a = bare(given), b = bare(want);
+  if (a === b) return true;
+  const allow = b.length >= 10 ? 2 : b.length >= 5 ? 1 : 0; // "increase" vs "decrease" is 2 apart and stays wrong
+  if (!allow || Math.abs(a.length - b.length) > allow) return false;
+  let prev = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length] <= allow;
+}
+async function aiJudge(it, given) {
+  if (!TOKEN || !navigator.onLine) return false;
+  try {
+    const r = await Promise.race([api("judge", { session: TOKEN, text: it.text, answers: it.answers, given }), new Promise(res => setTimeout(() => res({}), 9000))]);
+    return r.ok === true;
+  } catch (e) { return false; }
+}
 function playFill(st, it) {
   const [before, after] = it.text.split("___");
+  const max = Math.max(FILL_MAX, ...it.answers.map(a => a.length)); // never cut off a right answer the course itself gives
   view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${t("fillQ")}</div>
-    <form id="ff" class="pc-fill"><span>${mdi(before)}</span><input id="fillIn" class="pc-gap" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("fillPh")}" aria-label="${t("fillPh")}"><span>${mdi(after)}</span></form></div>
+    <form id="ff" class="pc-fill"><span>${mdi(before)}</span><input id="fillIn" class="pc-gap" maxlength="${max}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("fillPh")}" aria-label="${t("fillPh")}"><span>${mdi(after)}</span></form></div>
     ${dock(`<button class="btn block big off" id="qcheck">${t("check")}</button>`)}`;
   const inp = $("#fillIn");
   inp.oninput = () => $("#qcheck").classList.toggle("off", !inp.value.trim());
-  const check = () => {
-    if (!inp.value.trim()) return;
-    const ok = it.answers.some(a => norm(a) === norm(inp.value));
-    inp.disabled = true; inp.classList.add(ok ? "right" : "wrong");
-    answered(st, it, ok, { answerHtml: ok ? "" : correctBox(esc(it.answers[0])) });
+  let busy = false;
+  const check = async () => {
+    const given = inp.value.trim().slice(0, max);
+    if (!given || busy) return;
+    busy = true; inp.disabled = true;
+    const exact = it.answers.some(a => norm(a) === norm(given));
+    let ok = exact || it.answers.some(a => typoOk(given, a));
+    if (!ok) {
+      const b = $("#qcheck"); if (b) { b.textContent = t("judging"); b.classList.add("off"); }
+      ok = await aiJudge(it, given);
+    }
+    inp.classList.add(ok ? "right" : "wrong");
+    answered(st, it, ok, ok && !exact ? { verdict: `${t("closeOk")} ${it.answers[0]}` } : { answerHtml: ok ? "" : correctBox(esc(it.answers[0])) });
   };
   $("#qcheck").onclick = check;
   $("#ff").onsubmit = e => { e.preventDefault(); check(); };
