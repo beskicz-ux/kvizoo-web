@@ -288,6 +288,8 @@ export async function courseRoute(parts, nav, render) {
   ctx = { nav, render, slug };
   pushWidget();
   setTabs(slug, sub);
+  // A guest is asked to save the course on every course page they open (the first one at once), not inside a round.
+  if (isGuest() && !["lesson", "test", "gold", "review"].includes(sub)) setTimeout(() => { if (!document.querySelector(".session-top")) guestAsk(); }, 400);
   if (!sub) return viewMap();
   if (sub === "notes") return viewNotes(arg);
   if (sub === "practice") return viewPractice();
@@ -885,9 +887,13 @@ function startReview(kind) {
   if (!list.length) return ctx.nav(`#/s/${SLUG}/practice`);
   runSession({ title: t("pracTitle"), items: shuffle(list).slice(0, ROUND * 2), back: `#/s/${SLUG}/practice` });
 }
+// A lesson while no lesson has been finished all the way yet (gold rounds, tests and practice don't count).
+const firstLesson = st => !!st.lesson && !Object.keys(S.lessons).some(k => !k.includes(":"));
 function sessionTop(st) {
   const done = st.total - st.queue.length;
-  return `<div class="session-top"><button class="x" id="quit" aria-label="${t("close")}">${ic.x}</button><div class="bar"><i style="width:${Math.max(3, done / Math.max(1, st.total) * 100)}%"></i></div></div>`;
+  // The first lesson has no way out (Marek, 2026-12-02): it ends on the reward and the "Save your course" ask, not halfway.
+  const x = firstLesson(st) ? `<span class="x" aria-hidden="true"></span>` : `<button class="x" id="quit" aria-label="${t("close")}">${ic.x}</button>`;
+  return `<div class="session-top">${x}<div class="bar"><i style="width:${Math.max(3, done / Math.max(1, st.total) * 100)}%"></i></div></div>`;
 }
 function runSession(cfg) {
   const st = { ...cfg, notes: cfg.notes || new Map(), queue: [...cfg.items], total: cfg.items.length, right: 0, answered: 0, ready0: readiness(),retried: new Map(), firstSeen: new Set(), firstN: 0, firstRight: 0, run: 0, miss: 0, started: Date.now(), tick: Date.now() };
@@ -903,7 +909,7 @@ function step(st) {
   st.fresh = !!st.lesson && !st.firstSeen.has(it.id) && !S.q[it.id] && !S.cards[it.id]; // the first time ever, in a lesson (not gold, tests or practice)
   ({ flashcard: playCard, mc: playMc, tf: playTf, fill: playFill, match: playMatch })[it.type](st, it);
   cheerSit();
-  $("#quit").onclick = () => { SYNC.push(); ctx.nav(st.back); };
+  const q = $("#quit"); if (q) q.onclick = () => { SYNC.push(); ctx.nav(st.back); };
 }
 function dock(html) { return `<div class="dock" id="qdock"><div class="dock-in">${html}</div></div>`; }
 // A new idea arrives on the question it belongs to, like Duolingo's "new word": one line, the first time only.
@@ -1128,7 +1134,9 @@ function finish(st) {
   if (sell) TAPPED = allLessons().find(x => x.locked)?.id ?? null;
   // A new visitor plays the first lesson before making an account (Marek, 2026-11-27): after the reward, Continue asks for
   // the name and password; the course's home comes after that.
-  const guest = !!store.get("session")?.guest && !!store.get("draft")?.orderToken;
+  const guest = isGuest();
+  // ...and asks right away too, in a sheet over the reward, so nobody walks past it (Marek, 2026-12-02).
+  if (guest && l && !more) setTimeout(() => { if (location.hash.includes("/lesson/")) guestAsk(true); }, 3500);
   view().innerHTML = `<div class="done-screen cel"><div class="cel-art">${tutorArt(curTutor(), "jump", "happy")}</div><div class="title">${head}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}
     ${stars ? `<div class="cel-stars" role="img" aria-label="${stars} / 3">${[1, 2, 3].map(i => `<i>${STAR}${i <= stars ? `<b>${STAR}</b>` : ""}</i>`).join("")}</div>` : ""}
     <div class="statboxes">${boxes.map(([h, v, suf, c, d]) => `<div class="sbox ${c}"><div class="h">${esc(h)}</div><div class="v"><span${suf == null ? "" : ` data-to="${v}" data-suf="${suf}"`}>${esc(v + (suf || ""))}</span>${d ? `<small class="gain${d < 0 ? " dn" : ""}">${d > 0 ? "+" : "−"}${Math.abs(d)}</small>` : ""}</div></div>`).join("")}</div></div>
@@ -1405,6 +1413,20 @@ async function restoreTap() {
     toast(t(r.other ? "erriap_other" : "iapNothing"));
   } catch (e) { toast(errText(e.code)); }
   finally { if (b?.isConnected) b.disabled = false; }
+}
+// A visitor without an account (no password yet) keeps the course only in this browser. Anna (2026-12-02) gave her e-mail in
+// the quiz, left her first lesson halfway and never saw the account step that follows a finished lesson, so she thought she
+// had an account. Now every course page asks (the first at once, then at most every 5 minutes), and a finished lesson asks at once.
+const isGuest = () => !!store.get("session")?.guest && !!store.get("draft")?.orderToken;
+let guestAskedAt = 0;
+function guestAsk(force) {
+  if (!isGuest() || (!force && Date.now() - guestAskedAt < 5 * 60e3)) return;
+  guestAskedAt = Date.now();
+  const s = sheet(`<div class="sh-ic ga-art" aria-hidden="true">${tutorArt(curTutor(), "", "happy")}</div><h2 class="sh-h">${esc(t("accTitle"))}</h2>
+    <p class="sh-p">${esc(t("accSub"))}</p>
+    <button class="btn-p" id="gaGo">${esc(t("accNewTitle"))}</button><button class="btn-t" id="gaNo">${esc(t("notifySkip"))}</button>`);
+  $("#gaGo").onclick = () => { s.close(); ctx.nav("#/new/account"); };
+  $("#gaNo").onclick = () => s.close();
 }
 // The one ask, after the first finished lesson. "Continue" leads to iOS's own question (Apple 5.1.1(iv): no "Allow" of our
 // own); "Not now" is final until the student turns reminders on in Settings.

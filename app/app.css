@@ -51,6 +51,7 @@ body.plain .app{padding-bottom:0}
 .btn-p + .btn-p{margin-top:10px}
 .btn-p.del{background:var(--wrong)} /* Delete account: the one red button, iOS's destructive colour */
 .sh-ic{display:flex; justify-content:center; margin:4px 0 12px} .sh-ic .s-ic{width:56px; height:56px; border-radius:16px} .sh-ic .s-ic svg{width:30px; height:30px}
+.ga-art{height:120px} .ga-art > *{height:100%; width:auto; max-width:100%}
 .btn-t{display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:48px; border:0; background:none; color:var(--accent-ink); font:700 15px var(--font); text-decoration:none; cursor:pointer}
 .btn-t.sm{width:auto; min-height:36px; font-size:14px}
 .btn-t svg{width:18px; height:18px}
