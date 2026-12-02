@@ -215,6 +215,8 @@ export default {
  "correctIs": "Správna odpoveď:",
  "fillQ": "Doplň chýbajúce slovo",
  "fillPh": "Napíš odpoveď",
+ "closeOk": "Uznané. Presne:",
+ "judging": "Kontrolujem…",
  "matchQ": "Spoj dvojice",
  "showAns": "Ukázať odpoveď",
  "cardNew": "nová",

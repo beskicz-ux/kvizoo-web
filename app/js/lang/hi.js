@@ -215,6 +215,8 @@ export default {
  "correctIs": "सही जवाब:",
  "fillQ": "छूटा हुआ शब्द भरो",
  "fillPh": "अपना जवाब लिखो",
+ "closeOk": "स्वीकार। सटीक शब्द:",
+ "judging": "जाँच हो रही है…",
  "matchQ": "जोड़ियाँ मिलाओ",
  "showAns": "जवाब दिखाओ",
  "cardNew": "नया",

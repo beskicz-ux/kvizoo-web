@@ -215,6 +215,8 @@ export default {
  "correctIs": "Bonne réponse :",
  "fillQ": "Complète avec le mot manquant",
  "fillPh": "Écris ta réponse",
+ "closeOk": "Accepté. Mot exact :",
+ "judging": "Vérification…",
  "matchQ": "Associe les paires",
  "showAns": "Voir la réponse",
  "cardNew": "nouvelle",

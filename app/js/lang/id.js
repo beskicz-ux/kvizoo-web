@@ -215,6 +215,8 @@ export default {
  "correctIs": "Jawaban yang benar:",
  "fillQ": "Isi kata yang hilang",
  "fillPh": "Ketik jawabanmu",
+ "closeOk": "Diterima. Kata persisnya:",
+ "judging": "Memeriksa…",
  "matchQ": "Pasangkan",
  "showAns": "Tampilkan jawaban",
  "cardNew": "baru",

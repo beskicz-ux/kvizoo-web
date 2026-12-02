@@ -215,6 +215,8 @@ export default {
  "correctIs": "正解：",
  "fillQ": "足りない言葉を入れよう",
  "fillPh": "答えを入力",
+ "closeOk": "正解とします。正確な語:",
+ "judging": "確認中…",
  "matchQ": "ペアを合わせよう",
  "showAns": "答えを見る",
  "cardNew": "新規",

@@ -215,6 +215,8 @@ export default {
  "correctIs": "Đáp án đúng:",
  "fillQ": "Điền từ còn thiếu",
  "fillPh": "Nhập câu trả lời",
+ "closeOk": "Được chấp nhận. Từ chính xác:",
+ "judging": "Đang kiểm tra…",
  "matchQ": "Ghép các cặp",
  "showAns": "Hiện đáp án",
  "cardNew": "mới",

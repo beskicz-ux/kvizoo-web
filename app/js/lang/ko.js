@@ -215,6 +215,8 @@ export default {
  "correctIs": "정답:",
  "fillQ": "빠진 단어를 채우세요",
  "fillPh": "답을 입력하세요",
+ "closeOk": "인정. 정확한 단어:",
+ "judging": "확인 중…",
  "matchQ": "짝을 맞추세요",
  "showAns": "정답 보기",
  "cardNew": "새 카드",

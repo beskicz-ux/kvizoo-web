@@ -215,6 +215,8 @@ export default {
  "correctIs": "正确答案：",
  "fillQ": "填上缺的词",
  "fillPh": "输入你的答案",
+ "closeOk": "算对。准确的词：",
+ "judging": "正在检查…",
  "matchQ": "把配对连起来",
  "showAns": "显示答案",
  "cardNew": "新卡",

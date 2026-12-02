@@ -215,6 +215,8 @@ export default {
  "correctIs": "Doğru cevap:",
  "fillQ": "Eksik kelimeyi doldur",
  "fillPh": "Cevabını yaz",
+ "closeOk": "Kabul edildi. Tam kelime:",
+ "judging": "Kontrol ediliyor…",
  "matchQ": "Çiftleri eşleştir",
  "showAns": "Cevabı göster",
  "cardNew": "yeni",

@@ -1,5 +1,5 @@
 // The course itself: the map, notes, review, the profile with settings, the lesson players and sync.
-import { $, $$, view, esc, store, api, today, addDays, shuffle, pick, norm, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
+import { $, $$, view, esc, store, api, today, addDays, shuffle, pick, norm, fillMatch, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
 import { levelFinished } from "./native.js";
 import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, studyTime, courseLang } from "./i18n.js";
 import { ham, teacher } from "./art.js";
@@ -1063,20 +1063,6 @@ function playTf(st, it) {
 // Fill answers stay short (Marek, 2026-12-02: never more than 16 characters, so the AI check stays cheap). Exact match first, then a
 // small typo, and only then the server's AI judge for an answer that says the same in other words (Anna: "false" for "useless").
 const FILL_MAX = 16;
-const bare = s => norm(s).replace(/[^\p{L}\p{N}]+/gu, "");
-function typoOk(given, want) {
-  const a = bare(given), b = bare(want);
-  if (a === b) return true;
-  const allow = b.length >= 10 ? 2 : b.length >= 5 ? 1 : 0; // "increase" vs "decrease" is 2 apart and stays wrong
-  if (!allow || Math.abs(a.length - b.length) > allow) return false;
-  let prev = [...Array(b.length + 1).keys()];
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[b.length] <= allow;
-}
 async function aiJudge(it, given) {
   if (!TOKEN || !navigator.onLine) return false;
   try {
@@ -1097,11 +1083,12 @@ function playFill(st, it) {
     const given = inp.value.trim().slice(0, max);
     if (!given || busy) return;
     busy = true; inp.disabled = true;
-    const exact = it.answers.some(a => norm(a) === norm(given));
-    let ok = exact || it.answers.some(a => typoOk(given, a));
+    const local = fillMatch(given, it.answers), exact = local === "exact";
+    let ok = !!local;
     if (!ok) {
       const b = $("#qcheck"); if (b) { b.textContent = t("judging"); b.classList.add("off"); }
       ok = await aiJudge(it, given);
+      if (!inp.isConnected) return; // the student left the round while the AI was thinking
     }
     inp.classList.add(ok ? "right" : "wrong");
     answered(st, it, ok, ok && !exact ? { verdict: `${t("closeOk")} ${it.answers[0]}` } : { answerHtml: ok ? "" : correctBox(esc(it.answers[0])) });

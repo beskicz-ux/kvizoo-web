@@ -13,6 +13,27 @@ export const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + 
 export const fmtDate = (s, lang) => parseD(s).toLocaleDateString(lang === "en" ? "en-GB" : "cs-CZ", { day: "numeric", month: "long", year: "numeric" });
 export const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 
+// Fill answers (2026-12-02): "exact" (accents, case and spaces don't matter), "typo" (1 letter off from 5 letters, 2 from 10;
+// "increase" vs "decrease" is 2 apart and stays wrong), or null, when only the server's AI judge can still say it means the same.
+const bare = s => norm(s).replace(/[^\p{L}\p{N}]+/gu, "");
+function typoOk(given, want) {
+  const a = bare(given), b = bare(want);
+  const allow = b.length >= 10 ? 2 : b.length >= 5 ? 1 : 0;
+  if (!allow || !a || Math.abs(a.length - b.length) > allow) return false;
+  let prev = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length] <= allow;
+}
+export function fillMatch(given, answers) {
+  if (!norm(given)) return null;
+  if (answers.some(a => norm(a) === norm(given) || (bare(a) && bare(a) === bare(given)))) return "exact";
+  return answers.some(a => typoOk(given, a)) ? "typo" : null;
+}
+
 export const store = {
   get(k, dflt = null) { try { const v = localStorage.getItem("pc." + k); return v == null ? dflt : JSON.parse(v); } catch (e) { return dflt; } },
   set(k, v) { try { localStorage.setItem("pc." + k, JSON.stringify(v)); } catch (e) { } },
