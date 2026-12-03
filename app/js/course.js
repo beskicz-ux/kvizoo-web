@@ -1337,13 +1337,19 @@ function viewSettings() {
 // Prices of the plans, from the same store.config.json the store reads. $ for USD, Kč for CZK.
 let plansP = null;
 const plans = () => plansP ||= fetch("store.config.json").then(r => r.json()).then(c => c.plans || []).catch(() => { plansP = null; return []; });
-export const money = (plan, cur) => !plan ? "" : cur === "usd" ? `$${Number(plan.price?.usd ?? 0).toFixed(2)}` : `${plan.price?.czk ?? plan.price} Kč`;
+// interval: "month" or "year" (pricing of 2026-12-03: plan.price = { month: { czk, usd }, year: { czk, usd } }). div: a share of the
+// price (12: a yearly price per month, 990 → 83 Kč). USD prices not known yet (null) show in Kč, which is what Stripe then bills.
+export const money = (plan, cur, interval = "month", div = 1) => {
+  if (!plan) return "";
+  const p = plan.price?.[interval] || plan.price?.month || plan.price || {};
+  return cur === "usd" && p.usd != null ? `$${(Number(p.usd) / div).toFixed(2)}` : `${Math.round(Number(p.czk ?? 0) / div).toLocaleString("cs")} Kč`; // 2 490 Kč, with a no-break space
+};
 const proDate = p => p.until ? fmtDay(new Date(Date.parse(p.until) - 86400e3).toISOString().slice(0, 10)) : ""; // pro_until carries a day of grace
 const proLine = p => !p.active ? t("proOff") : p.forever ? t("giftForever") : p.cancelAtEnd ? t("proEnds", { date: proDate(p) }) : p.next ? t("planNext", { date: proDate(p) }) : t("proRenews", { date: proDate(p) });
 // The plan: slides used this month, a switch up or down, and cancel. Cancelling MAX offers PRO first (one tap, never in the way).
 async function proSheet(p) {
-  const all = await plans(), of = id => all.find(x => x.id === id), name = p.plan.toUpperCase();
-  const price = id => `${money(of(id), p.currency)} / ${t("stMonthShort")}`;
+  const all = await plans(), of = id => all.find(x => x.id === id), name = of(p.plan)?.name?.["en"] || p.plan.toUpperCase();
+  const price = id => `${money(of(id), p.currency, p.interval)} / ${t(p.interval === "year" ? "stYearShort" : "stMonthShort")}`;
   const pct = p.slides ? Math.min(100, Math.round(p.slidesUsed / p.slides * 100)) : 0;
   // A web plan changes on the web; an App Store plan only in Apple's own sheet (Apple ID > Subscriptions), never here or on the web.
   const apple = p.store === "apple";

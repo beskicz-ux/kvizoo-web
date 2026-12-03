@@ -1154,6 +1154,7 @@ function viewSave() {
 // What Apple asks to show next to an auto-renewable subscription's buy button (3.1.2): that it renews monthly until cancelled
 // in Apple ID settings, with Terms (EULA) and Privacy links, and a Restore purchases link.
 const appleTerms = () => `<p class="ob-note c st-apple">${esc(t("iapTerms"))} <a href="#/terms" target="_blank" rel="noopener">${t("footTerms")}</a> · <a href="#/privacy" target="_blank" rel="noopener">${t("footPrivacy")}</a> · <a href="#" id="iapRestore">${esc(t("iapRestore"))}</a></p>`;
+const fmtN = n => Number(n || 0).toLocaleString(lang());
 const UNITS_SHOWN = 3; // chapters listed before "show all", so the page fits one screen (Marek, 2026-11-12: "too long")
 async function viewUnlock() {
   hideNav(); plain();
@@ -1183,11 +1184,20 @@ async function viewUnlock() {
   if (isApp() && !pro && !apple) return nav("#/s/" + s.slug);
   const upsell = !!pro && !proOpen && pro.plan === "pro" && (!isApp() || apple); // contextual: this subject is what doesn't fit, MAX is what fits it
   const plans = cfg.plans;
-  let pick = upsell ? "max" : (plans.find(p => p.default) || plans[0])?.id;
+  // Pricing of 2026-12-03: a Plus | Max switch, then Yearly (pre-picked, shown per month) and Monthly. Plus yearly has a 7-day trial.
+  let pick = upsell ? "max" : (plans.find(p => p.default) || plans[0])?.id, per = "year";
   const planOf = id => plans.find(p => p.id === id);
-  const priceOf = p => apple ? iap[p.id]?.displayPrice || "" : money(p, cur);
-  const amount = p => `${priceOf(p)} / ${t("stMonthShort")}`;
-  const proName = pro ? pro.plan.toUpperCase() : "";
+  const appleOf = (p, i) => iap?.[i === "year" ? p.id + "_year" : p.id] || null;
+  const priceOf = (p, i = "month") => apple ? appleOf(p, i)?.displayPrice || "" : money(p, cur, i);
+  // A yearly price as a month's share (990 Kč → 83 Kč): StoreKit's number in its own currency in the app.
+  const perMonth = p => { if (!apple) return money(p, cur, "year", 12); const x = appleOf(p, "year"); try { return x ? new Intl.NumberFormat(lang(), { style: "currency", currency: x.currency, maximumFractionDigits: x.currency === "CZK" ? 0 : 2 }).format(Math.round(x.price / 12 * (x.currency === "CZK" ? 1 : 100)) / (x.currency === "CZK" ? 1 : 100)) : ""; } catch { return ""; } };
+  const hasYear = p => apple ? !!appleOf(p, "year") : !!p?.price?.year;
+  const amount = (p, i = pro?.interval || "month") => `${priceOf(p, i)} / ${t(i === "year" ? "stYearShort" : "stMonthShort")}`;
+  const trialOk = !st.pro || st.pro.trialOk !== false; // Apple decides for itself in the app; the web gives it to an account that never had a plan
+  const trialNow = () => pick === "pro" && per === "year" && trialOk && hasYear(planOf("pro"));
+  // The free start: 100 slides once. A subject that fits in what's left opens with no plan at all.
+  const freeLeft = !pro && st.pro?.free ? st.pro.free.left : 0, freeFits = freeLeft > 0 && freeLeft >= Math.max(20, need);
+  const proName = pro ? (L(planOf(pro.plan)?.name) || pro.plan) : "";
   // A little calendar page with the exam's day, then "Zkouška za 5 dní" and the full date
   const urg = info?.exam ? `<p class="st-urg"><i class="st-cal" aria-hidden="true">${+String(info.exam).slice(8, 10) || ""}</i><span><b>${esc(t("stTlExam"))}${left > 0 ? " " + esc(inDays(left)) : ""}</b><small>${esc(fmtDay(info.exam))}</small></span></p>` : "";
   const tap = info?.tapped ? `<p class="st-tap">${ic.lock}<span>${esc(t("stTapped").replace("%", info.tapped))}</span></p>` : isApp() ? "" : `<p class="ob-sub">${t("unlockSub")}</p>`;
@@ -1195,9 +1205,13 @@ async function viewUnlock() {
   // measured on Anna's 458-page course). Shown as an estimate only.
   const est = n => Math.max(10, Math.round(n / 10) * 10);
   const what = info?.units.length ? `<h2 class="st-h">${t("stWhat")}</h2>${info.pages ? `<p class="st-est">${esc(t("unlockEst", { items: est(info.pages * 3), exam: est(info.pages * .25) }))}</p>` : ""}<ul class="st-units${info.units.length > UNITS_SHOWN + 1 ? " cut" : ""}" id="units">${info.units.map(u => `<li style="--chc:var(--ch${u.ci % 6 + 1})"><i>${ic.lock}</i><span class="st-u"><b>${esc(u.title)}</b>${u.titles?.length ? `<span class="st-ul">${esc(u.titles.join(" · "))}</span>` : ""}</span><small>${esc(lessonCount(u.n))}</small></li>`).join("")}</ul>${info.units.length > UNITS_SHOWN + 1 ? `<button class="st-all" id="unitsAll" type="button">${esc(t("stAll", { n: info.units.length }))}</button>` : ""}` : "";
-  const opt = p => `<label class="st-opt pl-${esc(p.id)}" data-plan="${esc(p.id)}"><input type="radio" name="plan" value="${esc(p.id)}"${p.id === pick ? " checked" : ""}><i class="st-dot">${ic.check}</i>
-      <span class="st-o-t">${L(p.badge) ? `<em>${esc(L(p.badge))}</em>` : ""}<b>${esc(L(p.name) || "")}</b><small>${esc(L(p.pitch) || "")}</small></span>
-      <span class="st-o-p"><b>${esc(priceOf(p))}</b><small>${esc("/ " + t("stMonthShort"))}</small></span></label>`;
+  // Yearly first and pre-picked, priced per month; Monthly under it. Little text: the price, and the slides it gives.
+  const opt = i => { const p = planOf(pick), year = i === "year";
+    return `<label class="st-opt" data-per="${i}"><input type="radio" name="per" value="${i}"${i === per ? " checked" : ""}><i class="st-dot">${ic.check}</i>
+      <span class="st-o-t">${year ? `<em>${esc(t("stPopular"))}</em>` : ""}<b>${esc(t(year ? "stYearly" : "stMonthly"))}</b><small>${esc(year ? t("stYearSub", { price: priceOf(p, "year"), n: fmtN(p.slides?.year) }) : t("stMonthSub", { n: fmtN(p.slides?.month) }))}</small></span>
+      <span class="st-o-p"><b>${esc(year ? perMonth(p) : priceOf(p, "month"))}</b><small>${esc("/ " + t("stMonthShort"))}</small></span></label>`; };
+  const opts = () => `${(hasYear(planOf(pick)) ? ["year", "month"] : ["month"]).map(opt).join("")}`;
+  const trialHtml = () => trialNow() ? `<ol class="st-trial"><li><b>${esc(t("stTrialToday"))}</b><small>${esc(t("stTrialTodaySub"))}</small></li><li><b>${esc(t("stTrialEnd"))}</b><small>${esc(t("stTrialEndSub", { price: priceOf(planOf("pro"), "year") }))}</small></li></ol>` : "";
   const feats = () => { const p = planOf(pick); return p ? `<h2 class="st-h">${esc(t("stGet").replace("%", L(p.name) || ""))}</h2><ul class="st-feats">${L(p.features).map(x => `<li>${ic.check}<span>${esc(x)}</span></li>`).join("")}</ul>` : ""; };
   // Subscribed: this subject opens from the month's slides. PRO without room: MAX, priced, in one tap. MAX without room: the date.
   const slidesLine = pro ? `<p class="st-perday">${esc(t("stProLeft", { need, n: pro.slidesLeft, x: pro.slides }))}</p>` : "";
@@ -1208,7 +1222,10 @@ async function viewUnlock() {
         <p class="st-perday">${esc(t("stUpNote", { price: amount(planOf("max")) }))}</p></div>
       <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p st-buy" data-up>${esc(t("stUpBtn", { price: amount(planOf("max")) }))}</button>`
     : pro ? `<div class="st-proon"><h3 class="st-pname">${proName}</h3><p>${esc(t("stCapMax", { date: renew }))}</p>${slidesLine}</div>`
-    : `<fieldset class="st-opts"><legend class="sr">${esc(t("stTitle"))}</legend>${plans.map(opt).join("")}</fieldset>
+    : freeFits ? `<div class="st-proon"><h3 class="st-pname">${esc(t("stFreeTitle", { n: freeLeft }))}</h3><p>${esc(t("stFreeSub", { need: Math.max(20, need) }))}</p></div>
+      <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p st-buy" data-free>${esc(t("stFreeBtn"))}</button>`
+    : `<div class="st-seg" role="tablist" aria-label="${esc(t("stTitle"))}">${plans.map(p => `<button type="button" role="tab" data-tier="${esc(p.id)}" aria-selected="${p.id === pick}">${esc(L(p.name) || p.id)}</button>`).join("")}</div>
+      <fieldset class="st-opts" id="opts"><legend class="sr">${esc(t("stTitle"))}</legend>${opts()}</fieldset><div id="trial">${trialHtml()}</div>
       ${apple ? "" : `<label class="ob-check st-consent"><input type="checkbox" id="terms"><span>${t("storeTerms").replace("%", `<a href="#/terms" target="_blank" rel="noopener">${t("storeTermsLink")}</a>`)}</span></label>`}
       <p class="ob-err" id="err" hidden role="alert"></p>
       <button class="btn-p st-buy" id="buy"></button>
@@ -1232,6 +1249,12 @@ async function viewUnlock() {
   // Pages that couldn't be read, here too: a student who went from the wait page into the free lesson passes this page before paying
   if (st.retakes?.length) showRetakes(st.retakes, s.token);
   const all = $("#unitsAll"); if (all) all.onclick = () => { $("#units").classList.remove("cut"); all.remove(); };
+  const freeBtn = $("[data-free]");
+  if (freeBtn) freeBtn.onclick = async () => {
+    $("#err").hidden = true; waiting(freeBtn, true);
+    try { await api("free_unlock", { session: s.token }); resetCourse(); confetti(); sfx.done(); toast(t("unlockDone")); nav("#/s/" + s.slug); }
+    catch (e) { fail($("#err"), e); waiting(freeBtn, false); }
+  };
   const proBtn = $("[data-pro]");
   if (proBtn) proBtn.onclick = async () => {
     $("#err").hidden = true; waiting(proBtn, true);
@@ -1242,8 +1265,8 @@ async function viewUnlock() {
   if (upBtn) upBtn.onclick = async () => {
     $("#err").hidden = true; waiting(upBtn, true);
     try {
-      if (apple) { if (!await appleBought("max", upBtn)) waiting(upBtn, false); return; }
-      const r = await api("checkout", { session: s.token, plan: "max", terms: true });
+      if (apple) { if (!await appleBought(pro.interval === "year" ? "max_year" : "max", upBtn)) waiting(upBtn, false); return; }
+      const r = await api("checkout", { session: s.token, plan: "max", interval: pro.interval || "month", terms: true });
       if (r.url) { location.href = r.url; return; } // the card needs the student (3-D Secure): Stripe's invoice page
       resetCourse(); confetti(); sfx.done(); toast(t("planMaxOn")); nav("#/s/" + s.slug);
     } catch (e) { fail($("#err"), e); waiting(upBtn, false); }
@@ -1268,7 +1291,7 @@ async function viewUnlock() {
     const r = await iapBuy(plan, s.token, st.accountId);
     if (r.status === "cancelled") return false;
     if (r.status === "pending") { toast(t("iapPending")); return false; }
-    resetCourse(); confetti(); sfx.done(); toast(t(plan === "max" && pro ? "planMaxOn" : "unlockDone"));
+    resetCourse(); confetti(); sfx.done(); toast(t(plan.startsWith("max") && pro ? "planMaxOn" : "unlockDone"));
     nav(r.r?.capped ? "#/unlock" : "#/s/" + s.slug); // capped: the plan is on but this subject needs more slides than it has left
     return true;
   }
@@ -1281,9 +1304,16 @@ async function viewUnlock() {
   };
   const buy = $("#buy");
   if (!buy) return;
-  const label = () => `${t(testMode && !apple ? "storeBuyTest" : "storeBuy")} · ${amount(planOf(pick))}`;
-  const sync = () => { buy.textContent = label(); $$(".st-opt").forEach(o => o.classList.toggle("on", o.dataset.plan === pick)); $("#feats").innerHTML = feats(); };
-  $$(".st-opt input").forEach(r => r.onchange = () => { pick = r.value; $("#err").hidden = true; sync(); });
+  const label = () => trialNow() ? t("stTrialBtn") : `${t(testMode && !apple ? "storeBuyTest" : "storeBuy")} · ${amount(planOf(pick), per)}`;
+  const bindOpts = () => $$(".st-opt input").forEach(r => r.onchange = () => { per = r.value; $("#err").hidden = true; sync(); });
+  const sync = () => {
+    if (!hasYear(planOf(pick))) per = "month";
+    buy.textContent = label(); $$(".st-opt").forEach(o => o.classList.toggle("on", o.dataset.per === per));
+    $$(".st-seg button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tier === pick)));
+    $("#trial").innerHTML = trialHtml(); $("#feats").innerHTML = feats();
+  };
+  $$(".st-seg button").forEach(b => b.onclick = () => { pick = b.dataset.tier; $("#err").hidden = true; $("#opts").innerHTML = `<legend class="sr">${esc(t("stTitle"))}</legend>${opts()}`; bindOpts(); sync(); });
+  bindOpts();
   const terms = $("#terms");
   if (terms) terms.onchange = () => { $("#err").hidden = true; $(".st-consent").classList.remove("miss"); };
   sync();
@@ -1291,13 +1321,13 @@ async function viewUnlock() {
     $("#err").hidden = true;
     if (apple) {
       buy.disabled = true; buy.textContent = t("storeBuying");
-      try { if (await appleBought(pick)) return; } catch (e) { fail($("#err"), e); }
+      try { if (await appleBought(per === "year" ? pick + "_year" : pick)) return; } catch (e) { fail($("#err"), e); }
       buy.disabled = false; buy.textContent = label(); return;
     }
     if (!$("#terms").checked) { $(".st-consent").classList.add("miss"); return fail($("#err"), { code: "no_terms" }); }
     buy.disabled = true; buy.textContent = t("storeBuying");
     try {
-      const r = await api("checkout", { session: s.token, plan: pick, terms: true });
+      const r = await api("checkout", { session: s.token, plan: pick, interval: per, terms: true });
       if (r.url) { location.href = r.url; return; } // Stripe Checkout; it comes back to #/paid
       resetCourse();
       confetti(); sfx.done(); toast(t("unlockDone"));
@@ -1341,7 +1371,7 @@ async function viewTerms() { legalFrame(await termsHtml()); }
 async function viewPrivacy() { legalFrame(await privacyHtml()); }
 async function termsHtml() {
   const cfg = await storeConfig().catch(() => ({})), planOf = id => (cfg.plans || []).find(p => p.id === id);
-  const both = p => p ? `${money(p, "czk")} (${money(p, "usd")})` : "";
+  const both = p => !p ? "" : p.price?.month?.usd != null ? `${money(p, "czk")} (${money(p, "usd")})` : money(p, "czk"); // USD: TODO until the App Store's equivalents are known
   return (`<h1 class="ob-h">${t("termsTitle")}</h1><p class="ob-note">${t("termsVersion")}</p>
     <h2>${t("termsSeller")}</h2><p>${operatorHtml(cfg.operator || {})}</p>
     ${[1, 2, 3, 4, 5, 6, 7].map(n => `<h2>${t("termsH" + n)}</h2><p>${t("termsP" + n, { pro: both(planOf("pro")), max: both(planOf("max")) })}</p>`).join("")}`);
@@ -1490,8 +1520,8 @@ async function viewWait() {
       patchCard(buildHtml(phase, build, free, offline, shown, seenN));
     } else {
       painted = key;
-      const title = ready ? (free ? "waitFreeReady" : "waitReady") : failed ? "waitFailed" : free ? (waiting ? "waitFreeQueued" : "waitFreeTitle") : waiting ? "waitQueued" : "waitTitle";
-      const sub = ready ? (free && !isApp() ? "waitFreeReadySub" : "waitReadySub") : failed ? "waitFailedSub" : offline ? "waitOfflineSub" : free ? "waitFreeSub" : "waitSub";
+      const title = ready ? (free ? "waitFreeReady" : "waitReady") : r.capped ? "waitCapped" : failed ? "waitFailed" : free ? (waiting ? "waitFreeQueued" : "waitFreeTitle") : waiting ? "waitQueued" : "waitTitle";
+      const sub = ready ? (free && !isApp() ? "waitFreeReadySub" : "waitReadySub") : r.capped ? "waitCappedSub" : failed ? "waitFailedSub" : offline ? "waitOfflineSub" : free ? "waitFreeSub" : "waitSub";
       view().innerHTML = `<div class="ob ob-wait${free ? " pc-lite" : ""}"><div class="ob-top">${langBtn()}</div>
         <div class="pc-hero ${ready ? "" : "working"}">${tutor ? tutorArt(tutor, "bob") : ""}</div>
         <h1 class="ob-h">${t(title)}</h1><p class="ob-sub">${t(sub)}</p>

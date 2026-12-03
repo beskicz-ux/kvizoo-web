@@ -5,12 +5,14 @@
 import { api } from "./util.js";
 import { isApp } from "./push.js";
 
-// Same ids as supabase/functions/pc-api/appstore.js and REVIEW-NOTES.md in kvizoo-ios.
-export const PRODUCT_OF = { pro: "com.kvizoo.app.pro.monthly", max: "com.kvizoo.app.max.monthly" };
+// Same ids as supabase/functions/pc-api/appstore.js and REVIEW-NOTES.md in kvizoo-ios. Plus ("pro") and Max, monthly and yearly
+// (pricing of 2026-12-03); Plus yearly has a 7-day trial, set in App Store Connect.
+export const PRODUCT_OF = { pro: "com.kvizoo.app.pro.monthly", max: "com.kvizoo.app.max.monthly", pro_year: "com.kvizoo.app.pro.yearly", max_year: "com.kvizoo.app.max.yearly" };
 const plugin = () => (isApp() ? globalThis.Capacitor?.Plugins?.KvizooStore || null : null);
 
-// The plans as Apple sells them in this student's storefront: { pro: {displayPrice, ...}, max: {...} }, or null when the
-// App Store can't be reached or the products aren't set up. No price of our own is ever shown in the app.
+// The plans as Apple sells them in this student's storefront: { pro: {displayPrice, price, currency, ...}, max, pro_year, max_year },
+// or null when the App Store can't be reached or the monthly products aren't set up (the yearly ones are shown only once Apple has
+// them). No price of our own is ever shown in the app.
 let prodP = null;
 export function iapProducts() {
   const p = plugin();
