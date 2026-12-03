@@ -2169,3 +2169,12 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 @keyframes exGlow{0%,100%{filter:drop-shadow(0 0 0 #FFC53100)}50%{filter:drop-shadow(0 0 14px #FFC531aa)}}
 @media (prefers-reduced-motion:reduce){ .exam.open .eb{animation:none} }
 .npop.np-exam{--chc:#C98A00}
+
+/* START bubble, Duolingo style (2026-12-03): dark fill, the same grey outline as the ring track, coloured word,
+   an outlined tail, and it sits right on the ring instead of floating over the level above */
+.n .start{background:var(--bg); color:var(--chc); border:2px solid var(--line); box-shadow:none; padding:6px 13px; border-radius:12px}
+.n .start:before, .n .start:after{content:""; position:absolute; left:50%; top:100%; border:solid transparent; pointer-events:none}
+.n .start:before{margin-left:-9px; border-width:9px; border-top-color:var(--line)}
+.n .start:after{margin-left:-6px; margin-top:-1px; border-width:6px; border-top-color:var(--bg)}
+.n .start{bottom:calc(100% + 12px)}
+.n.cur:has(.rg) .start{bottom:calc(100% + 18px)}
