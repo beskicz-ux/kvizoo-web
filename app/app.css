@@ -2134,3 +2134,11 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 .npop.np-gold .npop-go + .npop-go{margin-top:12px}
 .npop-go.gold{background:repeating-linear-gradient(115deg, #FFC531 0 22px, #FFD04F 22px 40px); color:#8A5A00; box-shadow:0 4px 0 #D99A00}
 .npop-go.gold:active{box-shadow:0 1px 0 #D99A00}
+
+/* Top bar (Marek, 2026-12-03): readiness and the countdown are what matter, so they get the size; the course switcher
+   steps back to a quiet label with no pill, no border and no arrow. It still opens the course list on tap. */
+.tb .subj, .side-tb .subj{flex:0 1 auto; background:none; border:0; padding:4px 8px 4px 4px; gap:7px; font:700 14px var(--head); color:var(--muted)}
+.tb .subj .sq, .side-tb .subj .sq{width:24px; height:24px; font-size:11px}
+.mets{gap:18px}
+.met{gap:7px; font:800 19px var(--head)}
+.met svg{width:34px; height:34px}
