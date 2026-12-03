@@ -2137,8 +2137,9 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 
 /* Top bar (Marek, 2026-12-03): readiness and the countdown are what matter, so they get the size; the course switcher
    steps back to a quiet label with no pill, no border and no arrow. It still opens the course list on tap. */
-.tb .subj, .side-tb .subj{flex:0 1 auto; background:none; border:0; padding:4px 8px 4px 4px; gap:7px; font:700 14px var(--head); color:var(--muted)}
-.tb .subj .sq, .side-tb .subj .sq{width:24px; height:24px; font-size:11px}
+.tb .subj, .side-tb .subj{flex:0 1 auto; background:none; border:0; padding:4px 8px 4px 4px; gap:8px; font:800 19px var(--head); color:var(--muted)}
+/* the course's mark is a rounded square, like an app icon, and the name is the same size as the two numbers beside it */
+.tb .subj .sq, .side-tb .subj .sq{width:30px; height:30px; border-radius:9px; font-size:14px}
 .mets{gap:18px}
 .met{gap:7px; font:800 19px var(--head)}
 .met svg{width:34px; height:34px}
