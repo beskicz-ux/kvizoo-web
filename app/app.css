@@ -225,7 +225,7 @@ body.plain .app{padding-bottom:0}
 .ob-gwrap:hover .ob-gface{border-color:var(--accent)}
 .ob-gwrap:active .ob-gface{transform:scale(.98)}
 .ob-gwrap:focus-within{outline:3px solid var(--accent); outline-offset:2px}
-.ob-gbtn{position:absolute; inset:-4px 0 auto 0; transform-origin:0 0; opacity:.01; color-scheme:light}
+.ob-gbtn{position:absolute; inset:-4px 0 auto 0; transform-origin:0 0; opacity:.001; color-scheme:light}
 .ob-or{display:flex; align-items:center; gap:12px; margin:16px 0 0; color:var(--muted); font-size:14px; font-weight:700}
 .ob-or::before,.ob-or::after{content:""; flex:1; height:1.5px; background:var(--line)}
 /* the new-account step: two buttons under the tutor (Google, or a new account), then short screens */
@@ -253,6 +253,9 @@ body.plain .app{padding-bottom:0}
 .ob-login{display:flex; flex-direction:column; align-items:center; text-align:center; padding-top:20px}
 .ob-login .ob-form{width:100%; margin-top:18px}
 .ob-login .ob-g{margin-top:20px}
+/* Google's button and the email form share one column (Marek, 2026-12-03: on a computer the Google button was wide and the
+   email form narrow). 400 px is the widest Google draws its button, so its hidden click layer fits the face exactly. */
+.ob-login > .ob-g, .ob-login > #lBox{width:100%; max-width:400px}
 .ob-login > .btn-p{margin-top:24px}
 .ob-mini{width:96px; height:96px}
 
