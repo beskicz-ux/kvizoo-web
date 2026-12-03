@@ -291,6 +291,7 @@ function viewWelcome() {
 /* ---------- login ---------- */
 // Access codes are gone from the app (Marek, 2026-11-12): email and password only.
 function signedIn(r, email) {
+  if (r.existing && r.slug) { store.del("draft"); store.del("firstResult"); } // a guest's first lesson went on this account
   store.set("session", { token: r.session, slug: r.student.slug });
   if (email) store.set("email", email);
   resetCourse();
@@ -337,15 +338,64 @@ async function googleButton(box, onToken, signup = false) {
   slot.style.transform = `scale(${(box.clientWidth / w).toFixed(3)}, 1.5)`; // Google's button is 40 high and at most 400 wide: stretch it over our 56-high face
 }
 
+/* ---------- Sign in with Apple, iPhone app only (2026-12-03) ---------- */
+// Apple 4.8: an app that offers a third-party login offers Sign in with Apple too, and Marek wants one-tap saving and sign-in
+// in the app. The native sheet is KvizooApplePlugin in kvizoo-ios (window.Capacitor.Plugins.KvizooApple); its identity token
+// goes to pc-api's "apple" action, which checks it with Apple's keys. Black button with Apple's logo, as Apple's HIG draws it.
+const A_LOGO = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.02-2.36 1.93-3.5 2.02-3.55-1.1-1.61-2.81-1.83-3.42-1.85-1.45-.15-2.84.86-3.58.86-.74 0-1.88-.84-3.09-.82-1.59.02-3.06.93-3.88 2.35-1.66 2.87-.42 7.11 1.19 9.44.79 1.14 1.73 2.42 2.96 2.37 1.19-.05 1.64-.77 3.08-.77 1.43 0 1.84.77 3.1.74 1.28-.02 2.09-1.16 2.87-2.3.91-1.32 1.28-2.6 1.3-2.67-.03-.01-2.49-.96-2.51-3.8zM14.03 5.66c.65-.79 1.09-1.89.97-2.98-.94.04-2.07.62-2.75 1.41-.6.7-1.13 1.82-.99 2.89 1.05.08 2.12-.53 2.77-1.32z"/></svg>`;
+const applePlugin = () => (isApp() && globalThis.Capacitor?.Plugins?.KvizooApple) || null;
+// On sign-in an "or" line follows, with the e-mail form under it, as Google's does on the web.
+const A_BOX = (signup = false) => applePlugin() ? `<div class="ob-g ob-a" id="aBox"><button type="button" class="ob-apple" id="aBtn">${A_LOGO}<span>${t("aContinue")}</span></button>${signup ? "" : `<p class="ob-or"><span>${t("orWord")}</span></p>`}</div>` : "";
+// The native sheet. Resolves {token, givenName} or null when the student closed it. A token is kept for 9 minutes (Apple's
+// last 10), so a sign-up that still needs the year or the tick sends the same one again without a second sheet.
+let appleTok = null;
+async function appleAuth(reuse = false) {
+  if (reuse && appleTok && Date.now() - appleTok.at < 540e3) return appleTok;
+  try {
+    const r = await applePlugin().authorize();
+    return appleTok = { token: r.identityToken, givenName: (r.givenName || "").trim(), at: Date.now() };
+  } catch (e) {
+    if (e?.code === "cancelled" || /cancel|1001/i.test(e?.message || "")) return null;
+    throw Object.assign(new Error("bad_apple"), { code: "bad_apple" });
+  }
+}
+// Wires the button in #aBox: run() does the sheet and the server call; the box is greyed while it waits.
+function appleButton(run) {
+  const box = $("#aBox"), btn = $("#aBtn");
+  if (!box || !btn) return;
+  btn.onclick = async () => {
+    if (box.classList.contains("busy")) return;
+    box.classList.add("busy");
+    try { await run(); } finally { if (box.isConnected) box.classList.remove("busy"); }
+  };
+}
+
 // a button that waits for the server: off, with a spinner in place of its label
 const waiting = (b, on) => { if (!b) return; b.disabled = on; b.classList.toggle("busy", on); if (on) b.setAttribute("aria-busy", "true"); else b.removeAttribute("aria-busy"); };
 
-// Sign-in (2026-12-02): an email and a 6-digit code first, which works in Facebook's and Instagram's browsers and on any
-// device. The password form is one tap away for accounts made with one.
+// Sign-in (2026-12-03): email and password, as in the iPhone app. A 6-digit code by email is one tap away, for accounts made
+// with a code (they have no password) and for anyone who forgot it. A guest who signs in brings the first lesson along.
+const guestOrder = () => session()?.guest ? draft()?.orderToken : undefined;
 function viewLogin() {
-  loginFrame(t("signinTitle"), `${G_BOX()}<div id="lBox"><form id="f" class="ob-form"><input class="ob-in" id="email" type="email" autocomplete="email" inputmode="email" placeholder="${t("accEmail")}" aria-label="${t("accEmail")}" maxlength="200" value="${esc(store.get("email", "") || "")}">
+  loginFrame(t("signinTitle"), `${A_BOX()}${G_BOX()}<div id="lBox"></div>`);
+  passLogin(store.get("email", "") || "");
+  appleButton(async () => {
+    if ($("#err")) $("#err").hidden = true;
+    try {
+      const a = await appleAuth(); if (!a) return;
+      const r = await api("apple", { apple: a.token, orderToken: guestOrder() }); appleTok = null;
+      store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, r.email);
+    } catch (er) { fail($("#err"), er); }
+  });
+  googleButton($("#gBox"), async token => {
+    $("#err") && ($("#err").hidden = true); $("#gBox").classList.add("busy"); waiting($("#go"), true);
+    try { const r = await api("login", { google: token }); store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, r.email || tokenClaims(token).email); } catch (er) { $("#err") && fail($("#err"), er); $("#gBox")?.classList.remove("busy"); waiting($("#go"), false); }
+  });
+}
+function codeLogin(typed) {
+  $("#lBox").innerHTML = `<form id="f" class="ob-form"><input class="ob-in" id="email" type="email" autocomplete="email" inputmode="email" placeholder="${t("accEmail")}" aria-label="${t("accEmail")}" maxlength="200" value="${esc(typed)}">
     <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p" id="go">${t("codeSend")}</button></form>
-    <p class="ob-note c"><a href="#" id="usePass">${t("loginPass")}</a></p></div>`);
+    <p class="ob-note c"><a href="#" id="usePass">${t("loginPass")}</a></p>`;
   $("#email").focus();
   $("#usePass").onclick = e => { e.preventDefault(); passLogin($("#email").value.trim()); };
   $("#f").onsubmit = async e => {
@@ -355,13 +405,9 @@ function viewLogin() {
     waiting($("#go"), true); $("#err").hidden = true;
     try {
       await api("code_request", { email, lang: courseLang() });
-      codeForm($("#lBox"), email, () => ({}), async r => { store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, email); }, () => viewLogin());
+      codeForm($("#lBox"), email, () => ({ orderToken: guestOrder() }), async r => { store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, email); }, () => codeLogin(email));
     } catch (er) { fail($("#err"), er); waiting($("#go"), false); }
   };
-  googleButton($("#gBox"), async token => {
-    $("#err").hidden = true; $("#gBox").classList.add("busy"); waiting($("#go"), true);
-    try { const r = await api("login", { google: token }); store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, r.email || tokenClaims(token).email); } catch (er) { fail($("#err"), er); $("#gBox")?.classList.remove("busy"); waiting($("#go"), false); }
-  });
 }
 // After a code is sent: one box for the six digits. It checks by itself once six are in (typed, pasted, or filled by the
 // phone from the email). payload: what else code_verify needs; back: "use another email".
@@ -388,15 +434,16 @@ function passLogin(typed) {
   $("#lBox").innerHTML = `<form id="f" class="ob-form"><input class="ob-in" id="email" type="email" autocomplete="email" placeholder="${t("accEmail")}" aria-label="${t("accEmail")}" maxlength="200" value="${esc(typed)}">
     <input class="ob-in" id="pass" type="password" autocomplete="current-password" placeholder="${t("accPass")}" aria-label="${t("accPass")}" maxlength="200">
     <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p" id="go">${t("loginGo")}</button></form>
-    <p class="ob-note c"><a href="#/forgot" id="forgot">${t("forgotLink")}</a></p>`;
+    <p class="ob-note c"><a href="#/forgot" id="forgot">${t("forgotLink")}</a> · <a href="#" id="useCode">${t("loginCode")}</a></p>`;
   $(typed ? "#pass" : "#email").focus();
+  $("#useCode").onclick = e => { e.preventDefault(); codeLogin($("#email").value.trim()); };
   $("#forgot").onclick = () => { forgotEmail = $("#email").value.trim(); }; // the reset page starts with what was typed here
   $("#f").onsubmit = async e => {
     e.preventDefault();
     const email = $("#email").value.trim(), password = $("#pass").value;
     if (!email || !password) return;
     waiting($("#go"), true); $("#err").hidden = true;
-    try { const r = await api("login", { email, password }); store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, email); } catch (er) { fail($("#err"), er); waiting($("#go"), false); }
+    try { const r = await api("login", { email, password, orderToken: guestOrder() }); store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, email); } catch (er) { fail($("#err"), er); waiting($("#go"), false); }
   };
 }
 
@@ -1070,10 +1117,12 @@ function accDetails(d) {
   };
 }
 
-/* ---------- save your progress, after the first lesson (Marek, 2026-12-02) ---------- */
+/* ---------- save your progress, after the first lesson (Marek, 2026-12-02; no code since 2026-12-03) ---------- */
 // "Right after the onboarding lesson, we show how well they did, and then we ask them to create the account to not lose the
-// progress." The result and the plan come first, then name, email, year of birth and the privacy tick, then a 6-digit code
-// by email: no password, and it works inside Facebook's browser. "Later" goes to the course; buying needs the account.
+// progress." The result and the plan come first, then one screen: name, email, password, year of birth and the privacy tick.
+// The account is made at once (signup, on the guest's own student, so the lesson stays). Anna (2026-12-03) got stuck on the
+// emailed code, so there is none here. The button repeats the email, so a typo shows before it counts. An email that already
+// has an account signs in with the typed password, or asks for that account's password. "Later" goes to the course.
 function viewSave() {
   hideNav(); plain();
   const s = session(), d = draft();
@@ -1082,18 +1131,19 @@ function viewSave() {
   const n = d.examDate ? daysBetween(today(), d.examDate) : 0;
   const rows = [res ? [doneIcon, t("saveDid", { pct: res.pct }), t("saveReady", { n: res.ready })] : null,
     n > 0 ? [calIcon(), t("savePlan", { when: inDays(n) }), t("saveMin", { min: d.minutes || 20 })] : null].filter(Boolean);
-  view().innerHTML = frame("save", { say: d.tutor || "penny", title: t("saveTitle"), btn: t("codeSend"), btnId: "svGo",
-    pre: inAppBrowser() ? "" : G_BOX(true), skip: t("saveLater"),
+  view().innerHTML = frame("save", { say: d.tutor || "penny", title: t("saveTitle"), btn: t("saveGo"), btnId: "svGo",
+    pre: isApp() ? A_BOX(true) : inAppBrowser() ? "" : G_BOX(true), skip: t("saveLater"),
     body: `${rows.map(([i, b, sm]) => `<div class="cal-plan sv-row">${i}<div class="t"><b>${esc(b)}</b><span>${esc(sm)}</span></div></div>`).join("")}
       <p class="ob-sub">${esc(t("saveSub"))}</p>
       <div id="svBox"><form id="f" class="ob-form" novalidate>
       <label class="ob-lbl" for="aName">${t("accName")}</label><input class="ob-in" id="aName" autocomplete="given-name" maxlength="80" placeholder="${t("accNamePh")}" value="${esc(a.name || "")}">
-      <label class="ob-lbl" for="aEmail">${t("accEmail")}</label><input class="ob-in" id="aEmail" type="email" inputmode="email" autocomplete="email" maxlength="200" placeholder="${t("accEmailPh")}" value="${esc(a.email || "")}">
+      <label class="ob-lbl" for="aEmail">${t("accEmail")}</label><input class="ob-in" id="aEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="${t("accEmailPh")}" value="${esc(a.email || "")}">
+      <label class="ob-lbl" for="aPass">${t("accPass")}</label><input class="ob-in" id="aPass" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="${t("accPassPh")}">
       <label class="ob-lbl" id="aYearLbl" for="aYear">${t("accYear")} <span>${t("accYearHint")}</span></label>
       <button type="button" class="ob-in ob-pick" id="aYear" aria-haspopup="dialog"><span id="aYearV"></span>${CHEV_DOWN}</button>
       <label class="ob-check"><input type="checkbox" id="aPrivacy"><span>${t("accPrivacy").replace("%", `<a href="#/privacy" target="_blank" rel="noopener">${t("accPrivacyLink")}</a>`)}</span></label>
       <label class="ob-check"><input type="checkbox" id="aMkt"><span>${t("accMarketing")}</span></label>
-      <p class="ob-err" id="err" hidden role="alert"></p></form></div>` });
+      <button type="submit" hidden></button><p class="ob-err" id="err" hidden role="alert"></p></form></div>` });
   const later = () => { window.pcHit?.("/app/save-later"); nav("#/s/" + s.slug); };
   $("#stepBack").onclick = later; $("#skipBtn").onclick = later;
   const show = c => { const el = $("#err"); el.textContent = errText(c); el.hidden = false; sfx.wrong(); el.scrollIntoView({ block: "center" }); };
@@ -1109,7 +1159,12 @@ function viewSave() {
     wheel.el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); take(); } });
     wheel.el.focus({ preventScroll: true });
   };
-  $("#aName").oninput = $("#aEmail").oninput = () => keepAcc({ name: $("#aName").value, email: $("#aEmail").value });
+  const go = $("#svGo");
+  // the typed email on the button: "Save to ema@gmial.com" is easy to catch before it counts
+  const label = () => { const e = $("#aEmail").value.trim(); go.innerHTML = `<span class="sv-to">${esc(EMAIL_RE.test(e) ? t("saveTo", { email: e }) : t("saveGo"))}</span>`; };
+  label();
+  $("#aName").oninput = () => keepAcc({ name: $("#aName").value });
+  $("#aEmail").oninput = () => { keepAcc({ email: $("#aEmail").value }); label(); };
   const source = SOURCES.includes(d.source) ? d.source : "";
   const saved = async (r, email, name) => {
     const invite = store.get("invite");
@@ -1123,24 +1178,66 @@ function viewSave() {
     resetCourse(); confetti(); sfx.done();
     nav("#/wait");
   };
-  const go = $("#svGo");
+  const signIn = async (email, password) => saved(await api("login", { email, password, orderToken: d.orderToken }), email);
+  // The email has an account: its password, on this same screen (Forgot password and another email are one tap away).
+  const askPass = email => {
+    $("#gBox")?.remove(); $("#aBox")?.remove();
+    $("#svBox").innerHTML = `<form id="f" class="ob-form" novalidate><p class="ob-sub">${t("saveHave", { email: `<b>${esc(email)}</b>` })}</p>
+      <input class="ob-in" id="aPass" type="password" autocomplete="current-password" maxlength="200" placeholder="${t("accPass")}" aria-label="${t("accPass")}">
+      <button type="submit" hidden></button><p class="ob-err" id="err" hidden role="alert"></p></form>
+      <p class="ob-note c"><a href="#/forgot" id="forgot">${t("forgotLink")}</a> · <a href="#" id="svOther">${t("codeChange")}</a></p>`;
+    go.textContent = t("loginGo");
+    $("#forgot").onclick = () => { forgotEmail = email; };
+    $("#svOther").onclick = e => { e.preventDefault(); viewSave(); };
+    const pass = $("#aPass"); pass.focus();
+    const submit = async () => {
+      $("#err").hidden = true;
+      if (!pass.value) return pass.focus();
+      waiting(go, true);
+      try { await signIn(email, pass.value); } catch (er) { waiting(go, false); show(er.code || er.message); pass.select(); }
+    };
+    go.onclick = submit; $("#f").onsubmit = e => { e.preventDefault(); submit(); };
+  };
   const send = async () => {
     $("#err").hidden = true;
-    const name = $("#aName").value.trim(), email = $("#aEmail").value.trim();
+    const name = $("#aName").value.trim(), email = $("#aEmail").value.trim(), password = $("#aPass").value;
     if (!name) return show("bad_name");
     if (!EMAIL_RE.test(email)) return show("bad_email");
+    if (password.length < 8) return show("bad_password");
     if (!year) return show("bad_year");
     if (y - year < MIN_AGE) return show("too_young");
     if (!$("#aPrivacy").checked) return show("no_privacy");
-    const v = { orderToken: d.orderToken, name, birthYear: year, privacy: true, marketing: $("#aMkt").checked, source, invite: store.get("invite") || undefined };
     keepAcc({ name, email });
     waiting(go, true);
-    try { await api("code_request", { email, lang: courseLang() }); } catch (er) { waiting(go, false); return show(er.code || er.message); }
-    go.hidden = true; $("#gBox")?.remove();
-    codeForm($("#svBox"), email, () => v, r => saved(r, email, name), () => viewSave());
+    try {
+      return await saved(await api("signup", { orderToken: d.orderToken, name, email, password, birthYear: year, privacy: true, marketing: $("#aMkt").checked, source, invite: store.get("invite") || undefined }), email, name);
+    } catch (er) {
+      if (er.code !== "email_taken") { waiting(go, false); return show(er.code || er.message); }
+    }
+    // the email has an account already: the password just typed may well be its password
+    try { await signIn(email, password); } catch { waiting(go, false); askPass(email); }
   };
   go.onclick = send;
   $("#f").onsubmit = e => { e.preventDefault(); send(); };
+  // Apple, in the iPhone app: one tap signs in an account that already has this Apple id or address, and the lesson goes on
+  // it. A new account still needs the year and the privacy tick from this form (pc-api says which is missing; no password);
+  // the name is the one typed, or the one Apple gives on the first sign-in. The same token is sent again once fixed.
+  appleButton(async () => {
+    $("#err").hidden = true;
+    let a;
+    try { a = await appleAuth(true); } catch (er) { return show(er.code); }
+    if (!a) return;
+    if (!$("#aName").value.trim() && a.givenName) { $("#aName").value = a.givenName; keepAcc({ name: a.givenName }); }
+    const name = $("#aName").value.trim();
+    try {
+      const r = await api("apple", { apple: a.token, orderToken: d.orderToken, name, birthYear: year || undefined, privacy: $("#aPrivacy").checked, marketing: $("#aMkt").checked, source, invite: store.get("invite") || undefined });
+      appleTok = null;
+      await saved(r, r.email, name);
+    } catch (er) {
+      if (er.code === "bad_apple") appleTok = null;
+      show(er.code || er.message);
+    }
+  });
   // Google, outside the in-app browsers: the old details screen asks the year and the tick, then signs up.
   if (!inAppBrowser()) googleButton($("#gBox"), token => {
     const c = tokenClaims(token);
