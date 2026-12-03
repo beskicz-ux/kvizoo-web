@@ -1338,7 +1338,7 @@ function viewSettings() {
 let plansP = null;
 const plans = () => plansP ||= fetch("store.config.json").then(r => r.json()).then(c => c.plans || []).catch(() => { plansP = null; return []; });
 // interval: "month" or "year" (pricing of 2026-12-03: plan.price = { month: { czk, usd }, year: { czk, usd } }). div: a share of the
-// price (12: a yearly price per month, 990 → 83 Kč). USD prices not known yet (null) show in Kč, which is what Stripe then bills.
+// price (12: a yearly price per month, 999 → 83 Kč). USD prices not known yet (null) show in Kč, which is what Stripe then bills.
 export const money = (plan, cur, interval = "month", div = 1) => {
   if (!plan) return "";
   const p = plan.price?.[interval] || plan.price?.month || plan.price || {};

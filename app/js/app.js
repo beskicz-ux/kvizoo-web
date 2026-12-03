@@ -1189,7 +1189,7 @@ async function viewUnlock() {
   const planOf = id => plans.find(p => p.id === id);
   const appleOf = (p, i) => iap?.[i === "year" ? p.id + "_year" : p.id] || null;
   const priceOf = (p, i = "month") => apple ? appleOf(p, i)?.displayPrice || "" : money(p, cur, i);
-  // A yearly price as a month's share (990 Kč → 83 Kč): StoreKit's number in its own currency in the app.
+  // A yearly price as a month's share (999 Kč → 83 Kč): StoreKit's number in its own currency in the app.
   const perMonth = p => { if (!apple) return money(p, cur, "year", 12); const x = appleOf(p, "year"); try { return x ? new Intl.NumberFormat(lang(), { style: "currency", currency: x.currency, maximumFractionDigits: x.currency === "CZK" ? 0 : 2 }).format(Math.round(x.price / 12 * (x.currency === "CZK" ? 1 : 100)) / (x.currency === "CZK" ? 1 : 100)) : ""; } catch { return ""; } };
   const hasYear = p => apple ? !!appleOf(p, "year") : !!p?.price?.year;
   const amount = (p, i = pro?.interval || "month") => `${priceOf(p, i)} / ${t(i === "year" ? "stYearShort" : "stMonthShort")}`;
