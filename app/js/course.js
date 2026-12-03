@@ -129,9 +129,9 @@ const levelRing = (parts, [fw, fh, lip]) => {
   const n = parts.length, any = parts.some(f => f > 0), f2 = x => x.toFixed(2);
   if (n === 1) return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t"/>${any ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${f2(Math.max(1, parts[0] * 100))} 200"/>` : ""}</svg>`;
   const gap = 5.5, dash = 100 / n - gap, off = `stroke-dashoffset="${-gap / 2}"`; // gap in path units, round caps eat ~2.8 of it
-  // each stripe: its filled part, then the rest of it and the gap as empty space
-  const fill = parts.map(f => { const a = f > 0 ? Math.max(.5, dash * f) : 0; return `${f2(a)} ${f2(dash - a + gap)}`; }).join(" ");
-  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t" stroke-dasharray="${f2(dash)} ${gap}" ${off}/>${any ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${fill}" ${off}/>` : ""}</svg>`;
+  // each finished stripe is its own path: a zero-length dash with round caps would paint a dot, so empty ones draw nothing
+  const fill = parts.map((f, i) => f >= 1 ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${f2(dash)} 200" stroke-dashoffset="${f2(-(i * 100 / n) - gap / 2)}"/>` : "").join("");
+  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t" stroke-dasharray="${f2(dash)} ${gap}" ${off}/>${fill}</svg>`;
 };
 function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
