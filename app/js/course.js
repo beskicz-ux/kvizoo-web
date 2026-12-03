@@ -114,14 +114,24 @@ const lessonReady = l => { const last = lastReview(l); return Math.round(lessonP
 const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? Math.round(ls.reduce((a, l) => a + lessonReady(l), 0) / ls.length) : 0; };
 // Map buttons are squished ellipses on a lip: [face width, face height, lip]. Keep in step with .n .c / .exam .c in app.css.
 const NODE = { n: [72, 58, 8], cur: [72, 58, 8], test: [72, 58, 8], exam: [72, 58, 8] }; // every level and the exam the same size, like Anna's
-// One solid ring round a level (Marek, 2026-12-03, was stripes): it fills with the share of the level's questions mastered.
-// Full means the level is done: the ring goes away and the level can go gold.
-const ringPct = its => its.length ? its.filter(mastered).length / its.length : 0;
-// The ring hugs the button and its lip with a small even gap; it fills from the top, clockwise.
-const levelRing = (p, [fw, fh, lip]) => {
+// The ring round a level (Marek, 2026-12-03): one stripe per round the level takes (ROUND - 2 new questions a round, the
+// way startLesson plays it), each filling as that round's share of questions is mastered. A one-round level (and a
+// chapter test, one round of 12) gets a single solid ring. All full means done: the ring goes away and the level can go gold.
+const ringParts = (its, one = false) => {
+  const per = ROUND - 2, n = one ? 1 : Math.min(8, Math.max(1, Math.ceil(its.length / per))), m = its.filter(mastered).length;
+  if (n === 1) return [its.length ? m / its.length : 0];
+  return Array.from({ length: n }, (_, i) => { const size = Math.min(per, its.length - i * per); return Math.max(0, Math.min(1, (m - i * per) / size)); });
+};
+// The ring hugs the button and its lip with a small even gap; it starts at the top and fills clockwise.
+const levelRing = (parts, [fw, fh, lip]) => {
   const g = 12, sw = 7.5, rx = fw / 2 + g + sw / 2, ry = (fh + lip) / 2 + g + sw / 2, W = 2 * rx + sw, H = 2 * ry + sw, cx = W / 2, cy = H / 2;
   const d = `M${cx} ${cy - ry}A${rx} ${ry} 0 1 1 ${cx} ${cy + ry}A${rx} ${ry} 0 1 1 ${cx} ${cy - ry}`;
-  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t"/>${p > 0 ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${Math.max(1, p * 100).toFixed(1)} 200"/>` : ""}</svg>`;
+  const n = parts.length, any = parts.some(f => f > 0), f2 = x => x.toFixed(2);
+  if (n === 1) return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t"/>${any ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${f2(Math.max(1, parts[0] * 100))} 200"/>` : ""}</svg>`;
+  const gap = 5.5, dash = 100 / n - gap, off = `stroke-dashoffset="${-gap / 2}"`; // gap in path units, round caps eat ~2.8 of it
+  // each stripe: its filled part, then the rest of it and the gap as empty space
+  const fill = parts.map(f => { const a = f > 0 ? Math.max(.5, dash * f) : 0; return `${f2(a)} ${f2(dash - a + gap)}`; }).join(" ");
+  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t" stroke-dasharray="${f2(dash)} ${gap}" ${off}/>${any ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${fill}" ${off}/>` : ""}</svg>`;
 };
 function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
@@ -717,8 +727,8 @@ function viewMap() {
       const icon = n.locked || n.next ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
       const rp = !n.cur ? null : n.kind === "test" ? chapterReady(ui) : lessonReady(n.l); // the ring only goes round the level in progress
       // every open level that isn't finished shows its stripes; a finished one shows none (Marek, 2026-12-03)
-      let rs = n.locked || n.next || n.done ? null : ringPct(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items);
-      if (rs >= 1) rs = null;
+      let rs = n.locked || n.next || n.done ? null : ringParts(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items, n.kind === "test");
+      if (rs && rs.every(f => f >= 1)) rs = null;
       const label = (n.kind === "test" ? `${t("testTitle")}: ${u.title}` : n.l.title) + (rp == null ? "" : ` · ${rp} % ${t("readiness")}`);
       const key = n.kind === "test" ? `data-test="${ui}"` : `data-lesson="${esc(n.l.id)}"`;
       // Like Duolingo: no name under a level (the colour says done, grey says not yet); a tap opens a card with the name
@@ -726,7 +736,7 @@ function viewMap() {
       const pt = n.kind === "test" ? t("unitQuiz") : n.l.title;
       const ps = (n.kind === "test" ? u.title : t("mapLesson", { x: ++lj, y: nLessons })) + (rp == null ? "" : ` · ${rp} %`) + (n.kind === "test" || !TAGS?.[n.l.id] ? "" : ` · ${TAGS[n.l.id]}`);
       out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}" data-pt="${esc(pt)}" data-ps="${esc(ps)}">
-        ${rs != null ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
+        ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
       if (n.cur) { curPt = pts.length - 1; curY = ny; }
       // One tutor on the whole map, beside the level in progress (one per chapter looked spammy, Marek 2026-11-11)
       if (n.cur) out += `<div class="tut" style="left:${nx > CX ? nx - 140 * sc : nx + 140 * sc}px;top:${ny + 14}px">${tutorArt(me, "bob", "happy")}</div>`;
