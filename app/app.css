@@ -566,12 +566,13 @@ html[dir=rtl] :is(b, h1, p, small, .tb-name, .md, .q, .opt){unicode-bidi:plainte
 /* ---------- side panel next to the map (wide screens) ---------- */
 .side{display:none; flex-direction:column; gap:16px; position:sticky; top:20px; padding-top:14px}
 .sc{background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:18px; box-shadow:0 3px 0 var(--line)}
-.sc-ready{display:grid; grid-template-columns:64px 1fr; gap:14px; align-items:center}
-.sc-ready > svg{width:64px; height:64px}
+.sc-ready{display:grid; grid-template-columns:48px 1fr; gap:14px; align-items:center}
+/* the brain fills almost all of its box, the calendar about 4/5 of its own: 42 and 48 px draw them the same size (Marek, 2026-12-03: "the size looks odd") */
+.sc-ready > svg{width:42px; height:42px; justify-self:center}
 .sc-ready b,.sc-exam b{display:block; font:800 26px var(--head); font-variant-numeric:tabular-nums; line-height:1.1}
 .sc-ready span,.sc-exam span{color:var(--muted); font-size:15px}
-.sc-exam{grid-column:1 / -1; display:grid; grid-template-columns:64px 1fr; gap:14px; align-items:center; border-top:1px solid var(--line); padding-top:14px}
-.sc-exam svg{width:44px; height:44px; justify-self:center}
+.sc-exam{grid-column:1 / -1; display:grid; grid-template-columns:48px 1fr; gap:14px; align-items:center; border-top:1px solid var(--line); padding-top:14px}
+.sc-exam svg{width:48px; height:48px; justify-self:center}
 .sc-h{display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:12px}
 .sc-h b{font:800 17px var(--head)}
 .sc-h span{color:var(--muted); font-variant-numeric:tabular-nums}
