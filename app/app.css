@@ -2122,11 +2122,11 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 .st-trial b{font-weight:700; font-size:15px; color:var(--text)}
 .st-trial small{color:var(--muted); font-size:14px; line-height:1.35}
 
-/* The level to play next breathes (Marek, 2026-12-03, like Duolingo's): its stripes drift out from the button and
-   settle back in, slowly, so the eye finds it without anything flashing. */
+/* The level to play next breathes (Marek, 2026-12-03, like Duolingo's): its stripes draw in towards the button (never touching it) and
+   ease back out, slowly, so the eye finds it without anything flashing. */
 @media (prefers-reduced-motion:no-preference){
   .n.cur .rg{transform-origin:50% 50%; animation:rgBreathe 2.2s cubic-bezier(.45,0,.55,1) infinite}
-  @keyframes rgBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+  @keyframes rgBreathe{0%,100%{transform:scale(1)}50%{transform:scale(.93)}}
 }
 
 /* Gold bubble (Marek, 2026-12-03, like Duolingo's Legendary card): the level's colour, a white "again" button and a gold
