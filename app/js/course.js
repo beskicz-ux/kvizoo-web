@@ -115,16 +115,16 @@ const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? 
 // Map buttons are squished ellipses on a lip: [face width, face height, lip]. Keep in step with .n .c / .exam .c in app.css.
 const NODE = { n: [72, 58, 8], cur: [72, 58, 8], test: [72, 58, 8], exam: [72, 58, 8] }; // every level and the exam the same size, like Anna's
 // The ring round a level (Marek, 2026-12-03): one stripe per round the level takes (ROUND - 2 new questions a round, the
-// way startLesson plays it), each filling as that round's share of questions is mastered. A one-round level (and a
+// way startLesson plays it), each switching on once that round's questions are all mastered. A one-round level (and a
 // chapter test, one round of 12) gets a single solid ring. All full means done: the ring goes away and the level can go gold.
 const ringParts = (its, one = false) => {
   const per = ROUND - 2, n = one ? 1 : Math.min(8, Math.max(1, Math.ceil(its.length / per))), m = its.filter(mastered).length;
-  if (n === 1) return [its.length ? m / its.length : 0];
-  return Array.from({ length: n }, (_, i) => { const size = Math.min(per, its.length - i * per); return Math.max(0, Math.min(1, (m - i * per) / size)); });
+  // each stripe is on or off: on once its round is fully mastered, never half-filled
+  return Array.from({ length: n }, (_, i) => m >= Math.min(its.length, (i + 1) * per) && its.length ? 1 : 0);
 };
 // The ring hugs the button and its lip with a small even gap; it starts at the top and fills clockwise.
 const levelRing = (parts, [fw, fh, lip]) => {
-  const g = 12, sw = 7.5, rx = fw / 2 + g + sw / 2, ry = (fh + lip) / 2 + g + sw / 2, W = 2 * rx + sw, H = 2 * ry + sw, cx = W / 2, cy = H / 2;
+  const g = 8, sw = 7.5, rx = fw / 2 + g + sw / 2, ry = (fh + lip) / 2 + g + sw / 2, W = 2 * rx + sw, H = 2 * ry + sw, cx = W / 2, cy = H / 2;
   const d = `M${cx} ${cy - ry}A${rx} ${ry} 0 1 1 ${cx} ${cy + ry}A${rx} ${ry} 0 1 1 ${cx} ${cy - ry}`;
   const n = parts.length, any = parts.some(f => f > 0), f2 = x => x.toFixed(2);
   if (n === 1) return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t"/>${any ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${f2(Math.max(1, parts[0] * 100))} 200"/>` : ""}</svg>`;
