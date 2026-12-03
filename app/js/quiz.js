@@ -181,8 +181,10 @@ function quizPlan(a) {
 // One bar for the whole start (Marek, same day, later): the questions, the contact, then the setup steps in app.js (files,
 // exam date, tutor) all share it. It starts 15 % full and ends at 95 %; each step adds less than the one before.
 const BAR = { 1: 15, 2: 34, 3: 50, 4: 64, 5: 75, [N + .5]: 84, [N + 1]: 90 };
-const SETUP_BAR = { files: 90, date: 92, tutor: 94, source: 95 };
-let lastBar = BAR[1]; // the bar's width on the screen before, so it grows from there instead of jumping
+// The new start (2026-12-02): files, tutor, then three questions while the first lesson builds, the exam date and "where did
+// you hear". The bar runs across all of them.
+const SETUP_BAR = { files: 20, tutor: 40, ask1: 55, ask2: 66, ask3: 76, date: 86, source: 95 };
+let lastBar = SETUP_BAR.files; // the bar's width on the screen before, so it grows from there instead of jumping
 function head(step, back) {
   const now = BAR[step] ?? Math.round((step - 1) / N * 100);
   return `<div class="ob-hd"><button class="ob-bk" id="qzBack" aria-label="${t("back")}">${back ? BACK : CLOSE}</button>${barHtml(now)}<span class="ob-bkpad"></span></div>`;
@@ -401,4 +403,43 @@ function quizRoute(parts, ctx) {
   return viewQuestion(step, ctx);
 }
 
-export { setupBar, quizRoute, quizArrived, campaignFrom, planFrom, contactOf, phoneParts, phoneOf, quizPlan, firstOpen, QUESTIONS };
+// The three questions asked while the first lesson builds (#/new/ask/1..3, Marek 2026-12-02: "put some more questions
+// between, so we have time to build the lesson"). Same look and answers as the old start's questions, so Stats stay
+// comparable; "when" and "size" are no longer asked: the exam date and the real pages say them (leadAnswers, at save).
+const ASK = ["how", "time", "pain"];
+function viewAsk(i, ctx) {
+  const q = QUESTIONS.find(x => x.k === ASK[i - 1]), a = answers();
+  let picked = optOf(q, a)?.v || "", leaving = false;
+  const s = say(esc(t("qzQ_" + q.k)), "talk");
+  view().innerHTML = `<div class="ob qz"><div class="ob-hd"><button class="ob-bk" id="qzBack" aria-label="${t("back")}">${i > 1 ? BACK : CLOSE}</button>${barHtml(SETUP_BAR["ask" + i])}<span class="ob-bkpad"></span></div>${s.html}
+    ${i === 1 ? `<p class="ob-sub">${esc(t("askSub", { name: ctx.tutor }))}</p>` : ""}
+    <div class="ob-body"><div class="src-grid" id="qzOpts" role="radiogroup" aria-labelledby="obTitle">${q.opts.map(o => `<button type="button" class="src" role="radio" aria-checked="${picked === o.v}" data-v="${o.v}"><span class="src-i" aria-hidden="true">${ICONS[q.k + "_" + o.v]}</span><b>${esc(t(`qz_${q.k}_${o.v}`))}</b></button>`).join("")}</div></div></div>`;
+  const talk = setTimeout(() => s.p.setState("idle"), 1100);
+  $("#qzBack").onclick = () => ctx.nav(i > 1 ? "#/new/ask/" + (i - 1) : ctx.home());
+  const box = $("#qzOpts");
+  box.onclick = e => {
+    const b = e.target.closest("[data-v]"); if (!b || leaving) return;
+    leaving = true; picked = b.dataset.v; clearTimeout(talk);
+    $$("#qzOpts .src").forEach(x => x.setAttribute("aria-checked", x.dataset.v === picked));
+    sfx.flip(); s.p.setState("correct");
+    const cur = quiz(); store.set("quiz", { ...cur, a: { ...cur.a, [q.k]: picked } });
+    setTimeout(() => i < ASK.length ? ctx.nav("#/new/ask/" + (i + 1)) : ctx.done(), 220);
+  };
+  box.onkeydown = e => {
+    const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!k) return;
+    e.preventDefault();
+    const all = $$("#qzOpts .src"), at = all.indexOf(document.activeElement);
+    all[(Math.max(0, at) + k + all.length) % all.length].focus();
+  };
+}
+// The answers for pc-api's lead at save: the three asked, plus "when" and "size" read from the exam date and the pages.
+function leadAnswers(days, pages) {
+  const a = { ...answers() };
+  a.when = !days ? "idk" : days <= 10 ? "week" : days <= 25 ? "weeks" : "month";
+  a.size = !pages ? "idk" : pages <= 120 ? "s" : pages <= 300 ? "m" : "l";
+  for (const k of ASK) if (!a[k]) delete a[k];
+  return a;
+}
+const saveLead = (contact, days, pages) => api("lead", { contact, answers: leadAnswers(days, pages), c: quiz().c || "", lang: lang() }).catch(() => { });
+
+export { viewAsk, ASK, leadAnswers, saveLead, setupBar, quizRoute, quizArrived, campaignFrom, planFrom, contactOf, phoneParts, phoneOf, quizPlan, firstOpen, QUESTIONS };

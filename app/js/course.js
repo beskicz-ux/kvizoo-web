@@ -1163,12 +1163,13 @@ function finish(st) {
   // A new visitor plays the first lesson before making an account (Marek, 2026-11-27): after the reward, Continue asks for
   // the name and password; the course's home comes after that.
   const guest = isGuest();
-  // ...and asks right away too, in a sheet over the reward, so nobody walks past it (Marek, 2026-12-02).
-  if (guest && l && !more) setTimeout(() => { if (location.hash.includes("/lesson/")) guestAsk(true); }, 3500);
+  // The result is kept for the save screen (#/save, 2026-12-02), which plays it back with the plan before asking for the
+  // email. Continue goes there; no sheet over the reward any more.
+  if (guest && l) store.set("firstResult", { stars, pct, ready });
   view().innerHTML = `<div class="done-screen cel"><div class="cel-art">${tutorArt(curTutor(), "jump", "happy")}</div><div class="title">${head}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}
     ${stars ? `<div class="cel-stars" role="img" aria-label="${stars} / 3">${[1, 2, 3].map(i => `<i>${STAR}${i <= stars ? `<b>${STAR}</b>` : ""}</i>`).join("")}</div>` : ""}
     <div class="statboxes">${boxes.map(([h, v, suf, c, d]) => `<div class="sbox ${c}"><div class="h">${esc(h)}</div><div class="v"><span${suf == null ? "" : ` data-to="${v}" data-suf="${suf}"`}>${esc(v + (suf || ""))}</span>${d ? `<small class="gain${d < 0 ? " dn" : ""}">${d > 0 ? "+" : "−"}${Math.abs(d)}</small>` : ""}</div></div>`).join("")}</div></div>
-    ${dock(`<a class="btn block big" href="${guest ? "#/new/account" : sell ? "#/unlock" : st.back}" id="endNext">${t("cont")}</a>`)}`;
+    ${dock(`<a class="btn block big" href="${guest ? "#/save" : sell ? "#/unlock" : st.back}" id="endNext">${t("cont")}</a>`)}`;
   countStats(view());
 }
 
@@ -1453,7 +1454,7 @@ function guestAsk(force) {
   const s = sheet(`<div class="sh-ic ga-art" aria-hidden="true">${tutorArt(curTutor(), "", "happy")}</div><h2 class="sh-h">${esc(t("accTitle"))}</h2>
     <p class="sh-p">${esc(t("accSub"))}</p>
     <button class="btn-p" id="gaGo">${esc(t("accNewTitle"))}</button><button class="btn-t" id="gaNo">${esc(t("notifySkip"))}</button>`);
-  $("#gaGo").onclick = () => { s.close(); ctx.nav("#/new/account"); };
+  $("#gaGo").onclick = () => { s.close(); ctx.nav("#/save"); };
   $("#gaNo").onclick = () => s.close();
 }
 // The one ask, after the first finished lesson. "Continue" leads to iOS's own question (Apple 5.1.1(iv): no "Allow" of our

@@ -211,6 +211,10 @@ body.plain .app{padding-bottom:0}
 .ob-in:focus{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent)}
 .ob-in.code{text-align:center; letter-spacing:.2em; text-transform:uppercase; font-weight:800; font-size:22px}
 .ob-form .ob-in + .ob-in{margin-top:10px}
+/* the 6-digit sign-in code (2026-12-02) and the "notes on your computer?" link under the upload */
+.ob-code{text-align:center; font:700 28px var(--font); letter-spacing:.4em; padding-left:.4em; font-variant-numeric:tabular-nums}
+.ob-desk{display:block; margin:14px auto 0}
+#svBox{margin-top:6px}
 .ob-form .btn-p{margin-top:16px}
 .ob-two{display:grid; grid-template-columns:1fr 1fr; gap:10px}
 .ob-two.one{grid-template-columns:1fr}
@@ -1576,6 +1580,8 @@ html:lang(ko){word-break:keep-all; overflow-wrap:break-word}
 .cal-plan .badge svg{width:18px; height:18px}
 .cal-plan.empty{justify-content:flex-start; color:var(--muted); font-weight:700; font-size:15px}
 .cal-plan.empty svg{width:30px; height:30px; flex:none}
+.sv-row{justify-content:flex-start; margin-bottom:8px}
+.sv-row > svg{width:30px; height:30px; flex:none}
 .sh .mcal{margin:4px 0 12px}
 .sh #calPlan{margin-bottom:16px}
 @media (max-width:360px){ .cd span{width:36px; height:36px} .cal-grid{--cr:18px}.ob-say-art{width:76px} .ob-bub{font-size:19px} }

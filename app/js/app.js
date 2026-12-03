@@ -7,13 +7,13 @@ import { openCamera, canCamera } from "./camera.js";
 import { countPages, validFile, daysBetween, ACCEPT, slidesOf, fileSlides, studyPlan } from "./forecast.js";
 import { phaseOf, QUEUED, stepsHtml, barTarget, phaseStart, clock, stageText } from "./build.js";
 import { courseRoute, tutorArt, TUTORS, tutorWith, resetCourse, storeInfo, snapGoal, money } from "./course.js";
-import { BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel } from "./ui.js";
+import { BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel } from "./ui.js";
 import { pushSupported, pushState, askPush, subscribe, sendSub, remindTime, isApp } from "./push.js";
 import { widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { friendCodeFrom, withFriend, withoutFriend, cleanCode, GIFT_TEXT } from "./friend.js";
 import { initNative } from "./native.js";
-import { quizRoute, quizArrived, setupBar } from "./quiz.js";
+import { quizArrived, setupBar, viewAsk, saveLead } from "./quiz.js";
 import { iapProducts, iapBuy, iapRestore } from "./iap.js";
 
 const draft = () => { const d = store.get("draft", null); if (d && !STEPS.includes(d.step)) d.step = d.slug ? "account" : "files"; return d; };
@@ -21,10 +21,14 @@ const saveDraft = d => store.set("draft", d);
 const session = () => store.get("session", null);
 // "How did you hear about Penny": its own screen after the tutor (Marek, 2026-11-15, like Duolingo's). Same list in pc-api's accountFields.
 const SOURCES = ["tiktok", "instagram", "youtube", "google", "friend", "other"];
-// The free lessons start building when the tutor is picked; the screens after that (where they heard of us, reminders,
-// the account) fill that wait. The account step isn't counted in the progress bar.
-const STEPS = ["files", "date", "tutor", "source", "notify", "account"], COUNTED = 5;
-const AFTER = ["source", "notify", "account"]; // once the free lessons are queued, the steps before these can't change
+// The start (Marek, 2026-12-02: "first let the user actually try out their first lesson"): the files, the tutor, and the
+// first lesson starts building at once. Three questions, the exam date and "where did you hear" fill the build, then the
+// lesson; the email is asked only after it (#/save). notify and account are left for a signed-in student's Google sign-up.
+const STEPS = ["files", "tutor", "ask", "date", "source", "notify", "account"];
+const AFTER = ["ask", "date", "source", "notify", "account"]; // once the free lessons are queued, the steps before these can't change
+// Facebook, Instagram, TikTok and friends open links in their own browser: Google blocks its sign-in there, and storage
+// stays inside that app, so a code by email is the way in (2026-12-02).
+export const inAppBrowser = () => /FBAN|FBAV|FB_IAB|FBIOS|Instagram|musical_ly|TikTok|BytedanceWebview|Line\//i.test(navigator.userAgent || "");
 // The reminders screen shows only where a browser can push and hasn't been asked yet (or the student is coming back to it).
 // The iPhone app has no web push: it asks after the first finished lesson instead (course.js remindAsk).
 const showNotify = d => !isApp() && pushSupported() && (pushState() === "default" || !!d?.notifyAsked);
@@ -85,7 +89,7 @@ function prevStep(step) {
   }
   return null;
 }
-function bindStepBack(step) { const p = prevStep(step); $("#stepBack").onclick = () => nav(p ? "#/new/" + p : homeOf()); }
+function bindStepBack(step) { const p = prevStep(step); $("#stepBack").onclick = () => nav(p ? "#/new/" + p + (p === "ask" ? "/3" : "") : homeOf()); }
 
 /* ---------- landing: the tutors, one line, two buttons (Marek, 2026-11-15: "Duolingo has a cleaner homepage") ---------- */
 // Same features as the drop-box page before: files dropped anywhere on the page or picked with the big button go straight
@@ -263,8 +267,8 @@ function viewWelcome() {
   if (locked) return;
   const drop = $("#drop"), pick = $("#pick"), ld = $("#ld");
   let busy = false;
-  const start = async list => {
-    const files = [...list]; if (!files.length || busy) return;
+  const start = async (list, tap) => {
+    const files = [...list]; if ((!files.length && !tap) || busy) return;
     busy = true; drop.classList.add("busy"); drop.setAttribute("aria-busy", "true"); drop.querySelector("svg").outerHTML = SPIN; $("#dropTxt").textContent = t("landBusy"); $("#err").hidden = true;
     try { await takeFiles(files); } catch (e) {
       busy = false; drop.classList.remove("busy"); drop.removeAttribute("aria-busy"); drop.querySelector("svg").outerHTML = GO; $("#dropTxt").textContent = t("landMake");
@@ -273,9 +277,9 @@ function viewWelcome() {
   };
   // The tap and a closed picker count in Stats (2026-11-20): a phone with no slides on it backs out of the picker and would
   // otherwise leave no trace, so "never tapped" and "tapped but had nothing to upload" looked the same.
-  // The button starts the questions (Marek, 2026-11-27: "have the user go through the whole onboarding"): contact, then the
-  // files. A file dropped on the page still opens the order at once. The hit keeps its old name so Stats stay comparable.
-  drop.onclick = () => { window.pcHit?.("/app/upload-tap"); nav("#/q/1"); };
+  // The button goes straight to the files (2026-12-02): no questions and no email before the student has seen a lesson.
+  // The hit keeps its old name so Stats stay comparable.
+  drop.onclick = () => { window.pcHit?.("/app/upload-tap"); start([], true); };
   // Files dropped anywhere on the page count, so a near miss doesn't make the browser open the PDF instead.
   let depth = 0;
   ld.ondragenter = e => { e.preventDefault(); depth++; ld.classList.add("over"); };
@@ -320,7 +324,7 @@ const tokenClaims = tok => {
 async function googleButton(box, onToken, signup = false) {
   // Not in the iPhone app (2026-12-02): Apple 4.8 asks for Sign in with Apple next to any third-party login. E-mail and
   // password is the app's login there, and a Google account signs in to it after "Forgot password" sets a password.
-  if (isApp()) return;
+  if (isApp() || inAppBrowser()) return;
   const id = (await storeConfig().catch(() => ({}))).google?.clientId;
   if (!id || !box?.isConnected) return;
   const g = await loadGsi().catch(() => null);
@@ -336,12 +340,56 @@ async function googleButton(box, onToken, signup = false) {
 // a button that waits for the server: off, with a spinner in place of its label
 const waiting = (b, on) => { if (!b) return; b.disabled = on; b.classList.toggle("busy", on); if (on) b.setAttribute("aria-busy", "true"); else b.removeAttribute("aria-busy"); };
 
+// Sign-in (2026-12-02): an email and a 6-digit code first, which works in Facebook's and Instagram's browsers and on any
+// device. The password form is one tap away for accounts made with one.
 function viewLogin() {
-  loginFrame(t("signinTitle"), `${G_BOX()}<form id="f" class="ob-form"><input class="ob-in" id="email" type="email" autocomplete="email" placeholder="${t("accEmail")}" aria-label="${t("accEmail")}" maxlength="200">
+  loginFrame(t("signinTitle"), `${G_BOX()}<div id="lBox"><form id="f" class="ob-form"><input class="ob-in" id="email" type="email" autocomplete="email" inputmode="email" placeholder="${t("accEmail")}" aria-label="${t("accEmail")}" maxlength="200" value="${esc(store.get("email", "") || "")}">
+    <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p" id="go">${t("codeSend")}</button></form>
+    <p class="ob-note c"><a href="#" id="usePass">${t("loginPass")}</a></p></div>`);
+  $("#email").focus();
+  $("#usePass").onclick = e => { e.preventDefault(); passLogin($("#email").value.trim()); };
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const email = $("#email").value.trim();
+    if (!EMAIL_RE.test(email)) return fail($("#err"), { code: "bad_email" });
+    waiting($("#go"), true); $("#err").hidden = true;
+    try {
+      await api("code_request", { email, lang: courseLang() });
+      codeForm($("#lBox"), email, () => ({}), async r => { store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, email); }, () => viewLogin());
+    } catch (er) { fail($("#err"), er); waiting($("#go"), false); }
+  };
+  googleButton($("#gBox"), async token => {
+    $("#err").hidden = true; $("#gBox").classList.add("busy"); waiting($("#go"), true);
+    try { const r = await api("login", { google: token }); store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, r.email || tokenClaims(token).email); } catch (er) { fail($("#err"), er); $("#gBox")?.classList.remove("busy"); waiting($("#go"), false); }
+  });
+}
+// After a code is sent: one box for the six digits. It checks by itself once six are in (typed, pasted, or filled by the
+// phone from the email). payload: what else code_verify needs; back: "use another email".
+function codeForm(box, email, payload, onOk, back) {
+  box.innerHTML = `<p class="ob-sub c">${t("codeSub", { email: `<b>${esc(email)}</b>` })}</p><form id="cf" class="ob-form" novalidate>
+    <input class="ob-in ob-code" id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="000000" aria-label="${esc(t("codeLabel"))}">
+    <p class="ob-err" id="cErr" hidden role="alert"></p><button class="btn-p" id="cGo">${t("codeGo")}</button></form>
+    <p class="ob-note c"><a href="#" id="cAgain">${t("codeResend")}</a> · <a href="#" id="cBack">${t("codeChange")}</a></p>`;
+  const inp = $("#code"), go = $("#cGo");
+  let busy = false;
+  const verify = async () => {
+    const code = inp.value.replace(/\D/g, ""); if (code.length !== 6 || busy) return;
+    busy = true; waiting(go, true); $("#cErr").hidden = true;
+    try { await onOk(await api("code_verify", { ...payload(), email, code })); }
+    catch (er) { busy = false; fail($("#cErr"), er); waiting(go, false); inp.select(); }
+  };
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) verify(); };
+  $("#cf").onsubmit = e => { e.preventDefault(); verify(); };
+  $("#cAgain").onclick = async e => { e.preventDefault(); try { await api("code_request", { email, lang: courseLang() }); toast(t("codeSent")); } catch (er) { fail($("#cErr"), er); } };
+  $("#cBack").onclick = e => { e.preventDefault(); back(); };
+  inp.focus();
+}
+function passLogin(typed) {
+  $("#lBox").innerHTML = `<form id="f" class="ob-form"><input class="ob-in" id="email" type="email" autocomplete="email" placeholder="${t("accEmail")}" aria-label="${t("accEmail")}" maxlength="200" value="${esc(typed)}">
     <input class="ob-in" id="pass" type="password" autocomplete="current-password" placeholder="${t("accPass")}" aria-label="${t("accPass")}" maxlength="200">
     <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p" id="go">${t("loginGo")}</button></form>
-    <p class="ob-note c"><a href="#/forgot" id="forgot">${t("forgotLink")}</a></p>`);
-  $("#email").focus();
+    <p class="ob-note c"><a href="#/forgot" id="forgot">${t("forgotLink")}</a></p>`;
+  $(typed ? "#pass" : "#email").focus();
   $("#forgot").onclick = () => { forgotEmail = $("#email").value.trim(); }; // the reset page starts with what was typed here
   $("#f").onsubmit = async e => {
     e.preventDefault();
@@ -350,10 +398,6 @@ function viewLogin() {
     waiting($("#go"), true); $("#err").hidden = true;
     try { const r = await api("login", { email, password }); store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, email); } catch (er) { fail($("#err"), er); waiting($("#go"), false); }
   };
-  googleButton($("#gBox"), async token => {
-    $("#err").hidden = true; $("#gBox").classList.add("busy"); waiting($("#go"), true);
-    try { const r = await api("login", { google: token }); store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, r.email || tokenClaims(token).email); } catch (er) { fail($("#err"), er); $("#gBox")?.classList.remove("busy"); waiting($("#go"), false); }
-  });
 }
 
 /* ---------- forgot password (2026-11-17) ---------- */
@@ -429,6 +473,41 @@ function fileRows(d) {
   const up = [...uploading.values()].map(u => `<div class="ob-file busy"><span class="ob-fk">${u.photos ? camIcon : fileIcon(fileKind(u.name))}</span><div class="t"><b>${esc(u.name)}</b><div class="ob-bar"><i style="width:${u.pct}%"></i></div></div></div>`).join("");
   return rows + up;
 }
+// "Notes on your computer?" (Marek, 2026-12-02): a phone visitor from Facebook often has the slides on a laptop. The link
+// opens this same order's upload step there (#/resume); the address is kept as a contact.
+function deskSheet() {
+  const d = draft(), mail = d?.acc?.email || store.get("email", "") || "";
+  const sh = sheet(`<div class="sh-ic" aria-hidden="true">${I('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 8l8 5.5L20 8"/>')}</div><h2 class="sh-h">${esc(t("deskTitle"))}</h2><p class="sh-p">${esc(t("deskSub"))}</p>
+    <form id="dkF" class="ob-form" novalidate><input class="ob-in" id="dkMail" type="email" autocomplete="email" inputmode="email" maxlength="200" placeholder="${esc(t("accEmailPh"))}" aria-label="${esc(t("accEmail"))}" value="${esc(mail)}">
+    <p class="ob-err" id="dkErr" hidden role="alert"></p><button class="btn-p" id="dkGo">${esc(t("deskSend"))}</button></form>`, { mid: true });
+  $("#dkF").onsubmit = async e => {
+    e.preventDefault();
+    const email = $("#dkMail").value.trim();
+    if (!EMAIL_RE.test(email)) return fail($("#dkErr"), { code: "bad_email" });
+    waiting($("#dkGo"), true); $("#dkErr").hidden = true;
+    try {
+      await api("upload_link", { orderToken: draft().orderToken, email, lang: courseLang() });
+      keepAcc({ email }); window.pcHit?.("/app/upload-link");
+      sh.el.querySelector("#dkF").outerHTML = `<p class="sh-p"><b>${esc(t("deskSent", { email }))}</b></p><button class="btn-p" id="dkOk">${esc(t("done"))}</button>`;
+      $("#dkOk").onclick = sh.close;
+    } catch (er) { fail($("#dkErr"), er); waiting($("#dkGo"), false); }
+  };
+}
+// #/resume?o=<order token>: the emailed upload link, opened on the computer. The token leaves the address bar at once.
+async function viewResume() {
+  hideNav(); plain();
+  const o = new URLSearchParams(location.hash.split("?")[1] || "").get("o") || "";
+  history.replaceState(null, "", location.pathname + location.search + "#/new/files");
+  view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
+  try {
+    const r = await api("order_state", { orderToken: o });
+    if (r.status !== "draft") { toast(t("deskStarted")); return nav(session() ? homeOf() : "#/login"); }
+    const cur = draft();
+    if (cur?.orderToken !== o) saveDraft({ orderToken: o, step: "files", files: r.files || [], days: 7, ...(r.tutor ? { tutor: r.tutor } : {}) });
+    else { cur.files = r.files || cur.files; cur.step = "files"; saveDraft(cur); }
+    render();
+  } catch (e) { toast(errText(e.code)); nav("#/"); }
+}
 function viewFiles() {
   // Super simple (Marek, 2026-11-17: "still a lot of text"): the title, the files, add more, the page count and one line on
   // rights. File types and limits are left to the picker and to the error messages, which say them when they matter.
@@ -445,8 +524,10 @@ function viewFiles() {
       </div>
       <div class="ob-shots" id="shots" hidden><span id="shotsN"></span><button type="button" class="btn-s" id="shotMore">${t("filesShotMore")}</button><button type="button" class="btn-p" id="shotDone">${t("filesShotDone")}</button></div>
       <input type="file" id="shot" accept="image/*" ${phone ? `capture="environment"` : "multiple"} hidden>
-      <p class="ob-err" id="err" hidden role="alert"></p><div class="ob-sum" id="total" hidden></div>` });
+      <p class="ob-err" id="err" hidden role="alert"></p><div class="ob-sum" id="total" hidden></div>
+      <button type="button" class="btn-t sm ob-desk" id="deskBtn">${esc(t("deskLink"))}</button>` });
   bindStepBack("files");
+  $("#deskBtn").onclick = deskSheet;
   // When the in-app camera can't start, a phone falls back to its own camera, page by page. iOS replaces the input's files on
   // every shot, so the shots are kept here and become one photo PDF when the student taps Done. A computer picks photos of notes.
   const shots = [];
@@ -463,6 +544,7 @@ function viewFiles() {
     // Just what was uploaded (Marek, 2026-11-17): the free start is one lesson, so "x of 250" said nothing here. The cap speaks up only once it is passed.
     $("#total").innerHTML = `${over ? ic.book : ic.check}<span>${t(over ? "filesOver" : "filesSummary", { pages: `<b>${pagesTxt(n)}</b>`, max: MAX_PAGES })}</span>`;
     $("#nextBtn").disabled = !cur.files.length || uploading.size > 0 || over || shots.length > 0;
+    $("#deskBtn").hidden = !!(cur.files.length || uploading.size || shots.length);
     $$("[data-rm]").forEach(b => b.onclick = async () => {
       const x = draft(); x.files = x.files.filter(f => f.path !== b.dataset.rm); saveDraft(x); refresh();
       api("remove_file", { orderToken: x.orderToken, path: b.dataset.rm }).catch(() => { });
@@ -530,9 +612,9 @@ function viewFiles() {
     if (!cur.files.length || uploading.size) return;
     cur.pages = cur.files.reduce((a, f) => a + fileSlides(f), 0);
     if (cur.pages > MAX_PAGES) return fail($("#err"), tooMany());
-    cur.step = "date"; saveDraft(cur);
+    cur.step = "tutor"; saveDraft(cur);
     api("update_order", { orderToken: cur.orderToken, pages: cur.pages }).catch(() => { });
-    nav("#/new/date");
+    nav("#/new/tutor");
   };
   refresh();
   if (handoff) { const f = handoff; handoff = null; addAll(f); } // dropped on the landing page: upload them here, no second pick
@@ -671,13 +753,16 @@ function viewDate() {
   view().innerHTML = frame("date", { title: t("dateTitle"), btn: t("next"),
     body: `<div class="ob-date">${calHtml()}<div id="calPlan" aria-live="polite"></div></div>` });
   bindStepBack("date");
+  if (d.signedIn) $("#stepBack").onclick = () => { store.del("draft"); nav("#/wait"); };
   const cal = bindCal(d.examDate, (n, iso) => { $("#calPlan").innerHTML = planHtml(n, iso, d.pages); $("#nextBtn").disabled = !iso; });
   $("#nextBtn").onclick = () => {
     const iso = cal.get(); if (!iso) return;
-    const n = daysBetween(today(), iso), cur = draft();
-    cur.examDate = iso; cur.minutes = minutesFor(cur.pages, n); cur.days = 7; cur.step = "tutor"; saveDraft(cur);
-    api("update_order", { orderToken: cur.orderToken, examDate: cur.examDate, minutes: cur.minutes, days: 7 }).catch(() => { });
-    nav("#/new/tutor");
+    const n = daysBetween(today(), iso), cur = draft(), s = session();
+    cur.examDate = iso; cur.minutes = minutesFor(cur.pages, n); cur.days = 7; cur.dateSet = true;
+    if (s) api("update_student", { session: s.token, examDate: iso, minutes: cur.minutes, days: 7 }).catch(() => { });
+    if (cur.signedIn) { store.del("draft"); return nav("#/wait"); }
+    cur.step = "source"; saveDraft(cur);
+    nav("#/new/source");
   };
 }
 
@@ -756,22 +841,24 @@ function viewTutor() {
     const x = car.get(), cur = draft(), btn = $("#nextBtn");
     cur.tutor = x.id; saveDraft(cur);
     btn.disabled = true;
-    try { // the free lessons start building now, while the student makes an account
-      await api("update_order", { orderToken: cur.orderToken, pages: cur.pages, tutor: cur.tutor, examDate: cur.examDate, minutes: cur.minutes || 20, days: 7, lang: courseLang() });
+    try { // the first lesson starts building now. The exam date comes later (#/new/date), so a provisional one goes first
+      // (3 weeks out); the date step corrects it on the student and the order.
+      const examDate = cur.examDate || addDays(today(), 21), minutes = cur.minutes || minutesFor(cur.pages, daysBetween(today(), examDate));
+      await api("update_order", { orderToken: cur.orderToken, pages: cur.pages, tutor: cur.tutor, examDate, minutes, days: 7, lang: courseLang() });
       const r = await api("queue_free", { orderToken: cur.orderToken });
-      if (r.session && r.guest) { // a new visitor (2026-11-27): the course builds and the first lesson is played before the account
+      if (r.session && r.guest) { // a new visitor: the course builds and the first lesson is played before the account
         store.set("session", { token: r.session, slug: r.slug, guest: true }); resetCourse();
-        // One more tap while it builds: where they heard about us (7 of 12 study apps on ScreensDesign ask it in onboarding).
-        const y = draft(); y.slug = r.slug; y.step = "source"; saveDraft(y); // the order token stays: signup needs it
-        return nav("#/new/source");
+        const y = draft(); y.slug = r.slug; y.step = "ask"; saveDraft(y); // the order token stays: saving the progress needs it
+        return nav("#/new/ask/1");
       }
-      if (r.session) { // another subject of a signed-in account: no account step
-        store.set("session", { token: r.session, slug: r.slug }); store.del("draft"); resetCourse();
+      if (r.session) { // another subject of a signed-in account: only the exam date, no questions and no account step
+        store.set("session", { token: r.session, slug: r.slug }); resetCourse();
         if (r.proCap) toast(errText("pro_cap"));
-        return nav("#/wait");
+        const y = draft(); y.slug = r.slug; y.step = "date"; y.signedIn = true; saveDraft(y);
+        return nav("#/new/date");
       }
-      const y = draft(); y.slug = r.slug; y.step = "source"; saveDraft(y);
-      nav("#/new/source");
+      const y = draft(); y.slug = r.slug; y.step = "ask"; saveDraft(y);
+      nav("#/new/ask/1");
     } catch (e) { toast(errText(e.code)); btn.disabled = false; }
   };
 }
@@ -861,6 +948,7 @@ function accErr() {
 }
 function viewAccount(sub) {
   const d = draft();
+  if (session()?.guest && sub !== "details") return nav("#/save");
   if (!d.slug) api("queue_free", { orderToken: d.orderToken }).then(r => { const x = draft(); if (x) { x.slug = r.slug; saveDraft(x); } }).catch(e => fail($("#err"), e));
   if (sub === "form") return accForm(d);
   if (sub === "details") {
@@ -982,6 +1070,86 @@ function accDetails(d) {
   };
 }
 
+/* ---------- save your progress, after the first lesson (Marek, 2026-12-02) ---------- */
+// "Right after the onboarding lesson, we show how well they did, and then we ask them to create the account to not lose the
+// progress." The result and the plan come first, then name, email, year of birth and the privacy tick, then a 6-digit code
+// by email: no password, and it works inside Facebook's browser. "Later" goes to the course; buying needs the account.
+function viewSave() {
+  hideNav(); plain();
+  const s = session(), d = draft();
+  if (!s?.guest || !d?.orderToken) return nav(s ? homeOf() : "#/");
+  const res = store.get("firstResult", null), a = d.acc || {}, y = new Date().getFullYear();
+  const n = d.examDate ? daysBetween(today(), d.examDate) : 0;
+  const rows = [res ? [doneIcon, t("saveDid", { pct: res.pct }), t("saveReady", { n: res.ready })] : null,
+    n > 0 ? [calIcon(), t("savePlan", { when: inDays(n) }), t("saveMin", { min: d.minutes || 20 })] : null].filter(Boolean);
+  view().innerHTML = frame("save", { say: d.tutor || "penny", title: t("saveTitle"), btn: t("codeSend"), btnId: "svGo",
+    pre: inAppBrowser() ? "" : G_BOX(true), skip: t("saveLater"),
+    body: `${rows.map(([i, b, sm]) => `<div class="cal-plan sv-row">${i}<div class="t"><b>${esc(b)}</b><span>${esc(sm)}</span></div></div>`).join("")}
+      <p class="ob-sub">${esc(t("saveSub"))}</p>
+      <div id="svBox"><form id="f" class="ob-form" novalidate>
+      <label class="ob-lbl" for="aName">${t("accName")}</label><input class="ob-in" id="aName" autocomplete="given-name" maxlength="80" placeholder="${t("accNamePh")}" value="${esc(a.name || "")}">
+      <label class="ob-lbl" for="aEmail">${t("accEmail")}</label><input class="ob-in" id="aEmail" type="email" inputmode="email" autocomplete="email" maxlength="200" placeholder="${t("accEmailPh")}" value="${esc(a.email || "")}">
+      <label class="ob-lbl" id="aYearLbl" for="aYear">${t("accYear")} <span>${t("accYearHint")}</span></label>
+      <button type="button" class="ob-in ob-pick" id="aYear" aria-haspopup="dialog"><span id="aYearV"></span>${CHEV_DOWN}</button>
+      <label class="ob-check"><input type="checkbox" id="aPrivacy"><span>${t("accPrivacy").replace("%", `<a href="#/privacy" target="_blank" rel="noopener">${t("accPrivacyLink")}</a>`)}</span></label>
+      <label class="ob-check"><input type="checkbox" id="aMkt"><span>${t("accMarketing")}</span></label>
+      <p class="ob-err" id="err" hidden role="alert"></p></form></div>` });
+  const later = () => { window.pcHit?.("/app/save-later"); nav("#/s/" + s.slug); };
+  $("#stepBack").onclick = later; $("#skipBtn").onclick = later;
+  const show = c => { const el = $("#err"); el.textContent = errText(c); el.hidden = false; sfx.wrong(); el.scrollIntoView({ block: "center" }); };
+  const maxY = y - MIN_AGE, minY = y - 100, ok = v => v >= minY && v <= maxY;
+  let year = ok(Math.round(+a.year)) ? Math.round(+a.year) : 0;
+  const showYear = () => { $("#aYearV").textContent = year || t("accYearPick"); $("#aYear").classList.toggle("empty", !year); };
+  showYear();
+  $("#aYear").onclick = () => {
+    const sh = sheet(`<h2 class="sh-h" id="ywH">${esc(t("accYear"))}</h2><div id="yw"></div><button class="btn-p" id="ywOk">${esc(t("done"))}</button>`, { mid: true, onClose: () => $("#aYear")?.focus() });
+    const wheel = yearWheel($("#yw"), { min: minY, max: maxY, value: year || y - 20, rows: 5, labelledby: "ywH" });
+    const take = () => { year = wheel.get(); keepAcc({ year: String(year) }); showYear(); $("#err").hidden = true; sh.close(); };
+    $("#ywOk").onclick = take;
+    wheel.el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); take(); } });
+    wheel.el.focus({ preventScroll: true });
+  };
+  $("#aName").oninput = $("#aEmail").oninput = () => keepAcc({ name: $("#aName").value, email: $("#aEmail").value });
+  const source = SOURCES.includes(d.source) ? d.source : "";
+  const saved = async (r, email, name) => {
+    const invite = store.get("invite");
+    if (invite) giftSaid(r.gift);
+    store.set("session", { token: r.session, slug: r.slug || r.student.slug });
+    store.set("email", email); if (name) store.set("name", name);
+    const x = draft();
+    if (x?.push) sendSub(r.session, x.push).catch(() => { });
+    if (!r.existing) saveLead(email, n, x?.pages);
+    store.del("draft"); store.del("firstResult");
+    resetCourse(); confetti(); sfx.done();
+    nav("#/wait");
+  };
+  const go = $("#svGo");
+  const send = async () => {
+    $("#err").hidden = true;
+    const name = $("#aName").value.trim(), email = $("#aEmail").value.trim();
+    if (!name) return show("bad_name");
+    if (!EMAIL_RE.test(email)) return show("bad_email");
+    if (!year) return show("bad_year");
+    if (y - year < MIN_AGE) return show("too_young");
+    if (!$("#aPrivacy").checked) return show("no_privacy");
+    const v = { orderToken: d.orderToken, name, birthYear: year, privacy: true, marketing: $("#aMkt").checked, source, invite: store.get("invite") || undefined };
+    keepAcc({ name, email });
+    waiting(go, true);
+    try { await api("code_request", { email, lang: courseLang() }); } catch (er) { waiting(go, false); return show(er.code || er.message); }
+    go.hidden = true; $("#gBox")?.remove();
+    codeForm($("#svBox"), email, () => v, r => saved(r, email, name), () => viewSave());
+  };
+  go.onclick = send;
+  $("#f").onsubmit = e => { e.preventDefault(); send(); };
+  // Google, outside the in-app browsers: the old details screen asks the year and the tick, then signs up.
+  if (!inAppBrowser()) googleButton($("#gBox"), token => {
+    const c = tokenClaims(token);
+    acct.gTok = token; acct.pass = ""; acct.gName = (c.given_name || c.name || "").trim();
+    const x = draft(); x.step = "account"; saveDraft(x);
+    nav("#/new/account/details");
+  }, true);
+}
+
 /* ---------- unlock: the store, after the free lessons ---------- */
 // What Apple asks to show next to an auto-renewable subscription's buy button (3.1.2): that it renews monthly until cancelled
 // in Apple ID settings, with Terms (EULA) and Privacy links, and a Restore purchases link.
@@ -989,7 +1157,7 @@ const appleTerms = () => `<p class="ob-note c st-apple">${esc(t("iapTerms"))} <a
 const UNITS_SHOWN = 3; // chapters listed before "show all", so the page fits one screen (Marek, 2026-11-12: "too long")
 async function viewUnlock() {
   hideNav(); plain();
-  if (session()?.guest && draft()?.orderToken) return nav("#/new/account"); // buying needs an account: a visitor who only played the free lesson makes one first
+  if (session()?.guest && draft()?.orderToken) return nav("#/save"); // buying needs an account: a visitor who only played the free lesson saves first
   const s = session(); if (!s) return nav("#/login");
   // render() has already dropped the map's layout class, so the old map would show squeezed while this loads
   view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
@@ -1408,7 +1576,7 @@ export function render() {
   clearTimeout(hitTimer); hitTimer = setTimeout(() => window.pcHit?.(hitPath()), 600);
 }
 // The page name for the visit counter (web/hit.js): which screen only, never a course slug, tester code or reset token.
-const HIT_PAGES = ["login", "forgot", "reset", "wait", "unlock", "privacy", "terms", "paid", "new-subject", "t"];
+const HIT_PAGES = ["save", "login", "forgot", "reset", "wait", "unlock", "privacy", "terms", "paid", "new-subject", "t"];
 const HIT_COURSE = ["notes", "practice", "progress", "settings", "contact", "voice", "lesson", "test", "gold", "review"];
 let hitTimer;
 function hitPath() {
@@ -1470,19 +1638,15 @@ function route() {
   if (parts[0] === "forgot") return viewForgot();
   if (parts[0] === "reset") return viewReset();
   if (parts[0] === "wait") return viewWait();
+  if (parts[0] === "save") return viewSave();
+  if (parts[0] === "resume") return viewResume();
   if (parts[0] === "unlock") return viewUnlock();
   if (parts[0] === "privacy") return viewPrivacy();
   if (parts[0] === "terms") return viewTerms();
   if (parts[0] === "paid") return isApp() ? nav("#/") : viewPaid(); // the app never sends anyone to Stripe
   if (parts[0] === "new-subject") return newSubject();
-  // The quiz start (quiz.js). A signed-in student, or one whose free lessons are already building, has no use for it.
-  if (parts[0] === "q") {
-    hideNav(); plain();
-    const d = draft();
-    if (session()) return nav(homeOf());
-    if (d?.slug) return nav("#/new/" + (d.step || "account"));
-    return quizRoute(parts.slice(1), { nav, takeFiles, fail });
-  }
+  // The old quiz start (#/q/…, in older links and plan emails): the questions now come while the lesson builds.
+  if (parts[0] === "q") { const d = draft(); return nav(session() && !session().guest ? homeOf() : d ? "#/new/" + (d.step || "files") : "#/"); }
   if (parts[0] === "new") {
     hideNav(); plain();
     const d = draft();
@@ -1493,7 +1657,8 @@ function route() {
     if (step === "notify" && !showNotify(d)) { step = "account"; if (d.step === "notify") { d.step = "account"; saveDraft(d); } }
     if (step !== (parts[1] || d.step)) return nav("#/new/" + step);
     if (STEPS.indexOf(step) > STEPS.indexOf(d.step || "files")) return nav("#/new/" + (d.step || "files"));
-    const stepView = { files: viewFiles, date: viewDate, tutor: viewTutor, source: viewSource, notify: viewNotify, account: () => viewAccount(parts[2]) }[step];
+    const ask = () => { const i = Math.max(1, Math.min(3, Number(parts[2]) || 1)); viewAsk(i, { nav, home: homeOf, tutor: tutorName(d.tutor), done: () => { const x = draft(); x.step = "date"; saveDraft(x); nav("#/new/date"); } }); };
+    const stepView = { files: viewFiles, tutor: viewTutor, ask, date: viewDate, source: viewSource, notify: viewNotify, account: () => viewAccount(parts[2]) }[step];
     return stepView ? stepView() : nav("#/");
   }
   if (parts[0] === "s") return courseRoute(parts.slice(1), nav, render);
@@ -1515,7 +1680,7 @@ if (first) {
     friendArrived();
     if (store.get("invite") && session()) await Promise.race([useInvite(), new Promise(r => setTimeout(r, 4000))]);
     // A ?c=<name> link from a bio opens on the quiz's first question instead of the landing page (only for a new visitor).
-    if (quizArrived(location.search) && !session() && !draft() && !location.hash.replace(/^#\/?$/, "")) history.replaceState(null, "", location.pathname + location.search + "#/q/1");
+    quizArrived(location.search); // a ?c=<name> link from a bio: the name goes with the contact at save
     render();
   });
 }
