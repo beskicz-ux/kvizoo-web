@@ -301,7 +301,7 @@ body.plain .app{padding-bottom:0}
 .sh-lang > *{flex:none}
 .sh-lang .sh-list{flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; margin-inline-end:-12px; padding-inline-end:6px}
 .sh-lang .lrow{flex:none}
-.sh-lang .sh-list::-webkit-scrollbar{width:6px}
+.sh-lang .sh-list::-webkit-scrollbar{width:10px}
 .sh-lang .sh-list::-webkit-scrollbar-track{background:transparent}
 .sh-lang .sh-list::-webkit-scrollbar-thumb{background:var(--line); border-radius:99px}
 .sh-lang .sh-list::-webkit-scrollbar-thumb:hover{background:var(--muted)}
@@ -744,14 +744,17 @@ a.sc{color:var(--text); text-decoration:none}
   .div span small{font-size:11px}
 }
 
-/* ---------- thin rounded page scrollbar on desktop (phones keep the native one) ---------- */
-@media (min-width:768px) and (hover:hover){
-  html::-webkit-scrollbar{width:8px; height:8px; background:transparent}
-  html::-webkit-scrollbar-track{background:transparent}
-  html::-webkit-scrollbar-thumb{background:var(--line); border-radius:99px}
-  html::-webkit-scrollbar-thumb:hover{background:var(--muted)}
-  html::-webkit-scrollbar-button{display:none; width:0; height:0}
-  @supports (-moz-appearance:none){ html{scrollbar-width:thin; scrollbar-color:var(--line) transparent} }
+/* ---------- one quiet scrollbar everywhere with a mouse, like Duolingo's (Marek, 2026-12-03): a rounded pill thumb
+   floating in a clear track, no arrows. Phones and the iPhone app keep the native overlay one. Chrome drops the
+   ::-webkit-scrollbar styling on any element with scrollbar-width/-color set, so those two are for Firefox only. ---------- */
+@media (hover:hover) and (pointer:fine){
+  ::-webkit-scrollbar{width:12px; height:12px; background:transparent}
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--line); border:3px solid transparent; background-clip:padding-box; border-radius:99px; min-height:40px}
+  ::-webkit-scrollbar-thumb:hover{background-color:var(--muted)}
+  ::-webkit-scrollbar-button{display:none; width:0; height:0}
+  @supports (-moz-appearance:none){ *{scrollbar-width:thin; scrollbar-color:var(--line) transparent} }
+}
 }
 
 /* =====================================================================
@@ -1876,7 +1879,7 @@ a, button, label, summary, select, [role=button], [role=switch], [role=tab], inp
 .native.kb .nav{display:none}
 
 /* Side panel / home rail never taller than the screen (Anna, 2026-12-02: bottom cards cut off on a short laptop). It scrolls on its own. */
-body .side, body .home-rail{max-height:calc(100dvh - 20px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--line) transparent; padding-bottom:20px; padding-inline:4px; margin-inline:-4px; box-sizing:border-box}
+body .side, body .home-rail{max-height:calc(100dvh - 20px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; padding-bottom:20px; padding-inline:4px; margin-inline:-4px; box-sizing:border-box}
 body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 
 /* Results screen on a short laptop screen (Anna, 2026-12-02: the score boxes sat under Pokračovat). Penny, the headline and
@@ -2125,3 +2128,9 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
   .n.cur .rg{transform-origin:50% 50%; animation:rgBreathe 2.2s cubic-bezier(.45,0,.55,1) infinite}
   @keyframes rgBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
 }
+
+/* Gold bubble (Marek, 2026-12-03, like Duolingo's Legendary card): the level's colour, a white "again" button and a gold
+   "go gold" one under it, striped like the gold level itself. */
+.npop.np-gold .npop-go + .npop-go{margin-top:12px}
+.npop-go.gold{background:repeating-linear-gradient(115deg, #FFC531 0 22px, #FFD04F 22px 40px); color:#8A5A00; box-shadow:0 4px 0 #D99A00}
+.npop-go.gold:active{box-shadow:0 1px 0 #D99A00}

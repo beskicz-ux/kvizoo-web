@@ -776,7 +776,7 @@ function viewMap() {
     const st = b.dataset.state;
     if (st === "paywall") { TAPPED = b.dataset.lesson ?? null; return ACCESS.paid ? toast(t(ACCESS.status === "failed" ? "restFailed" : "restBuilding")) : sells() ? ctx.nav("#/unlock") : toast(t("lockedApp")); }
     if (st === "next") return mapPop(mw, b, t(b.dataset.test != null ? "testLocked" : "levelLocked")); // grey card, like Duolingo, not a toast over the banner
-    if (st === "gold") return goldSheet(b.dataset.lesson, b.dataset.test);
+    if (st === "gold") return mapPop(mw, b, "", true); // a bubble under the level like Duolingo's Legendary, not a sheet over the page (Marek, 2026-12-03)
     mapPop(mw, b);
   });
   mapPopClose();
@@ -787,7 +787,7 @@ function viewMap() {
 // The card a tapped level opens, under it, like Duolingo's: name, where it sits, and the start button. A second tap closes it.
 let MAPPOP_OFF = null;
 function mapPopClose() { if (MAPPOP_OFF) document.removeEventListener("pointerdown", MAPPOP_OFF, true); MAPPOP_OFF = null; }
-function mapPop(mw, b, lockMsg) {
+function mapPop(mw, b, lockMsg, gold = false) {
   const n = b.closest(".n"), old = $(".npop", mw), same = old && old.dataset.for === (b.dataset.lesson ?? "t" + b.dataset.test);
   old?.remove();
   if (same) return;
@@ -800,8 +800,16 @@ function mapPop(mw, b, lockMsg) {
   // under the circle and its progress ring, whichever reaches lower
   const below = Math.max(...[...n.querySelectorAll(".c, .rg")].map(e => e.getBoundingClientRect().bottom)) - mw.getBoundingClientRect().top;
   pop.style.cssText = `left:${L}px;top:${(isFinite(below) ? below : ny + 40) + 14}px;width:${PW}px;--chc:${n.style.getPropertyValue("--chc")};--ax:${nx - L}px`;
-  pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(lockMsg || n.dataset.ps)}</small>${lockMsg ? "" : `<button class="npop-go">${t(b.dataset.test != null ? "mapStart" : "mapGo")}</button>`}`;
-  if (!lockMsg) pop.querySelector("button").onclick = () => ctx.nav(href);
+  if (gold) {
+    // Gold: what it asks (every question once, no tips, 90 % right first time), then "again" in white and "go gold" in gold.
+    const isTest = b.dataset.test != null, gHref = isTest ? href : `#/s/${SLUG}/gold/${encodeURIComponent(b.dataset.lesson)}`;
+    pop.classList.add("np-gold");
+    pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(t(isTest ? "goldTestSub" : "goldSub", { n: GOLD_AT }))}</small>${isTest ? "" : `<button class="npop-go" data-h="${href}">${t("goldRepeat")}</button>`}<button class="npop-go gold" data-h="${gHref}">${t("goldGo")}</button>`;
+    pop.querySelectorAll("button").forEach(x => x.onclick = () => ctx.nav(x.dataset.h));
+  } else {
+    pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(lockMsg || n.dataset.ps)}</small>${lockMsg ? "" : `<button class="npop-go">${t(b.dataset.test != null ? "mapStart" : "mapGo")}</button>`}`;
+    if (!lockMsg) pop.querySelector("button").onclick = () => ctx.nav(href);
+  }
   mw.append(pop);
   haptic("select");
   pop.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
@@ -966,12 +974,6 @@ function startGold(id) {
   const l = LESSON[id];
   if (!l || l.locked || !l.items.length) return ctx.nav("#/s/" + SLUG);
   runSession({ title: l.title, items: shuffle(l.items), gold: l, back: "#/s/" + SLUG });
-}
-function goldSheet(lessonId, test) {
-  const isTest = test != null, href = isTest ? `#/s/${SLUG}/test/${test}` : `#/s/${SLUG}/gold/${encodeURIComponent(lessonId)}`;
-  const s = sheet(`<div class="gold-ic" aria-hidden="true">${EXAM_CUP}</div><h2 class="sh-h">${t("goldTitle")}</h2><p class="sh-p">${t(isTest ? "goldTestSub" : "goldSub", { n: GOLD_AT })}</p>
-    <a class="btn-p gold-go" href="${href}" id="goldGo">${t("goldGo")}</a>${isTest ? "" : `<a class="btn-s" href="#/s/${SLUG}/lesson/${encodeURIComponent(lessonId)}" id="goldRep">${t("goldRepeat")}</a>`}`);
-  $$("a", s.el).forEach(a => a.addEventListener("click", () => s.close()));
 }
 function startReview(kind) {
   const list = kind === "due" ? dueIds().map(id => ITEM[id]) : kind === "mistakes" ? mistakeIds().map(id => ITEM[id])
