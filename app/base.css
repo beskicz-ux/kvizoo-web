@@ -218,6 +218,9 @@ body.focus .nav{display:none}
 .ham.m-happy .e-open{display:none}.ham.m-happy .e-happy{display:inline}
 .ham.m-sad .e-open{display:none}.ham.m-sad .e-sad{display:inline}
 .ham.m-wow .mouth-o{display:inline}.ham.m-wow .mouth-s{display:none}
+.ham .e-tired,.ham .mouth-f,.ham .mouth-l{display:none}
+.ham.m-sad .mouth-s{display:none}.ham.m-sad .mouth-f{display:inline}
+.ham.m-tired .e-open,.ham.m-tired .mouth-s{display:none}.ham.m-tired .e-tired,.ham.m-tired .mouth-l{display:inline}
 .ham.talk .mouth-s{display:none}.ham.talk .mouth-o{display:inline; animation:talk .22s infinite alternate; transform-origin:100px 115px}
 @keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}
 .ham .body{transform-origin:100px 180px}
@@ -232,8 +235,7 @@ body.focus .nav{display:none}
 .puppet .ham{width:100%; height:100%; overflow:visible}
 .ham.rig .e-sleep,.ham.rig .zzz,.ham.rig .sparks{display:none}
 .ham.rig .e-open{transform-origin:100px 88px; animation:blink 4.6s infinite}
-.ham.rig .paw,.ham.rig .book,.ham.rig .cap{transition:transform .35s cubic-bezier(.3,1.5,.5,1), opacity .2s}
-.ham.rig .book{transform-origin:100px 150px}
+.ham.rig .paw,.ham.rig .cap{transition:transform .35s cubic-bezier(.3,1.5,.5,1), opacity .2s}
 .ham.rig .cap{transform-origin:100px 40px}
 .ham.rig.s-idle .body{animation:breathe 3.2s ease-in-out infinite}
 .ham.rig.s-talk .body{animation:rigNod .9s ease-in-out infinite}
@@ -249,7 +251,6 @@ body.focus .nav{display:none}
 .ham.rig.s-cheer .body{animation:jump 1s cubic-bezier(.3,1.4,.5,1) infinite}
 .ham.rig.s-cheer .mouth-s{display:none}
 .ham.rig.s-cheer .mouth-o{display:inline}
-.ham.rig.s-cheer .book{transform:translateY(22px) scale(.82)}
 .ham.rig.s-cheer .paw-l{transform:translate(-37px,-63px); animation:rigWaveL .5s ease-in-out .35s infinite alternate}
 .ham.rig.s-cheer .paw-r{transform:translate(37px,-63px); animation:rigWaveR .5s ease-in-out .35s infinite alternate}
 .ham.rig.s-cheer .sparks{display:inline}
@@ -384,8 +385,8 @@ body.focus .nav{display:none}
 @keyframes popup{from{opacity:0; transform:translateY(16px) scale(.9)}}
 .done-screen .list{width:100%; text-align:left; margin-top:var(--s5)}
 .confetti{position:fixed; inset:0; pointer-events:none; z-index:60; overflow:hidden}
-.confetti i{position:absolute; top:-20px; width:10px; height:14px; border-radius:3px; animation:fall linear forwards}
-@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.confetti i{position:absolute; top:-14px; width:6px; height:9px; border-radius:2px; opacity:0; animation:fall cubic-bezier(.3,.6,.5,1) forwards}
+@keyframes fall{0%{opacity:0; transform:translate(0,0) rotate(0)}12%{opacity:1}55%{opacity:.9}100%{opacity:0; transform:translate(var(--dx,0),42vh) rotate(var(--r,360deg))}}
 .streakpop{position:fixed; top:calc(env(safe-area-inset-top) + 70px); left:50%; transform:translateX(-50%); z-index:45; padding:8px 18px; border-radius:20px; background:var(--orange); color:#fff; font-weight:900; box-shadow:0 4px 0 var(--orange-lip); animation:pop2 1.6s var(--ease) forwards}
 @keyframes pop2{0%{opacity:0; transform:translate(-50%, 10px) scale(.8)}15%,80%{opacity:1; transform:translate(-50%,0) scale(1)}100%{opacity:0; transform:translate(-50%,-10px)}}
 

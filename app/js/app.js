@@ -7,7 +7,7 @@ import { openCamera, canCamera } from "./camera.js";
 import { countPages, validFile, daysBetween, ACCEPT, slidesOf, fileSlides, studyPlan } from "./forecast.js";
 import { phaseOf, QUEUED, stepsHtml, barTarget, phaseStart, clock, stageText } from "./build.js";
 import { courseRoute, tutorArt, TUTORS, tutorWith, resetCourse, storeInfo, snapGoal, money } from "./course.js";
-import { BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel } from "./ui.js";
+import { skeleton, BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel } from "./ui.js";
 import { pushSupported, pushState, askPush, subscribe, sendSub, remindTime, isApp } from "./push.js";
 import { widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
@@ -498,7 +498,7 @@ async function viewResume() {
   hideNav(); plain();
   const o = new URLSearchParams(location.hash.split("?")[1] || "").get("o") || "";
   history.replaceState(null, "", location.pathname + location.search + "#/new/files");
-  view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
+  view().innerHTML = skeleton();
   try {
     const r = await api("order_state", { orderToken: o });
     if (r.status !== "draft") { toast(t("deskStarted")); return nav(session() ? homeOf() : "#/login"); }
@@ -1161,7 +1161,7 @@ async function viewUnlock() {
   if (session()?.guest && draft()?.orderToken) return nav("#/save"); // buying needs an account: a visitor who only played the free lesson saves first
   const s = session(); if (!s) return nav("#/login");
   // render() has already dropped the map's layout class, so the old map would show squeezed while this loads
-  view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
+  view().innerHTML = skeleton();
   const [cfg, st, info, iap] = await Promise.all([storeConfig(), api("status", { session: s.token }).catch(e => e), storeInfo(s.slug), isApp() ? iapProducts() : null]);
   if (st.status === 401) { store.del("session"); return nav("#/login"); }
   // Paid already (a gift, Pro, or another tab): the map's copy of the course is stale, so it loads again instead of sending
@@ -1558,7 +1558,7 @@ async function viewWait() {
   clearInterval(waitTick);
   waitTick = setInterval(() => (location.hash.startsWith("#/wait") ? tick() : clearInterval(waitTick)), 250);
   if (store.get("readySeen") !== s.slug) paint({ status: "free_queued", paid: false });
-  else view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`; // only passing through to the course: never leave the old page up
+  else view().innerHTML = skeleton(); // only passing through to the course: never leave the old page up
   poll();
 }
 
@@ -1576,7 +1576,7 @@ export async function startNewSubject() {
 async function newSubject() {
   hideNav(); plain();
   const s = session(); if (!s) return nav("#/login");
-  view().innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
+  view().innerHTML = skeleton();
   try { nav(await startNewSubject()); } catch (e) {
     if (e.status === 401) { store.del("session"); return nav("#/login"); }
     toast(errText(e.code)); nav("#/s/" + s.slug);
@@ -1599,6 +1599,8 @@ if (isApp()) document.addEventListener("click", async e => {
 export function render() {
   clearTimeout(waitTimer); clearInterval(waitTick); clearTimeout(paidTimer);
   document.querySelectorAll(".feedback,.confetti,#sh,#shDim,.hc").forEach(e => e.remove());
+  // the readiness/exam sheet copies the page being left; keep its own padding before the page classes go (else it squishes)
+  const v0 = document.getElementById("view"); if (v0) { const cs = getComputedStyle(v0); v0.dataset.pad = cs.padding; v0.dataset.maxw = cs.maxWidth; }
   document.body.classList.remove("plain", "map-page", "framed", "store", "landing");
   window.onkeydown = null; window.onscroll = null;
   try { Promise.resolve(route()).catch(viewError); } catch (e) { viewError(e); }

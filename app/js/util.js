@@ -111,16 +111,20 @@ export const sfx = {
   flip: () => { haptic("select"); tone([[520, .06, "sine", .06]]); },
   done: () => { haptic("done"); tone([[523, .12], [659, .12], [784, .12], [1046, .3]]); },
 };
-export function confetti(n = 70) {
+// A light sprinkle, not a party (Marek, 2026-12-03: "you can't read the text"): few small pieces in two or three calm
+// colours, drifting down from the top and fading out before the middle of the screen, where the text is. Like Apple's
+// and Headspace's quiet celebrations: it marks the moment and gets out of the way.
+export function confetti(n = 28, cols = ["#E9773A", "#F2B630", "#FBE3D3"]) {
   const box = document.createElement("div"); box.className = "confetti";
-  const cols = ["#58cc02", "#1cb0f6", "#ffc800", "#ff4b4b", "#ce82ff", "#ff9600"];
+  n = Math.min(n, 40);
   for (let i = 0; i < n; i++) {
     const p = document.createElement("i");
-    p.style.left = Math.random() * 100 + "vw"; p.style.background = pick(cols);
-    p.style.animationDuration = (1.6 + Math.random() * 1.8) + "s"; p.style.animationDelay = (Math.random() * .4) + "s";
-    p.style.transform = `rotate(${Math.random() * 360}deg)`; box.appendChild(p);
+    p.style.left = (4 + Math.random() * 92) + "vw"; p.style.background = pick(cols);
+    p.style.animationDuration = (2.2 + Math.random() * 1.2) + "s"; p.style.animationDelay = (Math.random() * .5) + "s";
+    p.style.setProperty("--r", (Math.random() * 540 - 270) + "deg"); p.style.setProperty("--dx", (Math.random() * 60 - 30) + "px");
+    box.appendChild(p);
   }
-  document.body.appendChild(box); setTimeout(() => box.remove(), 4000);
+  document.body.appendChild(box); setTimeout(() => box.remove(), 4200);
 }
 export function toast(msg) {
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);

@@ -258,6 +258,30 @@ body .pc-rest .rest-win svg, body .side .pc-rest .rest-win svg{width:16px; heigh
 .pc-gap{display:inline-block; width:10em; max-width:100%; min-height:48px; margin:2px 4px; border:2px solid var(--line); border-radius:var(--r-sm); background:var(--fill); color:var(--ink-strong); font:800 18px var(--font); padding:0 var(--s3)}
 .pc-gap:focus{outline:none; border-color:var(--blue)}
 .pc-gap.right{border-color:var(--green); background:var(--green-soft)} .pc-gap.wrong{border-color:var(--red); background:var(--red-soft)}
+/* the word bank (2026-12-03, like Duolingo's tap-the-words): gaps in the sentence, word tiles under it. A tile tapped goes into the
+   first empty gap and leaves its grey shape behind; a filled gap tapped sends the word back. */
+.pc-fill.bank{line-height:2.3}
+.pc-fill.bank .gap{display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; min-width:4.6em; min-height:44px; margin:2px 4px; padding:0; border:none; border-bottom:3px solid var(--line); border-radius:0; background:none; color:inherit; font:inherit; cursor:pointer}
+.pc-fill.bank .gap.full{border-bottom-color:transparent}
+.pc-fill.bank .gap span, .wch span{display:inline-block; padding:8px 14px; border:2px solid var(--line); border-radius:14px; background:var(--bg); box-shadow:0 3px 0 var(--line); font:700 17px/1.2 var(--font); color:var(--ink-strong)}
+.pc-fill.bank .gap.right span{border-color:var(--green); background:var(--green-soft); box-shadow:0 3px 0 var(--green); color:var(--green-ink, var(--green))}
+.pc-fill.bank .gap.wrong span{border-color:var(--red); background:var(--red-soft); box-shadow:0 3px 0 var(--red); color:var(--red-ink, var(--red))}
+.wbank{display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:28px; padding-top:20px; border-top:2px solid var(--line)}
+.wch{padding:0; border:none; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent}
+.wch:active span{transform:translateY(3px); box-shadow:none}
+.wch.used{pointer-events:none}
+.wch.used span{background:var(--line); color:transparent; box-shadow:none}
+.wch:disabled{cursor:default}
+@media (prefers-reduced-motion:no-preference){
+  .pc-fill.bank .gap.full span{animation:wchIn .18s cubic-bezier(.3,1.5,.5,1)}
+  .wch span{transition:transform .08s ease, box-shadow .08s ease, background-color .15s ease, color .15s ease}
+  .pc-fill.bank .gap.wrong span{animation:wchNo .35s ease}
+}
+@keyframes wchIn{from{transform:scale(.7); opacity:.4}}
+@keyframes wchNo{20%, 60%{transform:translateX(-5px)} 40%, 80%{transform:translateX(5px)}}
+/* a one-tap answer: the tapped option gives a small press so the tap itself is felt before the colour lands */
+@media (prefers-reduced-motion:no-preference){ .opt.picked{animation:optPick .22s ease} }
+@keyframes optPick{40%{transform:scale(.97)}}
 .pc-match{display:grid; grid-template-columns:1fr 1fr; gap:var(--s3); margin-top:var(--s3)}
 .pc-match > div{display:flex; flex-direction:column; gap:var(--s2)}
 .pc-match .opt{justify-content:center; text-align:center; min-height:64px; width:100%; padding:var(--s2)}

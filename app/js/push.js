@@ -70,7 +70,8 @@ export async function turnOff(session) {
    student who studied today hears nothing today. Nothing goes through pc-api. On by a tap only: Settings → Reminders, or
    the one ask after the first finished lesson (never at launch; Apple 4.5.4, the app works fully without it). */
 export const REMIND_DAYS = 21;
-const IDS = Array.from({ length: REMIND_DAYS }, (_, i) => 7100 + i);
+const IDS = Array.from({ length: REMIND_DAYS }, (_, i) => 7100 + i), NOON = Array.from({ length: REMIND_DAYS }, (_, i) => 7200 + i);
+export const NOON_HOUR = 12;
 export const isApp = () => !!globalThis.Capacitor?.isNativePlatform?.();
 // The app's own look (2026-12-02): html.native hides every scroll bar (app.css); iOS shows its own only while scrolling.
 if (isApp()) globalThis.document?.documentElement.classList.add("native");
@@ -83,8 +84,10 @@ export async function appRemindState() {
   catch { return "unsupported"; }
 }
 export const appRemindOnNow = async () => !!store.get("remindApp") && await appRemindState() === "granted";
-async function cancelAll() { try { await LN()?.cancel({ notifications: IDS.map(id => ({ id })) }); } catch { /* nothing was scheduled */ } }
-// plan: { title, studiedToday, examDate } — the tutor's name, whether today's lesson is done, the exam day (YYYY-MM-DD) or null
+async function cancelAll() { try { await LN()?.cancel({ notifications: [...IDS, ...NOON].map(id => ({ id })) }); } catch { /* nothing was scheduled */ } }
+// plan: { title, studiedToday, examDate, ready, target } — the tutor's name, whether today's lesson is done, the exam day (YYYY-MM-DD)
+// or null, readiness now and the student's target (%). Below the target the evening text names both numbers, and in the last two
+// weeks before the exam a second reminder comes at noon (Marek, 2026-12-03: "push them more" toward the grade they picked).
 export async function appRemindPlan(plan) {
   if (!appRemindSupported()) return;
   await cancelAll();
@@ -94,7 +97,12 @@ export async function appRemindPlan(plan) {
     const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, REMIND_HOUR, 0, 0);
     if (plan.examDate && iso(at) >= plan.examDate) break;
     if (at <= now || (i === 0 && plan.studiedToday)) continue;
-    list.push({ id: IDS[i], title: plan.title || t("brand"), body: t("pushBody"), schedule: { at, allowWhileIdle: true } });
+    const behind = plan.target && plan.ready != null && plan.ready < plan.target;
+    const body = behind ? t("pushBehind", { r: plan.ready, g: plan.target }) : t("pushBody");
+    list.push({ id: IDS[i], title: plan.title || t("brand"), body, schedule: { at, allowWhileIdle: true } });
+    const noon = new Date(at); noon.setHours(NOON_HOUR);
+    const close = plan.examDate && (new Date(plan.examDate + "T12:00") - at) / 864e5 <= 14;
+    if (behind && close && noon > now && !(i === 0 && plan.studiedToday)) list.push({ id: NOON[i], title: plan.title || t("brand"), body: t("pushNoon", { g: plan.target }), schedule: { at: noon, allowWhileIdle: true } });
   }
   if (list.length) await LN().schedule({ notifications: list }).catch(() => { });
 }

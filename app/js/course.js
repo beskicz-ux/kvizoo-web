@@ -9,7 +9,7 @@ import { viewVoice } from "./voice.js";
 import { widgetSync, widgetOnOpen, widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { slideRef } from "./slides.js";
-import { mix, chapterColour, TAB_ICONS, PRAC_ICONS, ringIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LEVEL_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme } from "./ui.js";
+import { skeleton, mix, chapterColour, TAB_ICONS, PRAC_ICONS, brainIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LEVEL_ICONS, MAP_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme } from "./ui.js";
 import { phaseOf, iconFor, barTarget, phaseStart, stageText } from "./build.js";
 import { calHtml, bindCal, planHtml, carouselHtml, bindCarousel, startNewSubject } from "./app.js";
 import { iapAvailable, iapRestore, iapListen } from "./iap.js";
@@ -94,23 +94,29 @@ function record(it, ok) { S.q[it.id] = { ok, last: Date.now(), n: (S.q[it.id]?.n
 const allLessons = () => C.units.flatMap(u => u.lessons);
 const openLessons = () => allLessons().filter(l => !l.locked);
 const lockedCount = () => allLessons().length - openLessons().length;
+// Practised anything today (local calendar day): the readiness % is muted until then (.todo).
+const studiedToday = () => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return allLessons().some(l => lastReview(l) >= d0.getTime()); };
 const lastReview = l => Math.max(0, ...l.items.map(it => Math.max(S.cards[it.id]?.last || 0, S.q[it.id]?.last || 0)), S.lessons[l.id]?.ts || 0);
 // The iPhone widget (widget.js): raw [mastered share, last review] per lesson, so it can redo readiness() itself.
 let widgetOpenOn = false;
-const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, examDate: examDate(), lessons: allLessons().map(l => [Math.round(lessonPct(l) * 1000) / 1000, lastReview(l)]), firstDay: Object.keys(S.done).sort()[0] || null });
-  if (!widgetOpenOn) { widgetOpenOn = true; widgetOnOpen(() => { ctx?.nav(`#/s/${SLUG}/settings`); setTimeout(() => dateSheet(), 400); }); } };
+const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, title: C.meta.title, examDate: examDate(), lessons: allLessons().map(l => [Math.round(lessonPct(l) * 1000) / 1000, lastReview(l)]), firstDay: Object.keys(S.done).sort()[0] || null });
+  if (!widgetOpenOn) { widgetOpenOn = true; widgetOnOpen(() => { ctx?.nav(`#/s/${SLUG}/settings`); setTimeout(() => dateSheet(), 400); }, () => ctx?.nav(nextTask()[0])); } };
 // Readiness: the average over every topic of how much is mastered; a topic's score halves for each 7 days since it was last reviewed.
 // One level's readiness, 0-100: how much of it is mastered, halving for each 7 days since it was last practised.
 const lessonReady = l => { const last = lastReview(l); return Math.round(lessonPct(l) * (last ? Math.pow(.5, Math.max(0, Date.now() - last) / (7 * DAY)) : 0) * 100); };
 const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? Math.round(ls.reduce((a, l) => a + lessonReady(l), 0) / ls.length) : 0; };
-// The ring drawn round a level on the map: full = ready for the test on this level.
 // Map buttons are squished ellipses on a lip: [face width, face height, lip]. Keep in step with .n .c / .exam .c in app.css.
-const NODE = { n: [76, 63, 7], cur: [76, 63, 7], test: [76, 63, 7], exam: [76, 63, 7] }; // every level and the exam the same size, like Anna's
-// Readiness ring that hugs the button and its lip with a small even gap; starts at the top, runs clockwise.
-const levelRing = (p, [fw, fh, lip]) => {
-  const g = 4, sw = 7.5, rx = fw / 2 + g + sw / 2, ry = (fh + lip) / 2 + g + sw / 2, W = 2 * rx + sw, H = 2 * ry + sw, cx = W / 2, cy = H / 2;
+const NODE = { n: [72, 58, 8], cur: [72, 58, 8], test: [72, 58, 8], exam: [72, 58, 8] }; // every level and the exam the same size, like Anna's
+// Like Duolingo (Marek, 2026-12-03): 3-6 stripes round a level, one filled for each share of its questions mastered.
+// All filled means the level is done: the ring goes away and only then can the level go gold.
+const ringSegs = its => { const n = Math.min(6, Math.max(3, its.length)), m = its.filter(mastered).length; return [m >= its.length ? n : Math.floor(m / its.length * n), n]; };
+// The striped ring hugs the button and its lip with a small even gap; the first stripe starts at the top, clockwise.
+const levelRing = ([k, n], [fw, fh, lip]) => {
+  const g = 8, sw = 7.5, rx = fw / 2 + g + sw / 2, ry = (fh + lip) / 2 + g + sw / 2, W = 2 * rx + sw, H = 2 * ry + sw, cx = W / 2, cy = H / 2;
   const d = `M${cx} ${cy - ry}A${rx} ${ry} 0 1 1 ${cx} ${cy + ry}A${rx} ${ry} 0 1 1 ${cx} ${cy - ry}`;
-  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t"/>${p > 0 ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${Math.max(4, p)} 100"/>` : ""}</svg>`;
+  const gap = 5.5, dash = 100 / n - gap, off = `stroke-dashoffset="${-gap / 2}"`; // gap in path units, round caps eat ~2.8 of it
+  const fill = Array.from({ length: k }, (_, i) => `${dash} ${i < k - 1 ? gap : 100}`).join(" ");
+  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t" stroke-dasharray="${dash} ${gap}" ${off}/>${k ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${fill}" ${off}/>` : ""}</svg>`;
 };
 function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
@@ -274,7 +280,7 @@ async function loadCourse(slug) {
 }
 export async function courseRoute(parts, nav, render) {
   const [slug, sub, arg] = parts;
-  if (!C || SLUG !== slug) $("#view").innerHTML = `<div class="loading" role="status" aria-label="…"><i></i></div>`;
+  if (!C || SLUG !== slug) $("#view").innerHTML = skeleton(sub ? "page" : "map");
   try { await loadCourse(slug); }
   catch (e) {
     if (e.status === 401) { store.del("session"); toast(t("sessionExpired")); return nav("#/login"); }
@@ -286,6 +292,7 @@ export async function courseRoute(parts, nav, render) {
   }
   ctx = { nav, render, slug };
   pushWidget();
+  const ghost = sheetMove(sub);
   setTabs(slug, sub);
   // A guest is asked to save the course on every course page they open (the first one at once), not inside a round.
   if (isGuest() && !["lesson", "test", "gold", "review"].includes(sub)) setTimeout(() => { if (!document.querySelector(".session-top")) guestAsk(); }, 400);
@@ -293,8 +300,8 @@ export async function courseRoute(parts, nav, render) {
   if (sub === "notes") return viewNotes(arg);
   if (sub === "practice") return viewPractice();
   if (sub === "progress") return viewProfile();
-  if (sub === "ready") return viewReady();
-  if (sub === "exam") return viewExam();
+  if (sub === "ready") { viewReady(); return sheetIn(ghost); }
+  if (sub === "exam") { viewExam(); return sheetIn(ghost); }
   if (sub === "settings") return viewSettings();
   if (sub === "contact") return viewContact();
   if (sub === "voice" && !isApp()) return viewVoice({ token: TOKEN, art: tutorArt(curTutor(), "bob"), topbar: "", onOut: () => { store.del("session"); widgetClear(); nav("#/login"); } });
@@ -305,10 +312,43 @@ export async function courseRoute(parts, nav, render) {
   nav("#/s/" + slug);
 }
 let ctx = null;
+// Readiness and the exam page open like Duolingo's streak page on a phone: a full-screen sheet that slides up over the page
+// it came from (tab bar too, which it then hides) and slides back down on close or Back (Marek, 2026-12-02).
+const SHEETS = ["ready", "exam"], PHONE = matchMedia("(max-width:767px)");
+let inSheet = false, lastY = 0;
+addEventListener("scroll", () => { lastY = scrollY; dpScroll(); }, { passive: true }); // the router jumps to the top before we get here
+const isSheet = sub => PHONE.matches && SHEETS.includes(sub);
+// a still copy of the screen being left, pinned where it was scrolled to: under the rising sheet, or as the sheet going down
+function sheetMove(sub) {
+  const into = isSheet(sub), was = inSheet; inSheet = into;
+  if (into === was || calm() || !view().firstElementChild) return null;
+  const g = document.createElement("div"), v = view().cloneNode(true);
+  g.className = "sheet-ghost " + (into ? "under" : "over"); g.setAttribute("aria-hidden", "true"); g.inert = true;
+  v.removeAttribute("id"); v.style.marginTop = -lastY + "px"; g.append(v);
+  // body classes (map-page…) are already reset for the new route, so use the padding the router kept from the page itself
+  v.style.padding = view().dataset.pad || getComputedStyle(view()).padding; if (view().dataset.maxw) v.style.maxWidth = view().dataset.maxw;
+  if (into && !$("#nav").hidden) { const n = $("#nav").cloneNode(true); n.removeAttribute("id"); g.append(n); }
+  document.body.append(g);
+  if (!into) { g.addEventListener("animationend", e => { if (e.target === g) g.remove(); }); setTimeout(() => g.remove(), 900); }
+  return into ? g : null;
+}
+function sheetIn(g) {
+  if (!g) return;
+  // when the slide ends, the page's own fade-in (#view > *) must not start again: that was the flash at the top (Marek, 2026-12-03)
+  const v = view(), end = () => { for (const c of v.children) c.style.animation = "none"; v.classList.remove("sheet-in"); g.remove(); };
+  v.classList.add("sheet-in");
+  v.addEventListener("animationend", e => { if (e.target === v) end(); });
+  setTimeout(end, 900);
+}
+// the coloured header turns plain once the coloured top has scrolled away under it, like Duolingo's
+function dpScroll() {
+  const h = $(".dp.tint .set-h"), top = $(".dp.tint .dpx"); if (!h || !top) return;
+  h.classList.toggle("flat", top.getBoundingClientRect().bottom <= h.offsetHeight);
+}
 const TAB_COL = { home: "var(--accent)", notes: "var(--accent)", review: "var(--accent)", progress: "var(--accent)", more: "var(--accent)" }; // one selected colour for every tab
 function setTabs(slug, sub) {
   const n = $("#nav");
-  const show = !sub || ["notes", "practice", "progress", "ready", "exam", "settings", "contact"].includes(sub);
+  const show = !sub || ["notes", "practice", "progress", "ready", "exam", "settings", "contact"].includes(sub) && !isSheet(sub);
   n.hidden = !show; document.body.classList.toggle("has-tabs", show);
   // the app's name above the menu; CSS shows it from 768px up, where the tab bar is a rail on the left (Marek, 2026-11-17)
   if (!$(".nav-brand", n)) $(".nav-in", n).insertAdjacentHTML("afterbegin", `<b class="nav-brand"></b>`);
@@ -417,7 +457,7 @@ const courseTitle = () => C.meta.subject || C.meta.title || "P";
 function topbar() {
   const left = daysToExam(), r = readiness(), title = C.meta.subject || C.meta.title || "";
   return `<header class="tb"><button class="subj" title="${esc(title)}">${courseSq(SLUG, title || "P")}<b>${esc(shortSubj(title))}</b>${CHEV_DOWN}</button>
-    <div class="mets"><a class="met ready" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "ready"}" aria-label="${t("readinessTitle")}: ${r} %">${ringIcon(r)}<span>${r} %</span></a>
+    <div class="mets"><a class="met ready${studiedToday() ? "" : " todo"}${r >= 100 ? " gold" : ""}" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "ready"}" aria-label="${t("readinessTitle")}: ${r} %">${brainIcon(r)}<span>${r} %</span></a>
     ${left == null ? "" : `<a class="met" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "exam"}" aria-label="${esc(daysTxt(Math.max(0, left)))} ${t("toExam")}">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${esc(daysTxt(Math.max(0, left)))}</span></a>`}</div></header>`;
 }
 // The subject switcher: every course of the account, the current one ticked, and + New subject.
@@ -505,12 +545,10 @@ const wd = iso => { try { return new Date(iso + "T12:00").toLocaleDateString(lan
 function popHtml(kind) {
   if (kind === "subj") return `<div class="hc-lbl">${t("popCourses")}</div><div class="hc-list">${subjRows(ACCT?.a)}</div>`;
   if (kind === "ready") {
-    // a round flask that fills to the readiness with a wobbling surface and rising bubbles; the number counts up
+    // the same brain as in the top bar, big: pink rises to the readiness, the number counts up (Duolingo's flame + number)
     const r = readiness();
-    const wave = "M0 6 Q 12.5 0 25 6 T 50 6 T 75 6 T 100 6 T 125 6 T 150 6 T 175 6 T 200 6 V 120 H 0 Z";
-    return `<div class="hc-top"><div class="flask" style="--lvl:${Math.max(3, r)}%" aria-hidden="true"><i class="fl-liq"><svg viewBox="0 0 200 120" preserveAspectRatio="none"><path d="${wave}"/></svg><svg class="w2" viewBox="0 0 200 120" preserveAspectRatio="none"><path d="${wave}"/></svg></i>
-        <i class="bub b1"></i><i class="bub b2"></i><i class="bub b3"></i><i class="fl-shine"></i><b class="fl-n" data-to="${r}">0 %</b></div>
-      <div class="hc-t"><b>${t("readinessTitle")}</b><p>${t("popReadySub")}</p></div></div>`;
+    return `<div class="hc-top">${brainIcon(r, 92, true)}
+      <div class="hc-t"><b class="rh-n" data-to="${r}">0%</b><p>${t("readinessTitle")}. ${t("popReadySub")}</p></div></div>`;
   }
   // the calendar counts down to the days left; under it the road from today to the exam, one stop per day
   const ex = examDate(), left = Math.max(0, daysToExam()), now = today(), streak = studyStreak(), doneToday = S.xp[now] > 0;
@@ -526,16 +564,16 @@ function popHtml(kind) {
       <p>${doneToday ? t("todayDone") : t("todayNot")}${streak ? ` · <b>${esc(daysTxt(streak))}</b> ${t("inARow")}` : ""}</p></div>`;
 }
 const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
-// counts the flask's number up while it fills
-function countUp(el) {
-  const n = el.querySelector(".fl-n"); if (!n) return;
+// counts the readiness number up while the brain fills
+function countUp(el, sel = ".rh-n") {
+  const n = el.querySelector(sel); if (!n) return;
   const to = +n.dataset.to, t0 = performance.now(), dur = calm() ? 0 : 900;
-  const tick = now => { const k = dur ? Math.min(1, (now - t0 - 150) / dur) : 1, e = 1 - Math.pow(1 - Math.max(0, k), 3); n.textContent = Math.round(to * e) + " %"; if (k < 1 && el.isConnected) requestAnimationFrame(tick); };
+  const tick = now => { const k = dur ? Math.min(1, (now - t0 - 150) / dur) : 1, e = 1 - Math.pow(1 - Math.max(0, k), 3); n.textContent = Math.round(to * e) + "%"; if (k < 1 && el.isConnected) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
 // the calendar's number ticks down to the days left, slowing as it lands
-function countDown(el) {
-  const n = el.querySelector(".cal b"); if (!n || calm()) return;
+function countDown(el, sel = ".cal b") {
+  const n = el.querySelector(sel); if (!n || calm()) return;
   const to = +n.dataset.to, steps = 7; let k = 0;
   n.textContent = to + steps;
   const step = () => {
@@ -617,7 +655,7 @@ function nodes(cut = null) {
 }
 const MAPMAX = 590; // widest the map gets; wider screens get the side panel instead of empty map
 // Top-down like a book: chapter divider, its levels, the next chapter, and the exam goal at the end.
-const TOPPAD = 8, EXAMH = 300, BANH = 112; // BANH: a unit banner plus the gap under it
+const TOPPAD = 54, EXAMH = 300, DIVH = 56; // DIVH: the "— next chapter —" line between chapters plus the gap under it
 // Desktop (side panel showing) packs the nodes tighter with a gentler zig-zag; phones keep the roomier map.
 // the short name under a level: the course's own short title if it has one, else the topic half of "Topic: detail"
 const mapName = l => {
@@ -626,7 +664,8 @@ const mapName = l => {
   const parts = t.split(/\s*[:–—]\s+|\s+-\s+/).filter(Boolean);
   return parts.length > 1 && parts[0].split(" ").length > 1 ? parts[0] : t;
 };
-const mapSpacing = () => matchMedia("(min-width:1200px)").matches ? { STEPY: 166, CURX: 0, SWX: .8 } : { STEPY: 158, CURX: 0, SWX: 0 };
+// Duolingo-tight (Marek, 2026-12-03): no names under the levels any more, so the path packs closer
+const mapSpacing = () => matchMedia("(min-width:1200px)").matches ? { STEPY: 112, CURX: 0, SWX: .8 } : { STEPY: 106, CURX: 0, SWX: 0 };
 const SWAY = [0, 56, 74, 40, -12, -58, -74, -40];
 // The goal at the end of the map: a solid trophy on a gold coin.
 const EXAM_CUP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0z" fill="currentColor"/><path d="M6.6 5H3.8v1.6a3.6 3.6 0 0 0 3.4 3.6M17.4 5h2.8v1.6a3.6 3.6 0 0 1-3.4 3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="10.8" y="13" width="2.4" height="4" fill="currentColor"/><rect x="7" y="17.5" width="10" height="3" rx="1.5" fill="currentColor"/></svg>`;
@@ -638,6 +677,8 @@ function examLine() {
   if (left === 0) return t("examToday");
   return `${fmtDay(examDate())} · ${left < 14 ? inDays(left) : inWeeks(Math.round(left / 7))}`;
 }
+// The first course page after the app opens builds itself (app.css "opening"); later visits just show it.
+let OPENING = true;
 function viewMap() {
   const cut = mapCut(), { list, cur } = nodes(cut), locked = lockedCount();
   const units = C.units.filter((u, ui) => onMap(cut, ui, 0));
@@ -645,7 +686,7 @@ function viewMap() {
   TAPPED = null; // the store names the lesson tapped since the map was last shown
   // On a phone or tablet the rest being written is a slim pill floating over the map, not a big card on top of it.
   const slim = locked && ACCESS.paid && ACCESS.building && ACCESS.status !== "failed";
-  view().innerHTML = framed("map", `<div class="mtop">${topbar()}</div>${slim ? `<div class="pc-unlock pc-rest slim" role="status">${restInner(true)}</div>` : unlockCard(locked)}<div class="mapv"><div class="mw" id="mw"></div></div>`);
+  view().innerHTML = framed("map", `<div class="mtop">${topbar()}<div class="unitwrap"><div class="unit" id="unitHead"></div></div></div>${slim ? `<div class="pc-unlock pc-rest slim" role="status">${restInner(true)}</div>` : unlockCard(locked)}<div class="mapv"><div class="mw" id="mw"></div></div>`);
   bindTopbar();
   const { STEPY, CURX, SWX } = mapSpacing();
   const mw = $("#mw"), W = Math.min(MAPMAX, mw.clientWidth || 375), CX = W / 2, sc = Math.min(1.15, W / 375), sw = SWX || Math.min(1.7, W / 375);
@@ -655,29 +696,36 @@ function viewMap() {
   const pts = [], chTop = [];
   units.forEach((u, ui) => {
     const col = chapterColour(ui), top = y;
-    // Every unit opens with its own banner in its colour, like Anna's.
-    const nDone = byCh[ui].filter(n => n.done).length, full = nDone > 0 && nDone === byCh[ui].length;
-    const bcol = full ? "var(--gold)" : col; // a finished chapter turns gold, like Duolingo
-    out += `<div class="ubn" style="top:${y}px"><div class="unit${full ? " ugold" : ""}" style="background:${bcol};--uc:${bcol}"><div><small>${t("chapter", { n: ui + 1 })} · ${t("doneOf", { x: nDone, y: byCh[ui].length })}</small><b>${esc(u.title)}</b></div><a class="guide" href="#/s/${SLUG}/notes/${ui}">${HUB.book}<span>${t("guide")}</span></a></div></div>`;
-    y += BANH;
+    // Like Duolingo (Marek, 2026-12-03): one chapter banner pinned on top shows the chapter in view; in the map a
+    // chapter only starts with a thin "— title —" line (none before the first, the banner already names it).
+    if (ui > 0) { out += `<div class="udiv" style="top:${y}px"><span>${esc(u.title)}</span></div>`; y += DIVH; }
     const me = curTutor();
+    let lj = 0; const nLessons = byCh[ui].filter(n => n.kind !== "test").length;
     byCh[ui].forEach((n, j) => {
+      if (n.cur && j === 0 && ui > 0) y += 36; // room for the "Start" bubble under the chapter line
+      else if (n.cur && j > 0) y += 14; // and above the striped ring, clear of the level before it
       const big = n.cur ? CURX : 0, ny = y + STEPY / 2 + big * .75, nx = CX + SWAY[k % SWAY.length] * sw;
       pts.push([nx, ny]);
       const state = n.locked || n.next ? "nlock" : n.cur ? "cur" : n.gold ? "gold" : n.done ? "done" : "cur";
-      const icon = n.kind === "test" ? LEVEL_ICONS.test : levelIcon(n.l.title, n.k);
+      const icon = n.locked || n.next ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
       const rp = !n.cur ? null : n.kind === "test" ? chapterReady(ui) : lessonReady(n.l); // the ring only goes round the level in progress
+      // every open level that isn't finished shows its stripes; a finished one shows none (Marek, 2026-12-03)
+      let rs = n.locked || n.next || n.done ? null : ringSegs(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items);
+      if (rs && rs[0] >= rs[1]) rs = null;
       const label = (n.kind === "test" ? `${t("testTitle")}: ${u.title}` : n.l.title) + (rp == null ? "" : ` · ${rp} % ${t("readiness")}`);
       const key = n.kind === "test" ? `data-test="${ui}"` : `data-lesson="${esc(n.l.id)}"`;
-      const name = n.kind === "test" ? t("unitQuiz") : mapName(n.l), chip = n.kind === "test" || !TAGS?.[n.l.id] ? "" : `<i>${esc(TAGS[n.l.id])}</i>`;
-      out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}">
-        ${rp == null ? "" : levelRing(rp, NODE[n.kind === "test" ? "test" : "cur"])}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}${(n.done || n.gold) && !n.cur ? `<span class="tick">${TICK}</span>` : ""}</button><span class="nl" aria-hidden="true">${esc(name)}${chip}</span></div>`;
+      // Like Duolingo: no name under a level (the colour says done, grey says not yet); a tap opens a card with the name
+      // and the start button, and the level in progress has a bobbing "Start" above it.
+      const pt = n.kind === "test" ? t("unitQuiz") : n.l.title;
+      const ps = (n.kind === "test" ? u.title : t("mapLesson", { x: ++lj, y: nLessons })) + (rp == null ? "" : ` · ${rp} %`) + (n.kind === "test" || !TAGS?.[n.l.id] ? "" : ` · ${TAGS[n.l.id]}`);
+      out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}" data-pt="${esc(pt)}" data-ps="${esc(ps)}">
+        ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
       if (n.cur) { curPt = pts.length - 1; curY = ny; }
       // One tutor on the whole map, beside the level in progress (one per chapter looked spammy, Marek 2026-11-11)
       if (n.cur) out += `<div class="tut" style="left:${nx > CX ? nx - 140 * sc : nx + 140 * sc}px;top:${ny + 14}px">${tutorArt(me, "bob", "happy")}</div>`;
       y += STEPY + big; k++;
     });
-    y += 28; // room between the last level's name and the next banner
+    y += 16; // the same air above the next chapter's line as below it
     chTop.push([top, y]);
   });
   // What the map leaves off: the other locked lessons, and the slides a free start didn't read yet. Taps go to the store (PRO or MAX).
@@ -691,33 +739,72 @@ function viewMap() {
   const left = daysToExam(), near = (list.length && list.every(n => n.done)) || (left != null && left <= 7);
   out += `<div class="exam ${near ? "near" : "far"}" style="top:${EXAMY}px;left:${CX}px"><div class="eb"><div class="c">${EXAM_CUP}</div>${curPt < 0 ? `<div class="etut">${tutorArt(curTutor(), "", "happy")}</div>` : ""}</div><b>${t("exam")}</b><small>${esc(examLine())}</small></div>`;
   mw.style.height = total + "px"; mw.style.width = W + "px"; mw.innerHTML = out;
-  // The header shows the chapter in view.
-  const curIdx = cur < 0 ? list.length : cur;
-  const head = ui => {
-    const col = chapterColour(ui), h = $("#unitHead"); if (!h || h.dataset.ui == ui) return;
+  if (OPENING) {
+    OPENING = false;
+    const lay = view().firstElementChild;
+    if (lay && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+      // top to bottom: each piece waits a little longer; off-screen ones need no wait
+      [...mw.children].sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top)).forEach((c, i) => c.style.setProperty("--i", Math.min(i, 12)));
+      $$(".side > :not(.side-tb)", lay).forEach((c, i) => c.style.setProperty("--i", i + 1));
+      lay.classList.add("enter");
+      setTimeout(() => lay.classList.remove("enter"), 2200);
+    }
+  }
+  // The pinned banner shows the chapter in view; a light tick when it changes (only while scrolling, not on the first draw).
+  const head = (ui, tick) => {
+    const h = $("#unitHead"); if (!h || h.dataset.ui == ui) return;
+    const nDone = byCh[ui].filter(n => n.done).length, full = nDone > 0 && nDone === byCh[ui].length;
+    const col = full ? "var(--gold)" : chapterColour(ui); // a finished chapter turns gold, like Duolingo
     h.dataset.ui = ui;
+    h.classList.toggle("ugold", full);
     h.style.background = col;
     h.style.setProperty("--uc", col);
-    h.innerHTML = `<div><small>${t("chapter", { n: ui + 1 })} · ${t("doneOf", { x: list.filter(n => n.ui === ui && n.done).length, y: list.filter(n => n.ui === ui).length })}</small><b>${esc(C.units[ui].title)}</b></div><a class="guide" href="#/s/${SLUG}/notes/${ui}">${HUB.book}<span>${t("guide")}</span></a>`;
+    h.innerHTML = `<div class="uh-t"><small>${t("chapter", { n: ui + 1 })} · ${t("doneOf", { x: nDone, y: byCh[ui].length })}</small><b>${esc(units[ui].title)}</b></div><a class="guide" href="#/s/${SLUG}/notes/${ui}">${HUB.book}<span>${t("guide")}</span></a>`;
+    if (tick) { haptic("select"); h.classList.remove("swap"); void h.offsetWidth; h.classList.add("swap"); }
   };
   const mwTop = () => mw.getBoundingClientRect().top + scrollY;
-  const onScroll = () => {
-    const mid = scrollY + innerHeight * .55 - mwTop();
-    let ui = chTop.findIndex(([top, bot]) => mid >= top && mid <= bot);
-    if (ui < 0) ui = mid < (chTop[0]?.[0] ?? 0) ? 0 : units.length - 1;
-    head(ui);
+  const onScroll = (tick = true) => {
+    // a chapter takes over once its line slides under the pinned banner
+    const line = ($(".mtop")?.getBoundingClientRect().bottom ?? 0) - mw.getBoundingClientRect().top;
+    let ui = 0;
+    chTop.forEach(([top], i) => { if (top + 20 <= line) ui = i; });
+    head(ui, tick);
   };
   head(cur >= 0 ? list[cur].ui : units.length - 1);
   window.onscroll = onScroll;
   $$("[data-lesson],[data-test]", mw).forEach(b => b.onclick = () => {
     const st = b.dataset.state;
     if (st === "paywall") { TAPPED = b.dataset.lesson ?? null; return ACCESS.paid ? toast(t(ACCESS.status === "failed" ? "restFailed" : "restBuilding")) : sells() ? ctx.nav("#/unlock") : toast(t("lockedApp")); }
-    if (st === "next") return toast(t(b.dataset.test != null ? "testLocked" : "levelLocked"));
+    if (st === "next") return mapPop(mw, b, t(b.dataset.test != null ? "testLocked" : "levelLocked")); // grey card, like Duolingo, not a toast over the banner
     if (st === "gold") return goldSheet(b.dataset.lesson, b.dataset.test);
-    ctx.nav(b.dataset.test != null ? `#/s/${SLUG}/test/${b.dataset.test}` : `#/s/${SLUG}/lesson/${b.dataset.lesson}`);
+    mapPop(mw, b);
   });
-  requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(); });
+  mapPopClose();
+  document.addEventListener("pointerdown", MAPPOP_OFF = e => { if (!e.target.closest(".npop, .n .c")) $(".npop")?.remove(); }, true);
+  requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(false); });
   if (locked && ACCESS.building) watchRest();
+}
+// The card a tapped level opens, under it, like Duolingo's: name, where it sits, and the start button. A second tap closes it.
+let MAPPOP_OFF = null;
+function mapPopClose() { if (MAPPOP_OFF) document.removeEventListener("pointerdown", MAPPOP_OFF, true); MAPPOP_OFF = null; }
+function mapPop(mw, b, lockMsg) {
+  const n = b.closest(".n"), old = $(".npop", mw), same = old && old.dataset.for === (b.dataset.lesson ?? "t" + b.dataset.test);
+  old?.remove();
+  if (same) return;
+  const W = +mw.dataset.w || mw.clientWidth, PW = Math.min(300, W - 24), nx = +n.dataset.x, ny = +n.dataset.y;
+  const L = Math.max(12, Math.min(W - PW - 12, nx - PW / 2));
+  const href = b.dataset.test != null ? `#/s/${SLUG}/test/${b.dataset.test}` : `#/s/${SLUG}/lesson/${b.dataset.lesson}`;
+  const pop = document.createElement("div");
+  pop.className = "npop" + (lockMsg ? " np-lock" : "");
+  pop.dataset.for = b.dataset.lesson ?? "t" + b.dataset.test;
+  // under the circle and its progress ring, whichever reaches lower
+  const below = Math.max(...[...n.querySelectorAll(".c, .rg")].map(e => e.getBoundingClientRect().bottom)) - mw.getBoundingClientRect().top;
+  pop.style.cssText = `left:${L}px;top:${(isFinite(below) ? below : ny + 40) + 14}px;width:${PW}px;--chc:${n.style.getPropertyValue("--chc")};--ax:${nx - L}px`;
+  pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(lockMsg || n.dataset.ps)}</small>${lockMsg ? "" : `<button class="npop-go">${t(b.dataset.test != null ? "mapStart" : "mapGo")}</button>`}`;
+  if (!lockMsg) pop.querySelector("button").onclick = () => ctx.nav(href);
+  mw.append(pop);
+  haptic("select");
+  pop.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
 // Free start: the card that sells the rest, or says the rest is being written.
 // Wide screens only (CSS hides it below 1200px): today's tasks, readiness, the tutor. No streak: readiness and the countdown replace it.
@@ -729,7 +816,7 @@ function sidePanel(locked, page = "map") {
   ls.filter(l => lessonPct(l) < 1).slice(0, 3).forEach(l => tasks.push([`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, HUB.book, t("taskLearn", { name: l.title })]));
   if (seen) tasks.push([`#/s/${SLUG}/review/mix`, HUB.bolt, t("taskMix")]);
   const taskCard = tasks.length ? `<div class="sc"><div class="sc-h"><b>${t("todayTasks")}</b></div>${tasks.map(([href, icon, label]) => `<a class="task" href="${href}"><span class="ico">${icon}</span><b>${esc(label)}</b></a>`).join("")}</div>` : "";
-  const readyCard = `<a class="sc sc-ready" href="#/s/${SLUG}/progress">${ringIcon(r, 64)}<div><b>${r} %</b><span>${t("readinessTitle")} · ${esc(t("doneOf", { x: done, y: ls.length }))}</span></div>${left == null ? "" : `<div class="sc-exam">${calIcon(new Date(examDate() + "T12:00").getDate())}<div><b>${esc(daysTxt(Math.max(0, left)))}</b><span>${t("toExam")}</span></div></div>`}</a>`;
+  const readyCard = `<a class="sc sc-ready${studiedToday() ? "" : " todo"}" href="#/s/${SLUG}/progress">${brainIcon(r, 64)}<div><b>${r} %</b><span>${t("readinessTitle")} · ${esc(t("doneOf", { x: done, y: ls.length }))}</span></div>${left == null ? "" : `<div class="sc-exam">${calIcon(new Date(examDate() + "T12:00").getDate())}<div><b>${esc(daysTxt(Math.max(0, left)))}</b><span>${t("toExam")}</span></div></div>`}</a>`;
   const cards = { map: [taskCard, readyCard], practice: [readyCard, taskCard], progress: [taskCard] }[page] || [taskCard, readyCard];
   return `<aside class="side"><div class="side-tb">${topbar()}</div>
     ${locked ? unlockCard(locked) : ""}${cards.join("")}
@@ -897,8 +984,10 @@ const firstLesson = st => !!st.lesson && !Object.keys(S.lessons).some(k => !k.in
 function sessionTop(st) {
   const done = st.total - st.queue.length;
   // The first lesson has no way out (Marek, 2026-12-02): it ends on the reward and the "Save your course" ask, not halfway.
-  const x = firstLesson(st) ? `<span class="x" aria-hidden="true"></span>` : `<button class="x" id="quit" aria-label="${t("close")}">${ic.x}</button>`;
-  return `<div class="session-top">${x}<div class="bar"><i style="width:${Math.max(3, done / Math.max(1, st.total) * 100)}%"></i></div></div>`;
+  // There the bar takes the whole width (no empty slot where the X would be), Marek 2026-12-03.
+  const x = firstLesson(st) ? "" : `<button class="x" id="quit" aria-label="${t("close")}">${ic.x}</button>`;
+  // A head start (Marek, 2026-12-03): every round opens with the bar already 12 % full, so it feels quick to finish.
+  return `<div class="session-top${x ? "" : " nox"}">${x}<div class="bar"><i style="width:${12 + 88 * done / Math.max(1, st.total)}%"></i></div></div>`;
 }
 function runSession(cfg) {
   const st = { ...cfg, notes: cfg.notes || new Map(), queue: [...cfg.items], total: cfg.items.length, right: 0, answered: 0, ready0: readiness(),retried: new Map(), firstSeen: new Set(), firstN: 0, firstRight: 0, run: 0, miss: 0, started: Date.now(), tick: Date.now() };
@@ -976,7 +1065,6 @@ function streak(st, ok) {
   if (ok) { st.miss = 0; const n = ++st.run; if (n === 3 || n % 5 === 0) cheer(persona(curTutor(), "cheer", { n }) || t(pick(["cheer1", "cheer2", "cheer3", "cheer4"]), { n })); }
   else { st.run = 0; if (++st.miss === 2 && !st.soothed) { st.soothed = true; cheer(persona(curTutor(), "miss") || t("cheerMiss"), true); } }
 }
-const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 // the result's numbers run up from 0 while their boxes pop in; with reduced motion they already stand at the final value
 function countStats(root) {
   if (calm()) return;
@@ -1023,24 +1111,25 @@ function playCard(st, it) {
 }
 
 /* multiple choice and true/false share the option screen */
+// A tap is the answer, like Duolingo's picture and word choices: no CHECK step for a one-tap question (Marek, 2026-12-03).
+// The CHECK button stays for answers that are built or typed (the word bank, typed gaps). Keys 1-6 answer too.
 function optionScreen(st, it, { label, q, opts, isRight, rightHtml }) {
-  view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${esc(label)}</div><div class="q">${mdi(q)}</div>${opts}</div>${dock(`<button class="btn block big off" id="qcheck">${t("check")}</button>`)}`;
-  let sel = null;
+  view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${esc(label)}</div><div class="q">${mdi(q)}</div>${opts}</div>`;
   const btns = $$(".opt");
-  const pickOpt = b => { btns.forEach(x => x.classList.remove("sel")); b.classList.add("sel"); sel = b.dataset.v; $("#qcheck").classList.remove("off"); sfx.flip(); };
-  const check = () => {
-    if (sel == null) return;
-    const ok = isRight(sel);
-    btns.forEach(b => { b.disabled = true; b.classList.remove("sel"); if (isRight(b.dataset.v)) { b.classList.add("right"); if (ok) b.classList.add("nailed"); const k = $(".k", b); if (k) k.innerHTML = ic.check; } else if (b.dataset.v === sel) b.classList.add("wrong"); });
-    window.onkeydown = null;
+  let done = false;
+  const pick = b => {
+    if (done || b.disabled) return;
+    done = true; window.onkeydown = null;
+    const sel = b.dataset.v, ok = isRight(sel);
+    btns.forEach(x => { x.disabled = true; if (isRight(x.dataset.v)) { x.classList.add("right"); if (ok) x.classList.add("nailed"); const k = $(".k", x); if (k) k.innerHTML = ic.check; } else if (x === b) x.classList.add("wrong"); });
+    b.classList.add("picked");
     answered(st, it, ok, { answerHtml: ok ? "" : correctBox(rightHtml) });
   };
-  btns.forEach(b => b.onclick = () => pickOpt(b));
-  $("#qcheck").onclick = check;
+  btns.forEach(b => b.onclick = () => pick(b));
   window.onkeydown = e => {
+    if (e.repeat) return;
     const i = ["1", "2", "3", "4", "5", "6"].indexOf(e.key);
-    if (i >= 0 && btns[i] && !btns[i].disabled) pickOpt(btns[i]);
-    else if (e.key === "Enter" && sel != null) { e.preventDefault(); check(); }
+    if (i >= 0 && btns[i]) { e.preventDefault(); pick(btns[i]); }
   };
 }
 function playMc(st, it) {
@@ -1071,32 +1160,107 @@ async function aiJudge(it, given) {
     return r.ok === true;
   } catch (e) { return false; }
 }
+// A fill item may have one gap (answers = every accepted form of it) or several (answers = one per gap, in order; schema 2026-12-03).
+const gapCount = it => it.text.split("___").length - 1;
+const gapAnswers = it => gapCount(it) > 1 ? it.answers.slice(0, gapCount(it)).map(a => [a]) : [it.answers];
+const fillSentence = (it, vals) => it.text.split("___").map((part, i) => mdi(part) + (i < vals.length ? `<b>${esc(vals[i])}</b>` : "")).join("");
+const normW = x => String(x).trim().toLowerCase();
+// Wrong chips for the bank: the item's own "wrong" words, then other gaps' answers from the same lesson and the course, then
+// the lesson's wrong multiple-choice options. Short ones only, never a word that would also be right.
+function fillWrong(it, n) {
+  if (n <= 0) return [];
+  const right = new Set(gapAnswers(it).flat().map(normW)), fills = l => l.filter(x => x.type === "fill" && x !== it).map(x => x.answers[0]);
+  const lesson = LESSON[it._l]?.items || [], all = allLessons().flatMap(l => l.items || []);
+  // the generator's own wrong words fit the sentence; borrowed ones must at least look like the answer (Marek, 2026-12-03: "roste, klesá, zůstává", not a noun in a verb's gap)
+  const out = [], seen = new Set(right);
+  const take = w => { const k = normW(w); if (!k || seen.has(k) || w.length > 28 || w.includes("___")) return; seen.add(k); out.push(w); };
+  for (const w of it.wrong || []) { if (out.length >= n) return out; take(w); }
+  const pool = [...fills(lesson), ...fills(all), ...lesson.filter(x => x.type === "mc").flatMap(x => x.options.filter((o, i) => i !== x.correct))];
+  const ans = gapAnswers(it).map(g => g[0]);
+  const fit = w => Math.min(...ans.map(a => {
+    const x = normW(a), y = normW(w), wc = s => s.split(/\s+/).length;
+    return (wc(x) === wc(y) ? 0 : 3) + (x.slice(-2) === y.slice(-2) ? 0 : x.slice(-1) === y.slice(-1) ? 1 : 2) + Math.abs(x.length - y.length) / 5 + ((a[0] === a[0].toUpperCase()) === (w[0] === w[0].toUpperCase()) ? 0 : 1);
+  }));
+  for (const w of shuffle(pool).sort((a, b) => fit(a) - fit(b))) { if (out.length >= n) break; take(w); }
+  return out;
+}
 function playFill(st, it) {
-  const [before, after] = it.text.split("___");
-  const max = Math.max(FILL_MAX, ...it.answers.map(a => a.length)); // never cut off a right answer the course itself gives
-  view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${t("fillQ")}</div>
-    <form id="ff" class="pc-fill"><span>${mdi(before)}</span><input id="fillIn" class="pc-gap" maxlength="${max}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t("fillPh")}" aria-label="${t("fillPh")}"><span>${mdi(after)}</span></form></div>
+  // typing needs the AI checker, so it stays for chapter tests and gold rounds; everywhere else the student places words (Marek, 2026-12-03)
+  if (st.test != null || st.gold) return playFillTyped(st, it);
+  const gaps = gapAnswers(it), k = gaps.length;
+  // the first time only the needed words (and one wrong one when there's a single gap); after it was right once, or in practice, three more
+  const extra = st.lesson && !S.q[it.id]?.ok ? (k === 1 ? 1 : 0) : 3;
+  const words = shuffle([...gaps.map(g => g[0]), ...fillWrong(it, extra)]);
+  const parts = it.text.split("___");
+  view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${t(k > 1 ? "fillQn" : "fillQ")}</div>
+    <div class="pc-fill bank">${parts.map((part, i) => `<span>${mdi(part)}</span>${i < k ? `<button class="gap" data-g="${i}" aria-label="${t("fillPh")}"></button>` : ""}`).join("")}</div>
+    <div class="wbank">${words.map((w, i) => `<button class="wch" data-w="${i}"><span>${mdi(w)}</span></button>`).join("")}</div></div>
     ${dock(`<button class="btn block big off" id="qcheck">${t("check")}</button>`)}`;
-  const inp = $("#fillIn");
-  inp.oninput = () => $("#qcheck").classList.toggle("off", !inp.value.trim());
-  let busy = false;
-  const check = async () => {
-    const given = inp.value.trim().slice(0, max);
-    if (!given || busy) return;
-    busy = true; inp.disabled = true;
-    const local = fillMatch(given, it.answers), exact = local === "exact";
-    let ok = !!local;
-    if (!ok) {
-      const b = $("#qcheck"); if (b) { b.textContent = t("judging"); b.classList.add("off"); }
-      ok = await aiJudge(it, given);
-      if (!inp.isConnected) return; // the student left the round while the AI was thinking
-    }
-    inp.classList.add(ok ? "right" : "wrong");
-    answered(st, it, ok, ok && !exact ? { verdict: `${t("closeOk")} ${it.answers[0]}` } : { answerHtml: ok ? "" : correctBox(esc(it.answers[0])) });
+  const put = Array(k).fill(null), gapsEl = $$(".pc-fill .gap"), chips = $$(".wbank .wch");
+  let done = false;
+  const sync = () => {
+    gapsEl.forEach((g, i) => { g.innerHTML = put[i] == null ? "" : `<span>${mdi(words[put[i]])}</span>`; g.classList.toggle("full", put[i] != null); });
+    chips.forEach((c, i) => c.classList.toggle("used", put.includes(i)));
+    $("#qcheck").classList.toggle("off", put.includes(null));
+  };
+  chips.forEach((c, i) => c.onclick = () => {
+    if (done || put.includes(i)) return;
+    const g = put.indexOf(null); if (g < 0) return;
+    put[g] = i; sfx.flip(); sync();
+  });
+  gapsEl.forEach((g, i) => g.onclick = () => { if (done || put[i] == null) return; put[i] = null; sfx.flip(); sync(); });
+  const check = () => {
+    if (done || put.includes(null)) return;
+    done = true;
+    const res = put.map((w, i) => gaps[i].map(normW).includes(normW(words[w])));
+    gapsEl.forEach((g, i) => { g.classList.add(res[i] ? "right" : "wrong"); g.disabled = true; });
+    chips.forEach(c => c.disabled = true);
+    const ok = res.every(Boolean);
+    answered(st, it, ok, { answerHtml: ok ? "" : correctBox(fillSentence(it, gaps.map(g => g[0]))) });
   };
   $("#qcheck").onclick = check;
+  window.onkeydown = e => {
+    if (e.repeat) return;
+    if (e.key === "Enter") { e.preventDefault(); check(); return; }
+    if (e.key === "Backspace") { const i = put.findLastIndex(x => x != null); if (i >= 0 && !done) { put[i] = null; sync(); } return; }
+    const n = +e.key; if (n >= 1 && n <= chips.length) chips[n - 1].click();
+  };
+}
+function playFillTyped(st, it) {
+  const gaps = gapAnswers(it), k = gaps.length, parts = it.text.split("___");
+  const max = Math.max(FILL_MAX, ...it.answers.map(a => a.length)); // never cut off a right answer the course itself gives
+  view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${t(k > 1 ? "fillQn" : "fillQ")}</div>
+    <form id="ff" class="pc-fill">${parts.map((part, i) => `<span>${mdi(part)}</span>${i < k ? `<input class="pc-gap" data-g="${i}" maxlength="${max}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i === k - 1 ? "done" : "next"}" placeholder="${t("fillPh")}" aria-label="${t("fillPh")}">` : ""}`).join("")}</form></div>
+    ${dock(`<button class="btn block big off" id="qcheck">${t("check")}</button>`)}`;
+  const ins = $$("#ff .pc-gap");
+  const vals = () => ins.map(x => x.value.trim().slice(0, max));
+  ins.forEach(x => x.oninput = () => $("#qcheck").classList.toggle("off", vals().some(v => !v)));
+  let busy = false;
+  const check = async () => {
+    const given = vals();
+    if (given.some(v => !v) || busy) return;
+    busy = true; ins.forEach(x => x.disabled = true);
+    const local = given.map((v, i) => fillMatch(v, gaps[i]));
+    let ok = local.every(Boolean);
+    if (!ok && k === 1) { // a single gap may say the same in other words: the server's AI judge decides
+      const b = $("#qcheck"); if (b) { b.textContent = t("judging"); b.classList.add("off"); }
+      ok = await aiJudge(it, given[0]);
+      if (!ins[0].isConnected) return; // the student left the round while the AI was thinking
+    }
+    ins.forEach((x, i) => x.classList.add(ok || local[i] ? "right" : "wrong"));
+    const exact = local.every(r => r === "exact");
+    answered(st, it, ok, ok && !exact ? { verdict: `${t("closeOk")} ${gaps.map(g => g[0]).join(", ")}` } : { answerHtml: ok ? "" : correctBox(fillSentence(it, gaps.map(g => g[0]))) });
+  };
+  $("#qcheck").onclick = check;
+  // Enter checks (the phone's return key too); with two gaps it first moves on to the next empty one
   $("#ff").onsubmit = e => { e.preventDefault(); check(); };
-  inp.focus();
+  ins.forEach((x, i) => x.onkeydown = e => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    const empty = ins.find(y => !y.value.trim());
+    if (empty && empty !== x) empty.focus(); else check();
+  });
+  ins[0].focus();
 }
 
 /* match pairs */
@@ -1115,7 +1279,8 @@ function playMatch(st, it) {
     if (sel.dataset.i === b.dataset.i) {
       [sel, b].forEach(x => { x.classList.remove("sel"); x.classList.add("right"); x.disabled = true; setTimeout(() => x.classList.add("gone"), 350); });
       sel = null; left--; sfx.flip();
-      if (!left) answered(st, it, mistakes === 0, { verdict: mistakes ? t("mistakeMatch") : undefined });
+      // a wrong pair shows red and the student keeps going until all match: then it counts as right (Marek, 2026-12-03)
+      if (!left) answered(st, it, true);
     } else {
       mistakes++; sfx.wrong();
       const a = sel, c = b; [a, c].forEach(x => { x.classList.remove("sel"); x.classList.add("wrong"); });
@@ -1139,23 +1304,26 @@ function finish(st) {
   const more = l && lessonPct(l) < 1;
   clearCheer();
   // The iPhone app asks about reminders once, after the first lesson finished all the way, never at launch (Apple 4.5.4).
-  // It takes the slot of the tester question below, which then comes after the next lesson.
   const askRemind = l && !more && !st.gold && appRemindSupported() && !store.get("remindAsked");
   if (askRemind) setTimeout(async () => { if (location.hash.includes("/lesson/") && !store.get("remindAsked") && await appRemindState() === "default") remindAsk(); }, 4500);
   // perfect / great / done: the headline, the stars and the size of the confetti all follow the score. A round with nothing answered gets no stars.
   const stars = !st.answered ? 0 : pct === 100 ? 3 : pct >= 80 ? 2 : 1;
-  sfx.done(); if (!st.gold || won) confetti(stars === 3 ? 160 : 70);
+  sfx.done(); if (!st.gold || won) confetti(stars === 3 ? 34 : 22);
+  noTabs();
   // A level just finished all the way: counts toward the App Store rating prompt (iPhone app only, after a good round).
   if (l && !more && !st.gold) levelFinished(SLUG + ":" + l.id, stars >= 2);
-  // once, after the first lesson finished all the way: ask the tester what was confusing. Only after the celebration has played out (about 4 s), not on top of it.
-  if (l && !more && !st.gold && !askRemind && !store.get("fbAsked") && !store.get("session")?.guest) setTimeout(() => { if (location.hash.includes("/lesson/") && !store.get("fbAsked")) { store.set("fbAsked", 1); feedbackForm("lesson"); } }, 4500);
+  // No automatic "what was confusing?" question after the first lesson any more (Marek, 2026-12-03); feedback stays in Settings.
   const what = t(st.test != null ? "testDone" : more ? "doneMore" : "doneTitle");
   const head = st.gold ? t(won ? "goldWon" : "goldMiss", { n: GOLD_AT }) : stars === 3 ? t("donePerfect") : stars === 2 ? t("doneGreat") : what;
   const sub = [st.gold || head === what ? "" : what, l || st.test != null || st.gold ? st.title : ""].filter(Boolean).join(" · "); // what was finished still gets said when the headline praises instead
   // Three numbers (Marek, 2026-11-17): the whole course's test readiness now and how far this round moved it, how well
   // the round went, and how long it took. No XP: it isn't used for anything the student sees.
   const ready = readiness(), gain = ready - st.ready0;
-  const boxes = [[t("endReady"), ready, " %", "p", gain], [t("correct"), pct, " %", "g"], [t("endTime"), studyTime(Date.now() - st.started), null, "b"]];
+  // A lesson takes a few minutes, so "0 min" said nothing: under an hour the time reads like a stopwatch, 2:05 (Marek, 2026-12-03).
+  const clock = ms => { const sec = Math.max(1, Math.round(ms / 1000)); return sec < 3600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : studyTime(ms); };
+  // Two steps (Marek, 2026-12-03): first how the round went (just right and time), then on Continue the
+  // readiness brain fills from where it was to where it is now, so the finish ties into the brain in the top bar. No stars.
+  const boxes = [[t("correct"), pct, " %", "g"], [t("endTime"), clock(Date.now() - st.started), null, "b"]];
   // The free start is over (every open lesson finished, the rest locked, not bought): Continue goes to the store, naming
   // the next lesson, instead of back to a map with nothing left to open (Marek, 2026-11-17).
   const sell = l && !more && !st.gold && !ACCESS.paid && sells() && lockedCount() > 0 && openLessons().every(x => lessonPct(x) >= 1);
@@ -1167,10 +1335,52 @@ function finish(st) {
   // email. Continue goes there; no sheet over the reward any more.
   if (guest && l) store.set("firstResult", { stars, pct, ready });
   view().innerHTML = `<div class="done-screen cel"><div class="cel-art">${tutorArt(curTutor(), "jump", "happy")}</div><div class="title">${head}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}
-    ${stars ? `<div class="cel-stars" role="img" aria-label="${stars} / 3">${[1, 2, 3].map(i => `<i>${STAR}${i <= stars ? `<b>${STAR}</b>` : ""}</i>`).join("")}</div>` : ""}
     <div class="statboxes">${boxes.map(([h, v, suf, c, d]) => `<div class="sbox ${c}"><div class="h">${esc(h)}</div><div class="v"><span${suf == null ? "" : ` data-to="${v}" data-suf="${suf}"`}>${esc(v + (suf || ""))}</span>${d ? `<small class="gain${d < 0 ? " dn" : ""}">${d > 0 ? "+" : "−"}${Math.abs(d)}</small>` : ""}</div></div>`).join("")}</div></div>
-    ${dock(`<a class="btn block big" href="${guest ? "#/save" : sell ? "#/unlock" : st.back}" id="endNext">${t("cont")}</a>`)}`;
+    ${dock(`<button class="btn block big" id="endNext">${t("cont")}</button>`)}`;
   countStats(view());
+  const next = guest ? "#/save" : sell ? "#/unlock" : st.back;
+  // The brain step is a treat, not a routine (Marek, 2026-12-03): it shows when readiness has grown at least 10 points since
+  // the brain was last shown (it fills from there), never twice in a row (one finish without it in between), and always
+  // the first time readiness reaches 100 %. Otherwise Continue goes straight on.
+  const ebKey = "eb:" + SLUG, eb = store.get(ebKey) || {}, base = eb.r ?? st.ready0;
+  const showBrain = (ready >= 100 && base < 100) || (ready - base >= 10 && (eb.gap ?? 1) >= 1);
+  store.set(ebKey, showBrain ? { r: ready, gap: 0 } : { r: eb.r ?? st.ready0, gap: (eb.gap ?? 1) + 1 });
+  $("#endNext").onclick = () => showBrain ? endBrain(base, ready, next) : ctx.nav(next);
+}
+
+// Step two of the finish (Marek, 2026-12-03: "make it fun"): a full pink screen like Duolingo's streak screen. Sun rays turn
+// behind a big brain that fills from before the round to now, bubbles rise, a giant number ticks up and pops on landing,
+// a bar shows the way to 100 %, confetti at the end. The white button only shows once it has all played (like the streak screen).
+// Neither finish screen shows the tab bar (or the side rail on a computer): Continue is the only way on (Marek, 2026-12-03).
+function noTabs() { const n = $("#nav"); if (n) n.hidden = true; document.body.classList.remove("has-tabs"); }
+function endBrain(from, to, href) {
+  noTabs();
+  // 100 % is the big one: the brain fills pink, then turns gold and the whole screen goes gold with it.
+  const gold = to >= 100, gain = to - from, bubbles = Array.from({ length: 9 }, (_, i) => `<i style="--x:${8 + i * 10.5}%;--s:${6 + (i * 7) % 12}px;--t:${2.6 + (i % 4) * .7}s;--dl:${(i * .37) % 2.2}s"></i>`).join("");
+  view().innerHTML = `<div class="done-screen end-brain"><div class="eb-bub" aria-hidden="true">${bubbles}</div>
+    <div class="eb-stage"><i class="eb-rays" aria-hidden="true"></i><i class="eb-glow" aria-hidden="true"></i><div class="eb-art" style="--d0:${(Math.max(0, gain) * .49).toFixed(1)}px">${brainIcon(gold ? 99.9 : to, 190, true)}</div></div>
+    <b class="eb-n" aria-label="${to} %"><span>${from}</span><small>%</small></b>
+    ${gain ? `<span class="eb-gain">${gain > 0 ? "+" : "−"}${Math.abs(gain)} %</span>` : ""}
+    <div class="title">${t("readinessTitle")}</div>
+    <div class="eb-bar" style="--a:${from / 100};--b:${to / 100}" aria-hidden="true"><i></i>${[25, 50, 75].map(m => `<em style="--m:${m / 100}"${to >= m ? ' class="on"' : ""}></em>`).join("")}</div>
+    <p class="sub">${esc(t(gold ? "endBrainGold" : gain > 0 ? "endBrainUp" : "endBrainSame"))}</p></div>
+    ${dock(`<a class="btn block big eb-btn" href="${href}" id="endNext">${t("cont")}</a>`)}`;
+  const n = $(".eb-n span"), box = $(".eb-n"); if (!n) return;
+  const t0 = performance.now() + 300, dur = calm() ? 0 : 1300; let last = from;
+  const tick = now => {
+    if (!n.isConnected) return;
+    const k = dur ? Math.min(1, Math.max(0, (now - t0) / dur)) : 1, e = 1 - Math.pow(1 - k, 3), v = Math.round(from + (to - from) * e);
+    if (v !== last) { last = v; n.textContent = v; box.classList.remove("tk"); void box.offsetWidth; box.classList.add("tk"); }
+    if (k < 1) requestAnimationFrame(tick);
+    else {
+      box.classList.remove("tk"); box.classList.add("land");
+      if (gold) { const a = $(".eb-art"); if (a) a.innerHTML = brainIcon(100, 190); $(".end-brain")?.classList.add("gold"); sfx.done(); }
+      // white and soft pink on the pink screen, white and pale gold on the gold one: two colours, never the rainbow
+      if (gain > 0 && !calm()) confetti(gold ? 36 : 26, gold ? ["#FFFFFF", "#FFF1B8"] : ["#FFFFFF", "#FFD3DE"]);
+      setTimeout(() => $(".eb-btn")?.classList.add("show"), calm() ? 0 : gold ? 1600 : 900);
+    }
+  };
+  requestAnimationFrame(tick);
 }
 
 /* ---------- review ---------- */
@@ -1212,7 +1422,7 @@ function viewProfile() {
       <div class="prof-art">${tutorArt(tu)}</div></div>
     <div class="prof-t"><h1>${esc(name)}</h1><p>${esc(C.meta.subject || C.meta.title || "")} · ${esc(tutorLine)}</p></div>
     <div class="pg"><h2 class="grp">${t("profOverview")}</h2><div class="sgrp pov">
-      ${ov(ringIcon(r, 30), t("readinessTitle"), r + " %", "ready")}${ov(calIcon(), t("exam"), left == null ? "–" : daysTxt(Math.max(0, left)), left == null ? "" : "exam")}
+      ${ov(brainIcon(r, 30), t("readinessTitle"), r + " %", "ready")}${ov(calIcon(), t("exam"), left == null ? "–" : daysTxt(Math.max(0, left)), left == null ? "" : "exam")}
       ${ov(doneIcon, t("profLevels"), `${done}/${ls.length}`)}${ov(timeIcon, t("profTime"), studyTime(totalMs()))}</div>
     <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${chapRows(ui => { const its = C.units[ui].lessons.flatMap(l => l.items); return its.length ? Math.round(its.filter(mastered).length / its.length * 100) : 0; })}</div></div></div>`);
   bindTopbar();
@@ -1230,52 +1440,113 @@ function nextTask() {
   if (l) return [`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, t("taskLearn", { name: l.title })];
   return [`#/s/${SLUG}/review/mix`, t("taskMix")];
 }
-const dpGo = () => { const [href, label] = nextTask(); return `<a class="btn-p dp-go" href="${href}"><span>${esc(label)}</span></a>`; };
-// a chapter as a list row: name, how much is learned, a percent on the right
+// a chapter as a list row: a small brain filled to the chapter's readiness, its name, how much is learned, the percent
 const chapRows = pct => C.units.map((u, ui) => {
-  const ci = u.lessons.flatMap(l => l.items), m = ci.filter(mastered).length;
-  return `<div class="srow static dp-row"><div><b>${esc(u.title)}</b><small>${esc(m ? t("rdChLine", { x: m, y: ci.length }) : t("rdNotStarted"))}</small></div><span class="sv">${pct(ui)} %</span></div>`;
+  const ci = u.lessons.flatMap(l => l.items), m = ci.filter(mastered).length, p = pct(ui);
+  return `<div class="srow static dp-row">${brainIcon(p, 34)}<div><b>${esc(u.title)}</b><small>${esc(m ? t("rdChLine", { x: m, y: ci.length }) : t("rdNotStarted"))}</small></div><span class="sv">${p}%</span></div>`;
 }).join("");
+// v5 (2026-12-02, from Marek's Duolingo screenshots): built like Duolingo's streak page. A full-width coloured top (the header
+// takes the colour too) with a big outlined white number and its label on the left, the art in a soft ring on the right,
+// and a dark callout card under it. Then the button and the details.
+const dpTop = (num, label, sub, art, call) => `<section class="dpx"><div class="dph"><div class="dph-t">${num}<span>${label}</span>${sub ? `<p>${sub}</p>` : ""}</div><div class="dph-art">${art}</div></div>
+  <div class="dp-call">${call}</div></section>`;
+// milestones like Duolingo's streak goal: four brains filled to 25 / 50 / 75 / 100 %, a bar fills between them up to now
+const milestones = r => `<div class="sgrp dp-ms"><div class="ms-track"><i style="--f:${Math.max(0, Math.min(1, (r - 25) / 75)).toFixed(3)}"></i></div>
+  ${[25, 50, 75, 100].map(m => `<div class="ms${r >= m ? " on" : ""}">${brainIcon(m, 44)}<small>${m}%</small></div>`).join("")}</div>`;
 function viewReady() {
   const r = readiness(), ls = allLessons(), done = ls.filter(l => lessonPct(l) >= 1).length, now = Date.now();
-  const wave = "M0 6 Q 12.5 0 25 6 T 50 6 T 75 6 T 100 6 T 125 6 T 150 6 T 175 6 T 200 6 V 120 H 0 Z";
   const started = ls.filter(l => lessonPct(l) > 0 && lastReview(l)), age = l => (now - lastReview(l)) / DAY;
-  // one sentence: the level losing the most to time, else what's left to learn, else all fresh
+  // one sentence: the level losing the most to time (its name stands out), else what's left to learn, else all fresh
   const stale = started.filter(l => age(l) >= 4).sort((a, b) => lessonPct(b) * age(b) - lessonPct(a) * age(a))[0];
-  const why = !started.length ? t("rdWhyNone") : stale ? t("rdWhyFade", { name: stale.title, days: daysTxt(Math.floor(age(stale))) })
-    : done < ls.length ? t("rdWhyLevels", { x: done, y: ls.length }) : t("rdWhyFresh");
-  const rows = chapRows(chapterReady);
-  view().innerHTML = `<div class="set dp">${dpHead(t("readinessTitle"))}
-    <section class="dp-hero"><div class="flask" style="--lvl:${Math.max(3, r)}%" aria-hidden="true"><i class="fl-liq"><svg viewBox="0 0 200 120" preserveAspectRatio="none"><path d="${wave}"/></svg><svg class="w2" viewBox="0 0 200 120" preserveAspectRatio="none"><path d="${wave}"/></svg></i>
-        <i class="bub b1"></i><i class="bub b2"></i><i class="bub b3"></i><i class="fl-shine"></i><b class="fl-n" data-to="${r}">0 %</b></div>
-      <p>${esc(why)}</p></section>
-    ${dpGo()}
-    <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${rows}</div>
+  const why = !started.length ? esc(t("rdWhyNone")) : stale ? esc(t("rdWhyFade", { name: "\u0001", days: daysTxt(Math.floor(age(stale))) })).replace("\u0001", `<b>${esc(stale.title)}</b>`)
+    : done < ls.length ? esc(t("rdWhyLevels", { x: done, y: ls.length })) : esc(t("rdWhyFresh"));
+  view().innerHTML = `<div class="set dp tint tint-ready${r >= 100 ? " tint-gold" : ""}">${dpHead(t("readinessTitle"))}
+    ${dpTop(`<b class="dph-n${r >= 100 ? " w3" : ""}" data-to="${r}">0%</b>`, t("rdLabel"), esc(t("tgSub", { g: target() })), brainIcon(r, 116, true), `${brainIcon(r, 40)}<p>${why}</p>`)}
+    ${r >= 100 ? "" : `<h2 class="grp">${t("rdGoals")}</h2>${milestones(r)}`}
+    <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${chapRows(chapterReady)}</div>
     <p class="dp-foot">${t("popReadySub")}</p></div>`;
-  countUp(view());
+  countUp(view(), ".dph-n");
+  dpScroll();
+}
+// the exam day as a tear-off calendar page: the month on the red band, the day under it
+const examPage = iso => {
+  const d = new Date(iso + "T12:00"); let m = "";
+  try { m = d.toLocaleDateString(lang(), { month: "short" }).replace(".", ""); } catch (e) { }
+  return `<div class="cal" aria-hidden="true"><i class="tr-ring"></i><i class="tr-ring r2"></i><div class="tr-pg"><small class="tr-m">${esc(m)}</small><b>${d.getDate()}</b></div></div>`;
+};
+// A month like Duolingo's streak calendar: a run of study days is one soft pink band whose last day is a solid pink circle,
+// today has a ring, the exam day carries a gold flag. Above it the month with arrows and two tiles: days studied, time.
+let CALM = null;
+const ymOf = iso => iso.slice(0, 7);
+const ymAdd = (ym, k) => { const [y, m] = ym.split("-").map(Number), d = new Date(y, m - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const CHK = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--brain)"/><path d="M7 12.4l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function monthCal(ym) {
+  const [Y, M] = ym.split("-").map(Number), n = new Date(Y, M, 0).getDate(), lead = (new Date(Y, M - 1, 1).getDay() + 6) % 7;
+  const now = today(), ex = examDate(), on = iso => S.xp[iso] > 0;
+  let name = ym; try { name = new Date(Y, M - 1, 15).toLocaleDateString(lang(), { month: "long", year: "numeric" }); } catch (e) { }
+  const heads = [...Array(7)].map((_, i) => `<small>${esc(wd(addDays("2024-01-01", i)))}</small>`).join(""); // 2024-01-01 was a Monday
+  let cells = "", count = 0, ms = 0;
+  for (let k = 1; k <= n; k++) {
+    const iso = `${ym}-${String(k).padStart(2, "0")}`, col = (lead + k - 1) % 7, cls = ["mc-d"], prev = addDays(iso, -1), next = addDays(iso, 1);
+    if (on(iso)) {
+      count++; ms += S.done[iso]?.ms || 0; cls.push("on");
+      if (!on(prev)) cls.push("st");                           // the run's real first day: solid
+      if (!on(next) || next > now) cls.push("hd");            // the run's real last day: solid
+      if (!(col > 0 && k > 1 && on(prev))) cls.push("rs");    // the band's left cap (a new week row or month too)
+      if (!(col < 6 && k < n && on(next))) cls.push("re");    // the band's right cap
+    }
+    if (iso === ex) cls.push("ex");
+    if (iso === now) cls.push("now");
+    if (iso > now) cls.push("fut");
+    if (ex && iso > ex) cls.push("after");
+    cells += `<i class="${cls.join(" ")}"${k === 1 ? ` style="grid-column-start:${lead + 1}"` : ""}><span>${k}</span></i>`;
+  }
+  const lo = ymOf([Object.keys(S.xp).filter(d => S.xp[d] > 0).sort()[0] || now, now].sort()[0]), hi = ymOf([ex || now, now].sort()[1]);
+  return `<div class="mc-h"><h2>${esc(name)}</h2><button class="mc-a" id="mcPrev" aria-label="‹"${ym <= lo ? " disabled" : ""}>${BACKCH}</button><button class="mc-a nx" id="mcNext" aria-label="›"${ym >= hi ? " disabled" : ""}>${BACKCH}</button></div>
+    <div class="mc-tiles"><div class="sgrp mc-tile">${CHK}<div><b>${count}</b><small>${t("exDays")}</small></div></div><div class="sgrp mc-tile">${timeIcon}<div><b>${esc(studyTime(ms))}</b><small>${t("exTime")}</small></div></div></div>
+    <div class="sgrp dp-month"><div class="mc">${heads}${cells}</div>
+      <div class="mc-leg"><span><i></i>${t("legStudy")}</span><span><i class="now"></i>${t("legToday")}</span>${ex ? `<span><i class="ex"></i>${t("legExam")}</span>` : ""}</div></div>`;
+}
+const BACKCH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>`;
+function wireMonth() {
+  const box = $("#dpMonth"); if (!box) return;
+  box.innerHTML = monthCal(CALM);
+  $("#mcPrev").onclick = () => { CALM = ymAdd(CALM, -1); wireMonth(); };
+  $("#mcNext").onclick = () => { CALM = ymAdd(CALM, 1); wireMonth(); };
+}
+// The grade the student is aiming for, as a readiness percent (Marek, 2026-12-03: "people want some percentage of readiness",
+// not a daily minutes goal). Kept on the device and in the synced progress; reminders come more often while below it.
+const TARGETS = [70, 80, 90, 100];
+const target = () => S.target || store.get("target." + SLUG, 80);
+function targetCall(r, g) {
+  const f = Math.min(1, r / 100).toFixed(3);
+  return `${brainIcon(r, 40)}<div class="tg"><p>${r >= g ? esc(t("tgMet", { g })) : esc(t("tgCall", { r, g }))}</p><div class="tg-bar" style="--f:${f};--g:${g / 100}"><i></i><b></b></div></div>`;
+}
+function targetSheet(after = viewExam) {
+  const cur = target();
+  const s = sheet(`<h2 class="sh-h">${t("tgTitle")}</h2><div class="tgs">${TARGETS.map(g => `<button class="${g === cur ? "on" : ""}" data-g="${g}">${g} %<small>${t("tg" + g)}</small></button>`).join("")}</div><p class="sh-note">${t("tgNote")}</p>`);
+  $$("[data-g]", s.el).forEach(b => b.onclick = () => {
+    S.target = +b.dataset.g; store.set("target." + SLUG, S.target); save(); SYNC.push();
+    appRemindPlan(remindPlan()); s.close(); after();
+  });
 }
 function viewExam() {
   const ex = examDate(); if (!ex) return ctx.nav(`#/s/${SLUG}/progress`);
-  const left = Math.max(0, daysToExam()), now = today(), goal = STUDENT?.minutes || 0;
-  const tmp = document.createElement("div"); tmp.innerHTML = popHtml("exam");
-  const cal = tmp.querySelector(".cal").outerHTML;
-  const msOn = d => S.done[d]?.ms || 0, todayMs = msOn(now), met = goal && todayMs >= goal * 60000;
-  // the last 7 days: grey bars, today in the accent, the daily goal as a dashed rule
-  const wk = [...Array(7)].map((_, i) => addDays(now, i - 6)), mins = wk.map(d => msOn(d) / 60000), top = Math.max(goal, ...mins, 1);
-  const bars = wk.map((d, i) => `<div class="dpw-d${d === now ? " now" : ""}"><span class="dpw-c"><span class="dpw-b" style="--h:${mins[i] ? Math.max(3, mins[i] / top * 100) : 0}%"></span></span><small>${esc(wd(d))}</small></div>`).join("");
-  const head = goal ? (met ? t("exGoalDone") : t("exToday", { a: studyTime(todayMs), b: t("timeM", { m: goal }) })) : studyTime(todayMs);
-  const cur = studyStreak();
-  view().innerHTML = `<div class="set dp">${dpHead(t("exam"))}
-    <section class="dp-hero">${cal}<h2>${left ? `${esc(daysTxt(left))} ${t("toExam")}` : t("exDay0")}</h2><p>${esc(fmtDay(ex))}</p></section>
-    ${dpGo()}
-    <h2 class="grp">${t("exLast7")}</h2>
-    <div class="sgrp dp-chart"><b>${esc(head)}</b><div class="dpw"${goal ? ` style="--g:${(goal / top).toFixed(3)}"` : ""}>${goal ? `<i class="dpw-goal"></i>` : ""}${bars}</div></div>
-    <div class="sgrp dp-set"><div class="srow static"><b>${t("exStreak")}</b><span class="sv">${esc(daysTxt(cur))}</span></div>
-      <button class="srow" id="dpGoal"><b>${t("setGoal")}</b><span class="sv">${goal ? t("timeM", { m: goal }) : ""}</span>${CHEV}</button>
+  const left = Math.max(0, daysToExam()), now = today(), r = readiness(), g = target();
+  // the big number alone, its unit word under it ("18" / "days to the test"), like Duolingo's "30 / day streak!"
+  const dt = daysTxt(left), unit = dt.includes(String(left)) ? dt.replace(String(left), "").trim() : dt;
+  CALM = ymOf(now);
+  view().innerHTML = `<div class="set dp tint tint-exam">${dpHead(t("exam"))}
+    ${dpTop(left ? `<b class="dph-n ex-n" data-to="${left}">${left}</b>` : `<b class="dph-n sm">${esc(t("exDay0"))}</b>`, left ? `${esc(unit)} ${t("toExam")}` : "", esc(fmtDay(ex)), examPage(ex), targetCall(r, g))}
+    <div id="dpMonth"></div>
+    <div class="sgrp dp-set"><div class="srow static"><b>${t("exStreak")}</b><span class="sv">${esc(daysTxt(studyStreak()))}</span></div>
+      <button class="srow" id="dpGoal"><b>${t("tgRow")}</b><span class="sv">${g} %</span>${CHEV}</button>
       <button class="srow" id="dpDate"><b>${t("setDate")}</b><span class="sv">${esc(fmtDay(ex))}</span>${CHEV}</button></div></div>`;
+  wireMonth();
+  dpScroll();
   $("#dpDate").onclick = () => dateSheet(viewExam);
-  $("#dpGoal").onclick = () => goalSheet(viewExam);
-  countDown(view());
+  $("#dpGoal").onclick = () => targetSheet(viewExam);
+  if (left) countDown(view(), ".ex-n");
 }
 
 /* ---------- settings: full screen, closes with X ---------- */
@@ -1430,7 +1701,7 @@ async function remindToggle() {
   remindShow();
 }
 // The iPhone app's reminders: local notifications on this phone (push.js), planned from the course's own state.
-const remindPlan = () => ({ title: tutorOf(curTutor()).name, studiedToday: !!S?.done?.[today()]?.ms, examDate: examDate() });
+const remindPlan = () => ({ title: tutorOf(curTutor()).name, studiedToday: !!S?.done?.[today()]?.ms, examDate: examDate(), ready: C ? readiness() : null, target: C ? target() : null });
 async function appRemindToggle() {
   const st = await appRemindState();
   if (await appRemindOnNow()) { await appRemindOff(); toast(t("remindOffDone")); }

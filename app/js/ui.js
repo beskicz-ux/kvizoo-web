@@ -25,6 +25,29 @@ export const ringIcon = (pct, size = 28) => {
   const c = 62.8, on = Math.max(0, Math.min(1, pct / 100)) * c;
   return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" aria-hidden="true"><circle cx="14" cy="14" r="10" fill="none" stroke="#22C07F" stroke-opacity=".22" stroke-width="5"/>${on > .1 ? `<circle cx="14" cy="14" r="10" fill="none" stroke="#22C07F" stroke-width="5" stroke-linecap="round" stroke-dasharray="${on.toFixed(1)} ${c}" transform="rotate(-90 14 14)"/>` : ""}</svg>`;
 };
+// Readiness mark (2026-12-02): a front-view brain, Penny's version of Duolingo's flame, the same shape as on the iPhone
+// widget (design/render-widget.mjs reads BR). Marek: no outline; grey at 0 %, and it should show how much the student
+// knows, as the old ring did. So the brain is grey and fills with pink from the bottom up to the readiness %, with a
+// soft wave on top like liquid in a glass.
+export const BR = {
+  hemi: "M31 12c-3-4-9-5-13-2c-5-1-10 3-10 8c-4 2-6 7-4 11c-3 4-2 10 2 13c0 5 5 9 10 8c3 4 10 5 15 1z",
+  folds: '<path d="M14 24q6 0 8 5"/><path d="M12 38q6-2 9 2"/>',
+};
+export const brainBoth = s => s + `<g transform="translate(64 0) scale(-1 1)">${s}</g>`;
+const brainHalves = brainBoth(`<path d="${BR.hemi}"/>`);
+const brainLayer = (shade, face, fold, shine) => `<g fill="${shade}" transform="translate(0 3)">${brainHalves}</g><g fill="${face}">${brainHalves}</g><g fill="none" stroke="${fold}" stroke-width="3.6" stroke-linecap="round"><path d="M32 13v40"/>${brainBoth(BR.folds)}</g>${shine ? `<path d="M9 22q2-6 8-9" fill="none" stroke="${shine}" stroke-width="3.4" stroke-linecap="round"/>` : ""}`;
+let brainN = 0;
+/** pct = readiness 0-100. The brain spans y 10-56 (shadow included), so the pink fills that band. */
+// live: the big brain on the readiness page (2026-12-02). The pink rises from the bottom when the page opens, then its
+// surface keeps drifting sideways (app.css .brain.live). The wave path is twice as wide so it can slide by one period (32).
+export const brainIcon = (pct, size = 28, live = false) => {
+  const r = Math.max(0, Math.min(100, Number(pct) || 0)) / 100, id = "brf" + (++brainN), y = 57 - r * 49;
+  const wave = live ? `M-64 ${y}q8-3.5 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0V64H-64z` : `M0 ${y}q8-3.5 16 0t16 0t16 0t16 0V64H0z`;
+  // 100 % = a gold brain (Marek, 2026-12-02): everything known and fresh
+  const fill = r <= 0 ? "" : r >= 1 ? brainLayer("#D99A00", "#FFC531", "#D99A00", "#FFE9A8")
+    : `<clipPath id="${id}"><path class="br-lvl" style="--d:${(r * 49).toFixed(1)}px" d="${wave}"/></clipPath><g clip-path="url(#${id})">${brainLayer("#E4577A", "#FF8FA8", "#E4577A", "#FFC6D2")}</g>`;
+  return `<svg class="brain${live ? " live" : ""}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${brainLayer("#B4B0C2", "#D6D3DF", "#B4B0C2", "")}${fill}</svg>`;
+};
 export const calIcon = () => `<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="6" width="22" height="20" rx="4.5" fill="#D9473A"/><rect x="3" y="5" width="22" height="19" rx="4.5" fill="#fff"/><path d="M3 9.5A4.5 4.5 0 0 1 7.5 5h13A4.5 4.5 0 0 1 25 9.5V11H3z" fill="#FF5A47"/><rect x="8" y="2.5" width="3" height="6" rx="1.5" fill="#B8342A"/><rect x="17" y="2.5" width="3" height="6" rx="1.5" fill="#B8342A"/></svg>`;
 export const doneIcon = `<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="15" r="11" fill="#1E5BD6"/><circle cx="14" cy="13.5" r="11" fill="#3B8BFF"/><path d="M9 13.8l3.4 3.4 6.6-7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export const timeIcon = `<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="16" r="10.5" fill="#E07A12"/><circle cx="14" cy="14.5" r="10.5" fill="#FF9F2E"/><circle cx="14" cy="14.5" r="7" fill="#FFE2B8"/><path d="M14 10.5v4.3l2.8 1.8" fill="none" stroke="#E07A12" stroke-width="2.4" stroke-linecap="round"/><rect x="11.5" y="1.5" width="5" height="3" rx="1.5" fill="#E07A12"/></svg>`;
@@ -92,6 +115,14 @@ export const LEVEL_ICONS = {
   sigma: L('<path d="M18 5H6l6 7-6 7h12"/>'),
   test: L('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 12l2.5 2.5L16 9.5"/>'),
   flag: L('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+};
+// Map icons like Duolingo's (Marek, 2026-12-03: "their level icons feel better"): solid and chunky, saying what kind of
+// level it is, not its topic. A star for a lesson, a dumbbell for the chapter quiz, a lock for one that isn't open yet.
+const FM = p => `<svg class="mi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${p}</svg>`;
+export const MAP_ICONS = {
+  star: FM('<path d="M12 2.6c.5 0 .95.28 1.17.73l2.3 4.67 5.15.75c1.07.16 1.5 1.47.72 2.23l-3.73 3.63.88 5.13c.18 1.07-.94 1.88-1.9 1.38L12 18.7l-4.6 2.42c-.96.5-2.08-.31-1.9-1.38l.88-5.13-3.73-3.63c-.78-.76-.35-2.07.72-2.23L8.53 8l2.3-4.67c.22-.45.67-.73 1.17-.73z"/>'),
+  dumbbell: FM('<g transform="rotate(-45 12 12)"><rect x="1" y="8.6" width="3.2" height="6.8" rx="1.3"/><rect x="3.6" y="6.2" width="4" height="11.6" rx="1.6"/><rect x="7" y="10.5" width="10" height="3" rx="1.2"/><rect x="16.4" y="6.2" width="4" height="11.6" rx="1.6"/><rect x="19.8" y="8.6" width="3.2" height="6.8" rx="1.3"/></g>'),
+  lock: FM('<path d="M8.2 10.6V8.3a3.8 3.8 0 0 1 7.6 0v2.3" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/><rect x="5" y="10" width="14" height="11.2" rx="3"/>'),
 };
 export const TICK = L('<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3.4"/>');
 // Keywords in several languages; course content stays in the slides' language.
@@ -267,3 +298,19 @@ export const COURSE_ICONS = {
   trend: CI(lp(`<rect x="5" y="6.5" width="30" height="25" rx="4.5" ${S0}/>`, "#C9D0E4", "#fff") + `<path d="M10 25l6.5-6.5 4.5 4 8-9M24 13h5.5v5.5" ${LN} stroke="#22C07F" stroke-width="3.2"/>`),
   star: CI(lp(`<path d="M20 6l4.1 8.4 9.2 1.3-6.7 6.5 1.6 9.2L20 27l-8.2 4.4 1.6-9.2-6.7-6.5 9.2-1.3z" stroke-width="2.8" stroke-linejoin="round"/>`, "#E09A10", "#FFC531") + '<path d="M14.5 16.5l2.2-.3 1-2" fill="none" stroke="#FFE69A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
 };
+
+/* ---------- skeletons: the page's blocks in grey while it loads, never a spinner (Marek, 2026-12-03) ----------
+   "map": the course page (top bar pills, the status card, a chapter banner, the path of levels); "page": a title and rows. */
+export function skeleton(kind = "page") {
+  const b = (w, h, r = 12, extra = "") => `<i class="sk" style="width:${w};height:${h}px;border-radius:${r}px${extra}"></i>`;
+  if (kind === "map") {
+    const path = [0, -44, -60, -30, 20].map((x, i) => `<div class="sk-node" style="--x:${x}px;--i:${i}">${b("72px", 72, 36)}</div>`).join("");
+    return `<div class="skel sk-map" role="status" aria-label="…">
+      <div class="sk-tb">${b("150px", 36, 18)}<span></span>${b("58px", 30, 15)}${b("72px", 30, 15)}</div>
+      <div class="sk-card">${b("44px", 44, 14)}<div>${b("62%", 16, 8)}${b("88%", 12, 6, ";margin-top:10px")}${b("100%", 6, 3, ";margin-top:14px")}</div></div>
+      <div class="sk-ban">${b("100%", 76, 16)}</div><div class="sk-path">${path}</div></div>`;
+  }
+  return `<div class="skel sk-page" role="status" aria-label="…">${b("55%", 28, 10)}${b("80%", 14, 7, ";margin-top:14px")}
+    <div class="sk-rows">${[1, 2, 3, 4].map(() => `<div class="sk-row">${b("40px", 40, 12)}<div>${b("60%", 14, 7)}${b("35%", 11, 6, ";margin-top:8px")}</div></div>`).join("")}</div>
+    ${b("100%", 52, 26, ";margin-top:auto")}</div>`;
+}

@@ -14,62 +14,51 @@ let TEACHER_ID = 0;
 function teacher(i, cls = "", scene = false) {
   const t = TEACHERS[i % TEACHERS.length]; const K = t.kind, c = t.c, c2 = t.c2, ink = "#2b2b2b";
   const dark = K === "panda" ? ink : shade(c, -28);
-  let ears = "", face = "", top = "";
+  let ears = "", face = "";
   if (K === "bear") ears = `<circle cx="30" cy="44" r="13" fill="${c}"/><circle cx="90" cy="44" r="13" fill="${c}"/><circle cx="30" cy="44" r="6.5" fill="${c2}"/><circle cx="90" cy="44" r="6.5" fill="${c2}"/>`;
   if (K === "panda") ears = `<circle cx="30" cy="44" r="13" fill="${ink}"/><circle cx="90" cy="44" r="13" fill="${ink}"/>`;
   if (K === "fox") ears = `<path d="M24 58L28 20 54 44z" fill="${c}"/><path d="M96 58L92 20 66 44z" fill="${c}"/><path d="M31 50l2-20 13 13z" fill="${c2}"/><path d="M89 50l-2-20-13 13z" fill="${c2}"/>`;
   if (K === "cat") ears = `<path d="M26 56L30 26 52 44z" fill="${c}"/><path d="M94 56L90 26 68 44z" fill="${c}"/><path d="M33 50l1.5-15 10 9z" fill="#ffb3c6"/><path d="M87 50l-1.5-15-10 9z" fill="#ffb3c6"/>`;
   if (K === "pig") ears = `<ellipse cx="32" cy="42" rx="13" ry="9" fill="${dark}" transform="rotate(-38 32 42)"/><ellipse cx="88" cy="42" rx="13" ry="9" fill="${dark}" transform="rotate(38 88 42)"/>`;
   if (K === "frog") ears = `<circle cx="42" cy="42" r="15" fill="${c}"/><circle cx="78" cy="42" r="15" fill="${c}"/>`;
-  const ey = K === "frog" ? 40 : 70;
-  const eyes = K === "frog"
-    ? `<circle cx="42" cy="40" r="9" fill="#fff"/><circle cx="78" cy="40" r="9" fill="#fff"/><circle class="pup" cx="43" cy="42" r="5" fill="${ink}"/><circle class="pup" cx="79" cy="42" r="5" fill="${ink}"/><circle cx="45" cy="39" r="1.8" fill="#fff"/><circle cx="81" cy="39" r="1.8" fill="#fff"/>`
-    : `${K === "panda" ? `<ellipse cx="45" cy="71" rx="13" ry="11" fill="${ink}" transform="rotate(-18 45 71)"/><ellipse cx="75" cy="71" rx="13" ry="11" fill="${ink}" transform="rotate(18 75 71)"/>` : ""}
-       <g><ellipse cx="46" cy="${ey}" rx="8.5" ry="9.5" fill="#fff"/><ellipse cx="74" cy="${ey}" rx="8.5" ry="9.5" fill="#fff"/>
-       <circle cx="47" cy="${ey + 2}" r="5" fill="${ink}"/><circle cx="75" cy="${ey + 2}" r="5" fill="${ink}"/><circle cx="49" cy="${ey - .5}" r="1.8" fill="#fff"/><circle cx="77" cy="${ey - .5}" r="1.8" fill="#fff"/></g>`;
-  if (K === "bear" || K === "panda") face = `<ellipse cx="60" cy="88" rx="13" ry="9" fill="${K === "panda" ? "#fff" : c2}"/><ellipse cx="60" cy="84" rx="5" ry="3.5" fill="${ink}"/><path d="M54 90q6 5 12 0" stroke="${ink}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-  if (K === "fox") face = `<path d="M44 82q16 16 32 0q-4 14-16 14t-16-14z" fill="${c2}"/><ellipse cx="60" cy="85" rx="4.5" ry="3.2" fill="${ink}"/><path d="M55 91q5 4 10 0" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-  if (K === "cat") face = `<path d="M57 83h6l-3 3.5z" fill="#ff7a9c"/><path d="M55 89q5 4 10 0" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/><g stroke="${ink}" stroke-width="1.6" opacity=".5" stroke-linecap="round"><path d="M40 84l-12-2M40 88l-12 2M80 84l12-2M80 88l12 2"/></g>`;
-  if (K === "pig") face = `<ellipse cx="60" cy="87" rx="12" ry="8.5" fill="${dark}"/><ellipse cx="56" cy="87" rx="2.4" ry="3.2" fill="#b4566f"/><ellipse cx="64" cy="87" rx="2.4" ry="3.2" fill="#b4566f"/><path d="M54 98q6 4 12 0" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-  if (K === "frog") face = `<path d="M40 70q20 16 40 0" stroke="${shade(c, -45)}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  const cheeks = K === "frog" ? `<circle cx="34" cy="66" r="5" fill="#ff8fa8" opacity=".5"/><circle cx="86" cy="66" r="5" fill="#ff8fa8" opacity=".5"/>` : `<circle cx="34" cy="84" r="5.5" fill="#ff8fa8" opacity=".45"/><circle cx="86" cy="84" r="5.5" fill="#ff8fa8" opacity=".45"/>`;
-  if (t.acc === "bowler") top = `<path d="M40 38q0-18 20-18t20 18z" fill="#3b3b3b"/><ellipse cx="60" cy="38" rx="27" ry="5.5" fill="#2b2b2b"/><rect x="40" y="31" width="40" height="4" fill="#c0392b"/>`;
-  if (t.acc === "grad") top = `<g transform="rotate(-8 60 30)"><path d="M28 30l32-13 32 13-32 12z" fill="#3c3c3c"/><path d="M42 35v9q18 8 36 0v-9l-18 7z" fill="#2b2b2b"/><path d="M92 30v16" stroke="#ffc800" stroke-width="2.4"/><circle cx="92" cy="48" r="3.4" fill="#ffc800"/></g>`;
-  if (t.acc === "bow") top = `<path d="M60 26l-12-7v14zM60 26l12-7v14z" fill="#ff4b4b"/><circle cx="60" cy="26" r="3.4" fill="#ea2b2b"/>`;
-  let neck = "";
-  if (t.acc === "glasses") face += `<g fill="none" stroke="${ink}" stroke-width="2.6"><circle cx="46" cy="70" r="11"/><circle cx="74" cy="70" r="11"/><path d="M57 70h6"/></g>`;
-  if (t.acc === "tie") neck = `<path d="M54 104h12l-3 4 4 14-7 6-7-6 4-14z" fill="#ff4b4b"/>`;
-  if (t.acc === "scarf") neck = `<path d="M30 102q30 12 60 0l-2 9q-28 10-56 0z" fill="#1cb0f6"/><path d="M76 108l6 16-9 1-3-14z" fill="#1899d6"/>`;
-  const P = {
-    coin: `<g transform="translate(96 96)"><circle r="12" fill="#ffc800" stroke="#e5a400" stroke-width="3"/><text y="5" text-anchor="middle" font-size="13" font-weight="900" fill="#b07800" font-family="Nunito,sans-serif">Kč</text></g>`,
-    note: `<g transform="translate(84 92) rotate(-14)"><rect width="30" height="18" rx="3" fill="#58cc02" stroke="#46a302" stroke-width="2.4"/><circle cx="15" cy="9" r="4.5" fill="#d7ffb8"/></g>`,
-    pointer: `<path d="M96 104L116 74" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/><circle cx="116" cy="74" r="3.5" fill="#ff4b4b"/>`,
-    balloon: `<path d="M102 100q4-14 2-30" stroke="#777" stroke-width="1.6" fill="none"/><ellipse cx="106" cy="58" rx="11" ry="13" fill="#ff4b4b"/><path d="M106 52v10M102 56l4-4 4 4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-    chart: `<g transform="translate(86 86) rotate(8)"><rect width="30" height="26" rx="4" fill="#fff" stroke="#1cb0f6" stroke-width="2.6"/><path d="M5 6c3 8 9 13 20 15" stroke="#ff4b4b" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>`,
-    scale: `<g transform="translate(100 82)"><path d="M0 0v22M-12 4h24" stroke="#777" stroke-width="2.6" stroke-linecap="round"/><path d="M-16 14q4 6 8 0zM8 14q4 6 8 0z" fill="#ffc800" stroke="#e5a400" stroke-width="1.6"/><path d="M-12 4l-4 10M-12 4l4 10M12 4l-4 10M12 4l4 10" stroke="#999" stroke-width="1"/></g>`,
-  }[t.prop] || "";
+  // Cute = baby schema (Marek, 2026-12-03): eyes big, wide apart and LOW on the head (big forehead), a tiny mouth tucked close under them; no blush, one shine dot.
+  const EYE = { bear: { x: [40, 80], y: 77, rx: 12, ry: 13, pr: 9.5, pry: 10, dx: 0, dy: 1.5 },
+    fox: { x: [41, 79], y: 76, rx: 11, ry: 12, pr: 8.5, pry: 9, dx: 1.2, dy: 1 },
+    cat: { x: [41, 79], y: 76, rx: 12.5, ry: 14.5, pr: 7.5, pry: 12, dx: 0, dy: 1 },
+    pig: { x: [39, 81], y: 75, rx: 10, ry: 11, pr: 8, pry: 8.5, dx: 0, dy: 1.5 },
+    panda: { x: [41, 79], y: 77, rx: 10.5, ry: 11.5, pr: 8.5, pry: 9, dx: 0, dy: 1 },
+    frog: { x: [42, 78], y: 42, rx: 12, ry: 12, pr: 9.5, pry: 9.5, dx: 0, dy: 1 } }[K] || { x: [40, 80], y: 77, rx: 11.5, ry: 12.5, pr: 9, pry: 9.5, dx: 0, dy: 1.5 };
+  const ey = EYE.y, my = K === "frog" ? 58 : ey + 13;
+  const eyes = `${K === "panda" ? `<ellipse cx="41" cy="${ey + 1}" rx="17" ry="15" fill="${ink}" transform="rotate(-24 41 ${ey + 1})"/><ellipse cx="79" cy="${ey + 1}" rx="17" ry="15" fill="${ink}" transform="rotate(24 79 ${ey + 1})"/>` : ""}<g>${EYE.x.map(x => { const px = x + EYE.dx, py = ey + EYE.dy;
+      return `<ellipse cx="${x}" cy="${ey}" rx="${EYE.rx}" ry="${EYE.ry}" fill="#fff"/><ellipse class="pup" cx="${px}" cy="${py}" rx="${EYE.pr}" ry="${EYE.pry}" fill="${ink}"/><circle cx="${(px + EYE.pr * .35).toFixed(1)}" cy="${(py - EYE.pry * .38).toFixed(1)}" r="${(EYE.pr * .38).toFixed(1)}" fill="#fff"/>`; }).join("")}</g>`;
+  const wm = (y, w = 4.5) => `<path d="M${60 - w} ${y}q${w / 2} ${w * .6} ${w} 0q${w / 2} ${w * .6} ${w} 0" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (K === "bear" || K === "panda") face = `<ellipse cx="60" cy="${my}" rx="10" ry="7" fill="${K === "panda" ? "#fff" : c2}"/><ellipse cx="60" cy="${my - 3}" rx="4" ry="2.8" fill="${ink}"/>${wm(my + .5, 4)}`;
+  if (K === "fox") face = `<ellipse cx="60" cy="${my - 2}" rx="3.8" ry="2.7" fill="${ink}"/>${wm(my + 1.5, 4)}`;
+  if (K === "cat") face = `<path d="M57.5 ${my - 4}h5l-2.5 3z" fill="#ff7a9c"/>${wm(my, 3.8)}<g stroke="${ink}" stroke-width="1.5" opacity=".4" stroke-linecap="round"><path d="M24 ${my - 5}l-9-2M24 ${my - 1}l-9 1M96 ${my - 5}l9-2M96 ${my - 1}l9 1"/></g>`;
+  if (K === "pig") face = `<ellipse cx="60" cy="${my}" rx="9.5" ry="6.5" fill="${dark}"/><ellipse cx="56.8" cy="${my}" rx="1.9" ry="2.6" fill="#b4566f"/><ellipse cx="63.2" cy="${my}" rx="1.9" ry="2.6" fill="#b4566f"/><path d="M56 ${my + 10}q4 3 8 0" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  if (K === "frog") face = `<path d="M52 ${my}q8 6 16 0" stroke="${shade(c, -50)}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
   const SC = scene ? SCENES_FN[i % SCENES_FN.length]() : "";
-  const lidC = K === "panda" ? ink : c, ly = K === "frog" ? 40 : ey, lx = K === "frog" ? [42, 78] : [46, 74], bd = (4.4 + i * .37).toFixed(2);
+  const lidC = K === "panda" ? ink : c, ly = ey, lx = EYE.x, bd = (4.4 + i * .37).toFixed(2);
   // mrkání: víčko sjede shora dolů přes oko (oříznuté tvarem oka) a zase vyjede
-  const er = K === "frog" ? [9, 9] : [8.5, 9.5], bt = (4.6 + i * .43).toFixed(2), uid = "e" + (++TEACHER_ID);
-  const lids = lx.map((x, n) => { const top = ly - er[1] - 2.2, bot = ly + er[1] + 2.2, meet = ly + er[1] * .3;
+  const er = [EYE.rx, EYE.ry], bt = (4.6 + i * .43).toFixed(2), uid = "e" + (++TEACHER_ID);
+  const lids = lx.map((x, n) => { const top = ly - er[1] - 7.5, bot = ly + er[1] + 2.2, meet = ly + er[1] * .3;
     const kt = 'keyTimes="0;.9;.93;.95;.98;1"', D = `dur="${bt}s" repeatCount="indefinite"`;
     const mv = d => `<animateTransform attributeName="transform" type="translate" ${D} ${kt} values="0 0;0 0;0 ${d.toFixed(1)};0 ${d.toFixed(1)};0 0;0 0"/>`;
     return `<clipPath id="${uid}${n}"><ellipse cx="${x}" cy="${ly}" rx="${er[0] + .6}" ry="${er[1] + .6}"/></clipPath>
     <g clip-path="url(#${uid}${n})">
-      <g>${mv(meet - bot)}<rect x="${x - 12}" y="${bot}" width="24" height="26" fill="${lidC}"/></g>
-      <g>${mv(meet - top)}<rect x="${x - 12}" y="${top - 26}" width="24" height="26.4" fill="${lidC}"/><path d="M${x - 10.5} ${top}q10.5 4.5 21 0" stroke="${K === "panda" ? "#000" : shade(lidC, -55)}" stroke-width="2.8" fill="none" stroke-linecap="round"/></g></g>`; }).join("");
+      <g>${mv(meet - bot)}<rect x="${x - 15}" y="${bot}" width="30" height="30" fill="${lidC}"/></g>
+      <g>${mv(meet - top)}<rect x="${x - 15}" y="${top - 30}" width="30" height="30.4" fill="${lidC}"/><path d="M${x - er[0]} ${top}q${er[0]} 5.5 ${2 * er[0]} 0" stroke="${K === "panda" ? "#000" : shade(lidC, -55)}" stroke-width="2.8" fill="none" stroke-linecap="round"/></g></g>`; }).join("");
   const bob = scene ? `<animateTransform attributeName="transform" type="translate" dur="3.2s" repeatCount="indefinite" keyTimes="0;.5;1" values="0 0;0 -4;0 0"/>` : "";
   return `<svg class="teacher ${cls} ${scene ? "scene sc" + i : ""}" viewBox="${scene ? "0 0 196 134" : "0 0 124 134"}" aria-label="${esc(t.n)}" role="img">
 <ellipse class="tsh" cx="62" cy="128" rx="34" ry="5.5" fill="#000" opacity=".12"/>
 <g class="tj">${scene ? BODYMOVE[i % BODYMOVE.length] : ""}<g class="${scene ? "tbs" : "tbody"}">${bob}${ears}
-<ellipse cx="60" cy="80" rx="42" ry="44" fill="${c}" ${K === "panda" ? `stroke="#d9d9d9" stroke-width="2"` : ""}/>
-<ellipse cx="60" cy="100" rx="26" ry="20" fill="${c2}"/>
-<ellipse cx="22" cy="98" rx="8" ry="12" fill="${K === "panda" ? ink : shade(c, -8)}" transform="rotate(20 22 98)"/>
-<ellipse cx="98" cy="98" rx="8" ry="12" fill="${K === "panda" ? ink : shade(c, -8)}" transform="rotate(-20 98 98)"/>
-<ellipse cx="44" cy="122" rx="11" ry="6" fill="${K === "panda" ? ink : dark}"/><ellipse cx="76" cy="122" rx="11" ry="6" fill="${K === "panda" ? ink : dark}"/>
-<g fill="${K === "panda" ? "#555" : c2}" opacity=".7"><ellipse cx="44" cy="123" rx="4.5" ry="2.6"/><ellipse cx="76" cy="123" rx="4.5" ry="2.6"/></g>
-${neck}${eyes}${lids}${cheeks}${face}${top}${scene ? "" : P}</g></g>${SC}</svg>`;
+<clipPath id="${uid}b"><path d="M60 36C89 36 105 62 105 92C105 115 86 125 60 125C34 125 15 115 15 92C15 62 31 36 60 36Z"/></clipPath>
+<path d="M60 36C89 36 105 62 105 92C105 115 86 125 60 125C34 125 15 115 15 92C15 62 31 36 60 36Z" fill="${c}" ${K === "panda" ? `stroke="#d9d9d9" stroke-width="2"` : ""}/>
+<g clip-path="url(#${uid}b)"><ellipse cx="60" cy="106" rx="31" ry="21" fill="${c2}"/></g>
+<ellipse cx="16" cy="97" rx="7.5" ry="11.5" fill="${K === "panda" ? ink : shade(c, -8)}" transform="rotate(24 16 97)"/>
+<ellipse cx="104" cy="97" rx="7.5" ry="11.5" fill="${K === "panda" ? ink : shade(c, -8)}" transform="rotate(-24 104 97)"/>
+<ellipse cx="43" cy="124" rx="11" ry="5.5" fill="${K === "panda" ? ink : dark}"/><ellipse cx="77" cy="124" rx="11" ry="5.5" fill="${K === "panda" ? ink : dark}"/>
+${eyes}${lids}${face}</g></g>${SC}</svg>`;
 }
 
 /* Scénky učitelů: klid → akce → zase klid (SMIL animace — fungují stejně v Safari i Chrome) */
@@ -79,34 +68,33 @@ const aA = (attr, dur, fr) => `<animate attributeName="${attr}" ${kf(dur, fr)}/>
 let HAM_ID = 0;
 // rig = true adds the puppet parts (sleeping eyes, zzz, sparks) that puppet.js switches with s-* classes
 function ham(mood = "open", cls = "", rig = false) {
-  const f = "fur" + (++HAM_ID);
+  const f = "hb" + (++HAM_ID);
   const star = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-10l2.6 7.4L10 0 2.6 2.6 0 10l-2.6-7.4L-10 0l7.4-2.6z" fill="${c}"/></g>`;
-  const extra = rig ? `<g class="e-sleep" fill="none" stroke="#2b0c15" stroke-width="5" stroke-linecap="round"><path d="M67 87q9 9 18 0"/><path d="M115 87q9 9 18 0"/></g>
+  const extra = rig ? `<g class="e-sleep" fill="none" stroke="#2b0c15" stroke-width="6" stroke-linecap="round"><path d="M66 88q11 10 22 0"/><path d="M112 88q11 10 22 0"/></g>
 <g class="zzz" fill="#b9aefc" font-family="Nunito,sans-serif" font-weight="900"><text x="150" y="52" font-size="22">z</text><text x="166" y="34" font-size="17">z</text><text x="178" y="20" font-size="13">z</text></g>
 <g class="sparks">${star(22, 40, 1.1, "#55EFC4")}${star(180, 46, .9, "#b9aefc")}${star(34, 150, .7, "#b9aefc")}${star(172, 146, .8, "#55EFC4")}${star(100, -6, .8, "#fff")}</g>` : "";
+  // Flat redraw (2026-12-02, Duolingo's shape rules: few rounded shapes, no gradients, one hard shadow tone, a rim light,
+  // big geometric eyes). Parts keep their classes and positions, so base.css and puppet.js animate them as before.
   return `<svg class="ham m-${mood} ${rig ? "rig " : ""}${cls}" viewBox="0 0 200 200" aria-hidden="true">
-<defs><radialGradient id="${f}" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#e9a45c"/><stop offset="1" stop-color="#da8c46"/></radialGradient></defs>
-<ellipse cx="100" cy="187" rx="58" ry="8" fill="#000" opacity=".25"/>
+<defs><clipPath id="${f}"><path d="M100 44c46 0 74 34 74 76 0 42-30 64-74 64s-74-22-74-64c0-42 28-76 74-76z"/></clipPath></defs>
+<rect x="44" y="181" width="112" height="12" rx="6" fill="#000" opacity=".12"/>
 <g class="body">
-<ellipse cx="58" cy="56" rx="20" ry="19" fill="#d98a43"/><ellipse cx="58" cy="57" rx="11" ry="10" fill="#ff8fa8"/>
-<ellipse cx="142" cy="56" rx="20" ry="19" fill="#d98a43"/><ellipse cx="142" cy="57" rx="11" ry="10" fill="#ff8fa8"/>
-<path d="M100 44c46 0 74 34 74 76 0 42-30 64-74 64s-74-22-74-64c0-42 28-76 74-76z" fill="url(#${f})"/>
-<path d="M100 100c30 0 46 20 46 43 0 25-18 39-46 39s-46-14-46-39c0-23 16-43 46-43z" fill="#fff1df"/>
-<ellipse cx="54" cy="114" rx="24" ry="20" fill="#fff1df"/><ellipse cx="146" cy="114" rx="24" ry="20" fill="#fff1df"/>
-<ellipse cx="56" cy="110" rx="10" ry="6" fill="#ff8fa8" opacity=".55"/><ellipse cx="144" cy="110" rx="10" ry="6" fill="#ff8fa8" opacity=".55"/>
-<g class="e-open"><circle cx="76" cy="88" r="9" fill="#2b0c15"/><circle cx="124" cy="88" r="9" fill="#2b0c15"/><circle cx="79" cy="85" r="3" fill="#fff"/><circle cx="127" cy="85" r="3" fill="#fff"/></g>
-<g class="e-happy" fill="none" stroke="#2b0c15" stroke-width="5" stroke-linecap="round"><path d="M67 91q9-11 18 0"/><path d="M115 91q9-11 18 0"/></g>
-<g class="e-sad"><circle cx="76" cy="92" r="8" fill="#2b0c15"/><circle cx="124" cy="92" r="8" fill="#2b0c15"/><path d="${rig ? "M65 82l17-7M135 82l-17-7" : "M66 78l18 6M134 78l-18 6"}" stroke="#2b0c15" stroke-width="4" stroke-linecap="round"/></g>
-<path d="M94 102h12l-6 7z" fill="#d9475f"/>
-<g class="mouth-s"><path d="M96.2 111h7.6v5.6q0 2.6-2.4 2.6h-2.8q-2.4 0-2.4-2.6z" fill="#fff" stroke="#e2c9b4" stroke-width="1"/><path d="M100 112.5v6.4" stroke="#e2c9b4" stroke-width="1"/><path d="M100 109q-6 8-13 3M100 109q6 8 13 3" fill="none" stroke="#4a1a26" stroke-width="3" stroke-linecap="round"/></g>
-<ellipse class="mouth-o" cx="100" cy="117" rx="6" ry="7" fill="#4a1a26"/>
-<g stroke="#4a1a26" stroke-width="2" stroke-linecap="round" opacity=".45"><path d="M34 106l-18-4M34 114l-18 2M166 106l18-4M166 114l18 2"/></g>
-<g class="book"><path d="M66 137q17-5 34 3q17-8 34-3v32q-17-5-34 3q-17-8-34-3z" fill="#5a3cc4"/>
-<path d="M70 133q15-4 30 3v31q-15-7-30-3z" fill="#fff"/><path d="M130 133q-15-4-30 3v31q15-7 30-3z" fill="#f1edff"/>
-<g stroke="#c9c0f2" stroke-width="2" stroke-linecap="round" fill="none"><path d="M76 142q9-1 18 2M76 149q9-1 18 2M76 156q9-1 13 1"/><path d="M106 144q9-3 18-2M106 151q9-3 18-2M106 158q6-2 13-2"/></g>
-<path d="M100 136v31" stroke="#4a32b0" stroke-width="1.6"/></g>
-<ellipse class="paw paw-l" cx="68" cy="152" rx="9" ry="8" fill="#f6c99a"/><ellipse class="paw paw-r" cx="132" cy="152" rx="9" ry="8" fill="#f6c99a"/>
-<ellipse cx="74" cy="183" rx="14" ry="7" fill="#f6c99a"/><ellipse cx="126" cy="183" rx="14" ry="7" fill="#f6c99a"/>
+<circle cx="58" cy="56" r="19" fill="#E8923F"/><circle cx="58" cy="57" r="10" fill="#FF8FA8"/>
+<circle cx="142" cy="56" r="19" fill="#E8923F"/><circle cx="142" cy="57" r="10" fill="#FF8FA8"/>
+<path d="M100 44c46 0 74 34 74 76 0 42-30 64-74 64s-74-22-74-64c0-42 28-76 74-76z" fill="#EFA04F"/>
+<g clip-path="url(#${f})"><path d="M100 100c30 0 46 20 46 43 0 25-18 39-46 39s-46-14-46-39c0-23 16-43 46-43z" fill="#FFF1DF"/></g>
+<circle cx="54" cy="114" r="22" fill="#FFF1DF"/><circle cx="146" cy="114" r="22" fill="#FFF1DF"/>
+<g class="e-open"><ellipse cx="76" cy="84" rx="15" ry="18" fill="#fff"/><ellipse cx="124" cy="84" rx="15" ry="18" fill="#fff"/><circle cx="77" cy="88" r="11" fill="#2b0c15"/><circle cx="125" cy="88" r="11" fill="#2b0c15"/><circle cx="81" cy="83" r="4.2" fill="#fff"/><circle cx="129" cy="83" r="4.2" fill="#fff"/></g>
+<g class="e-happy" fill="none" stroke="#2b0c15" stroke-width="6" stroke-linecap="round"><path d="M66 92q11-14 22 0"/><path d="M112 92q11-14 22 0"/></g>
+<g class="e-sad"><ellipse cx="77" cy="90" rx="12" ry="12" fill="#fff"/><ellipse cx="123" cy="90" rx="12" ry="12" fill="#fff"/><circle cx="77" cy="93" r="7.5" fill="#2b0c15"/><circle cx="123" cy="93" r="7.5" fill="#2b0c15"/><path d="${rig ? "M64 78l19-7M136 78l-19-7" : "M64 72l20 7M136 72l-20 7"}" stroke="#2b0c15" stroke-width="6" stroke-linecap="round"/></g>
+<path d="M94.5 101h11q2 0 1 2l-4.4 4.4q-2.1 2.1-4.2 0L93.5 103q-1-2 1-2z" fill="#E2566E"/>
+<g class="mouth-s"><path d="M88 111q12 13 24 0z" fill="#6E2434"/><path d="M96 111h8v5.5q-4 1.6-8 0z" fill="#fff"/></g>
+<ellipse class="mouth-o" cx="100" cy="117" rx="6.5" ry="7.5" fill="#6E2434"/>
+<g class="e-tired"><ellipse cx="77" cy="90" rx="13" ry="11" fill="#fff"/><ellipse cx="123" cy="90" rx="13" ry="11" fill="#fff"/><circle cx="78" cy="94" r="7.5" fill="#2b0c15"/><circle cx="122" cy="94" r="7.5" fill="#2b0c15"/><path d="M62 80h30v8H62zM108 80h30v8h-30z" fill="#EFA04F"/><path d="M64 88h26M110 88h26" stroke="#2b0c15" stroke-width="5" stroke-linecap="round"/></g>
+<path class="mouth-f" d="M89 120q11-11 22 0" fill="none" stroke="#6E2434" stroke-width="5" stroke-linecap="round"/>
+<path class="mouth-l" d="M92 115h16" stroke="#6E2434" stroke-width="5" stroke-linecap="round"/>
+<ellipse class="paw paw-l" cx="68" cy="152" rx="10" ry="8.5" fill="#F6C99A"/><ellipse class="paw paw-r" cx="132" cy="152" rx="10" ry="8.5" fill="#F6C99A"/>
+<rect x="58" y="176" width="32" height="14" rx="7" fill="#E8923F"/><rect x="110" y="176" width="32" height="14" rx="7" fill="#E8923F"/>
 <g class="cap"><g transform="rotate(-8 100 34)"><path d="M58 30l42-18 42 18-42 17z" fill="#7a5ae6"/><path d="M75 37v12q25 11 50 0V37l-25 10z" fill="#5a3cc4"/><path d="M142 30v22" stroke="#f4cf96" stroke-width="3"/><circle cx="142" cy="54" r="4.5" fill="#f4cf96"/></g></g>
 ${extra}</g></svg>`;
 }
