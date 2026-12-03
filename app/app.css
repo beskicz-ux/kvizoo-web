@@ -2142,3 +2142,11 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 .mets{gap:18px}
 .met{gap:7px; font:800 19px var(--head)}
 .met svg{width:34px; height:34px}
+
+/* Readiness and exam pages on a computer or tablet (Marek, 2026-12-03, "fix"): the coloured top used to bleed past the
+   column on both sides while its title bar didn't, so the title sat in a narrower box. From 768px up the title and the
+   coloured block are one rounded card, the same width as everything under it. */
+@media (min-width:768px){
+  .dp.tint .set-h{margin-top:16px; padding-inline:var(--gutter); border-radius:24px 24px 0 0}
+  .dp.tint .dpx{margin-inline:0; border-radius:0 0 24px 24px}
+}
