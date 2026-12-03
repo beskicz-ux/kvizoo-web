@@ -504,7 +504,7 @@ export default {
  "goldTitle": "Punta all'oro",
  "goldSub": "Tutte le domande della lezione, senza teoria. Fai {n} % o più e diventa d'oro.",
  "goldTestSub": "Fai {n} % o più nel test e diventa d'oro.",
- "goldGo": "Punta all'oro",
+ "goldGo": "Punta all'oro", "endlessTitle": "Pratica infinita", "endlessSub": "Domande da tutto il corso, diverse ogni volta. Esercitati quanto vuoi.", "endlessGo": "Esercitati", "endlessLocked": "Completa tutte le lezioni e i test e qui si aprirà la pratica infinita su tutto il corso.",
  "goldRepeat": "Solo ripassare",
  "goldWon": "Lezione d'oro!",
  "goldMiss": "Quasi! Per l'oro serve {n} %.",

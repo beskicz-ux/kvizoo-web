@@ -486,7 +486,7 @@ export default {
  "goldTitle": "Chinh phục vàng",
  "goldSub": "Tất cả câu hỏi của bài học, không có phần giảng. Đạt {n} % trở lên là bài thành vàng.",
  "goldTestSub": "Đạt {n} % trở lên trong bài kiểm tra là thành vàng.",
- "goldGo": "Chinh phục vàng",
+ "goldGo": "Chinh phục vàng", "endlessTitle": "Luyện tập không giới hạn", "endlessSub": "Câu hỏi từ toàn bộ khóa học, mỗi lần một khác. Luyện bao nhiêu tùy thích.", "endlessGo": "Luyện tập", "endlessLocked": "Hoàn thành mọi bài học và bài kiểm tra để mở luyện tập không giới hạn cho toàn khóa ở đây.",
  "goldRepeat": "Chỉ luyện tập",
  "goldWon": "Bài học vàng!",
  "goldMiss": "Suýt nữa! Cần {n} % để đạt vàng.",

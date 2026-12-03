@@ -90,6 +90,13 @@ const mastered = it => it.type === "flashcard" ? (S.cards[it.id]?.reps || 0) >= 
 const dueIds = () => Object.keys(S.cards).filter(id => ITEM[id] && S.cards[id].due <= Date.now());
 const mistakeIds = () => Object.keys(S.q).filter(id => ITEM[id] && !S.q[id].ok);
 const lessonPct = l => l.items.length ? l.items.filter(mastered).length / l.items.length : (S.lessons[l.id] ? 1 : 0);
+// A finished level stays finished (Marek, 2026-12-03): later mistakes and time away lower readiness, never the map.
+const lessonDone = l => lessonPct(l) >= 1 || !!S.lessons["done:" + l.id] || !!S.lessons["gold:" + l.id];
+function keepDone() {
+  let ch = false;
+  allLessons().forEach(l => { if (l.items.length && !S.lessons["done:" + l.id] && lessonPct(l) >= 1) { S.lessons["done:" + l.id] = { ts: Date.now() }; ch = true; } });
+  if (ch) save();
+}
 function record(it, ok) { S.q[it.id] = { ok, last: Date.now(), n: (S.q[it.id]?.n || 0) + 1 }; save(); }
 const allLessons = () => C.units.flatMap(u => u.lessons);
 const openLessons = () => allLessons().filter(l => !l.locked);
@@ -107,16 +114,14 @@ const lessonReady = l => { const last = lastReview(l); return Math.round(lessonP
 const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? Math.round(ls.reduce((a, l) => a + lessonReady(l), 0) / ls.length) : 0; };
 // Map buttons are squished ellipses on a lip: [face width, face height, lip]. Keep in step with .n .c / .exam .c in app.css.
 const NODE = { n: [72, 58, 8], cur: [72, 58, 8], test: [72, 58, 8], exam: [72, 58, 8] }; // every level and the exam the same size, like Anna's
-// Like Duolingo (Marek, 2026-12-03): 3-6 stripes round a level, one filled for each share of its questions mastered.
-// All filled means the level is done: the ring goes away and only then can the level go gold.
-const ringSegs = its => { const n = Math.min(6, Math.max(3, its.length)), m = its.filter(mastered).length; return [m >= its.length ? n : Math.floor(m / its.length * n), n]; };
-// The striped ring hugs the button and its lip with a small even gap; the first stripe starts at the top, clockwise.
-const levelRing = ([k, n], [fw, fh, lip]) => {
-  const g = 8, sw = 7.5, rx = fw / 2 + g + sw / 2, ry = (fh + lip) / 2 + g + sw / 2, W = 2 * rx + sw, H = 2 * ry + sw, cx = W / 2, cy = H / 2;
+// One solid ring round a level (Marek, 2026-12-03, was stripes): it fills with the share of the level's questions mastered.
+// Full means the level is done: the ring goes away and the level can go gold.
+const ringPct = its => its.length ? its.filter(mastered).length / its.length : 0;
+// The ring hugs the button and its lip with a small even gap; it fills from the top, clockwise.
+const levelRing = (p, [fw, fh, lip]) => {
+  const g = 12, sw = 7.5, rx = fw / 2 + g + sw / 2, ry = (fh + lip) / 2 + g + sw / 2, W = 2 * rx + sw, H = 2 * ry + sw, cx = W / 2, cy = H / 2;
   const d = `M${cx} ${cy - ry}A${rx} ${ry} 0 1 1 ${cx} ${cy + ry}A${rx} ${ry} 0 1 1 ${cx} ${cy - ry}`;
-  const gap = 5.5, dash = 100 / n - gap, off = `stroke-dashoffset="${-gap / 2}"`; // gap in path units, round caps eat ~2.8 of it
-  const fill = Array.from({ length: k }, (_, i) => `${dash} ${i < k - 1 ? gap : 100}`).join(" ");
-  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t" stroke-dasharray="${dash} ${gap}" ${off}/>${k ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${fill}" ${off}/>` : ""}</svg>`;
+  return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t"/>${p > 0 ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${Math.max(1, p * 100).toFixed(1)} 200"/>` : ""}</svg>`;
 };
 function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
@@ -227,7 +232,7 @@ addEventListener("hashchange", () => closeSlide(true));
 export async function storeInfo(slug) {
   try { await loadCourse(slug); } catch { return null; }
   const ls = allLessons(), free = ls.filter(l => !l.locked), tap = TAPPED && LESSON[TAPPED]?.locked ? LESSON[TAPPED].title : "";
-  return { tutor: curTutor(), exam: examDate(), left: daysToExam(), done: free.filter(l => lessonPct(l) >= 1).length, free: free.length,
+  return { tutor: curTutor(), exam: examDate(), left: daysToExam(), done: free.filter(lessonDone).length, free: free.length,
     locked: ls.length - free.length, tapped: tap,
     units: C.units.map((u, ci) => ({ ci, title: u.title, n: u.lessons.filter(l => l.locked).length, titles: u.lessons.filter(l => l.locked).map(l => l.title) })).filter(u => u.n),
     pages: coursePages(ls) + (C.meta?.morePages || 0) }; // with the slides a free start has not read yet
@@ -295,7 +300,7 @@ export async function courseRoute(parts, nav, render) {
   const ghost = sheetMove(sub);
   setTabs(slug, sub);
   // A guest is asked to save the course on every course page they open (the first one at once), not inside a round.
-  if (isGuest() && !["lesson", "test", "gold", "review"].includes(sub)) setTimeout(() => { if (!document.querySelector(".session-top")) guestAsk(); }, 400);
+  if (isGuest() && !["lesson", "test", "gold", "review", "endless"].includes(sub)) setTimeout(() => { if (!document.querySelector(".session-top")) guestAsk(); }, 400);
   if (!sub) return viewMap();
   if (sub === "notes") return viewNotes(arg);
   if (sub === "practice") return viewPractice();
@@ -308,6 +313,7 @@ export async function courseRoute(parts, nav, render) {
   if (sub === "lesson") return startLesson(arg === "first" ? openLessons()[0]?.id ?? arg : arg); // "first": the ready screen's button
   if (sub === "test") return startTest(+arg);
   if (sub === "gold") return startGold(arg);
+  if (sub === "endless") return startEndless();
   if (sub === "review") return startReview(arg);
   nav("#/s/" + slug);
 }
@@ -636,10 +642,11 @@ function mapCut() {
 }
 const onMap = (cut, ui, k) => !cut || ui < cut.ui || (ui === cut.ui && k < cut.k);
 function nodes(cut = null) {
+  keepDone();
   const out = [];
   C.units.forEach((u, ui) => {
     if (!onMap(cut, ui, 0)) return;
-    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonPct(l) >= 1, gold: l.items.length > 0 && !!S.lessons["gold:" + l.id], /* only a won gold round (90 %+); a lost one used to count via every(solid), since its retries make every item "solid" (Anna, 2026-12-02) */ locked: !!l.locked }));
+    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonDone(l), gold: l.items.length > 0 && !!S.lessons["gold:" + l.id], /* only a won gold round (90 %+); a lost one used to count via every(solid), since its retries make every item "solid" (Anna, 2026-12-02) */ locked: !!l.locked }));
     const items = u.lessons.flatMap(l => l.items);
     if (items.length && onMap(cut, ui, u.lessons.length)) { const r = S.lessons["test:" + (u.id || ui)]; out.push({ kind: "test", ui, done: !!r, gold: !!r && r.best >= .9, locked: u.lessons.some(l => l.locked) }); }
   });
@@ -655,7 +662,7 @@ function nodes(cut = null) {
 }
 const MAPMAX = 590; // widest the map gets; wider screens get the side panel instead of empty map
 // Top-down like a book: chapter divider, its levels, the next chapter, and the exam goal at the end.
-const TOPPAD = 54, EXAMH = 300, DIVH = 56; // DIVH: the "— next chapter —" line between chapters plus the gap under it
+const TOPPAD = 54, EXAMH = 380, DIVH = 56; // DIVH: the "— next chapter —" line between chapters plus the gap under it
 // Desktop (side panel showing) packs the nodes tighter with a gentler zig-zag; phones keep the roomier map.
 // the short name under a level: the course's own short title if it has one, else the topic half of "Topic: detail"
 const mapName = l => {
@@ -703,15 +710,15 @@ function viewMap() {
     let lj = 0; const nLessons = byCh[ui].filter(n => n.kind !== "test").length;
     byCh[ui].forEach((n, j) => {
       if (n.cur && j === 0 && ui > 0) y += 36; // room for the "Start" bubble under the chapter line
-      else if (n.cur && j > 0) y += 14; // and above the striped ring, clear of the level before it
+      else if (n.cur && j > 0) y += 20; // and above the striped ring, clear of the level before it
       const big = n.cur ? CURX : 0, ny = y + STEPY / 2 + big * .75, nx = CX + SWAY[k % SWAY.length] * sw;
       pts.push([nx, ny]);
       const state = n.locked || n.next ? "nlock" : n.cur ? "cur" : n.gold ? "gold" : n.done ? "done" : "cur";
       const icon = n.locked || n.next ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
       const rp = !n.cur ? null : n.kind === "test" ? chapterReady(ui) : lessonReady(n.l); // the ring only goes round the level in progress
       // every open level that isn't finished shows its stripes; a finished one shows none (Marek, 2026-12-03)
-      let rs = n.locked || n.next || n.done ? null : ringSegs(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items);
-      if (rs && rs[0] >= rs[1]) rs = null;
+      let rs = n.locked || n.next || n.done ? null : ringPct(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items);
+      if (rs >= 1) rs = null;
       const label = (n.kind === "test" ? `${t("testTitle")}: ${u.title}` : n.l.title) + (rp == null ? "" : ` · ${rp} % ${t("readiness")}`);
       const key = n.kind === "test" ? `data-test="${ui}"` : `data-lesson="${esc(n.l.id)}"`;
       // Like Duolingo: no name under a level (the colour says done, grey says not yet); a tap opens a card with the name
@@ -719,7 +726,7 @@ function viewMap() {
       const pt = n.kind === "test" ? t("unitQuiz") : n.l.title;
       const ps = (n.kind === "test" ? u.title : t("mapLesson", { x: ++lj, y: nLessons })) + (rp == null ? "" : ` · ${rp} %`) + (n.kind === "test" || !TAGS?.[n.l.id] ? "" : ` · ${TAGS[n.l.id]}`);
       out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}" data-pt="${esc(pt)}" data-ps="${esc(ps)}">
-        ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
+        ${rs != null ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
       if (n.cur) { curPt = pts.length - 1; curY = ny; }
       // One tutor on the whole map, beside the level in progress (one per chapter looked spammy, Marek 2026-11-11)
       if (n.cur) out += `<div class="tut" style="left:${nx > CX ? nx - 140 * sc : nx + 140 * sc}px;top:${ny + 14}px">${tutorArt(me, "bob", "happy")}</div>`;
@@ -736,8 +743,11 @@ function viewMap() {
   }
   const EXAMY = y + 110, total = y + EXAMH;
   // Bright gold once every level is done or the exam is a week away; muted gold before that.
-  const left = daysToExam(), near = (list.length && list.every(n => n.done)) || (left != null && left <= 7);
-  out += `<div class="exam ${near ? "near" : "far"}" style="top:${EXAMY}px;left:${CX}px"><div class="eb"><div class="c">${EXAM_CUP}</div>${curPt < 0 ? `<div class="etut">${tutorArt(curTutor(), "", "happy")}</div>` : ""}</div><b>${t("exam")}</b><small>${esc(examLine())}</small></div>`;
+  const left = daysToExam(), all = list.length > 0 && list.every(n => n.done), near = all || (left != null && left <= 7);
+  // The exam is the prize and, once every level is done, the course's one endless level (Marek, 2026-12-03): each round
+  // pulls questions at random from the whole course. Before that a tap says what opens it.
+  const endless = all && !lockedCount();
+  out += `<div class="exam ${near ? "near" : "far"}${endless ? " open" : ""}" style="top:${EXAMY}px;left:${CX}px" data-x="${CX}" data-y="${EXAMY}" data-pt="${esc(endless ? t("endlessTitle") : t("exam"))}" data-ps="${esc(t("endlessSub"))}"><div class="eb"><button class="c" data-endless data-state="${endless ? "open" : "next"}" aria-label="${esc(t("exam") + (endless ? " · " + t("endlessTitle") : ""))}">${EXAM_CUP}</button>${curPt < 0 ? `<div class="etut">${tutorArt(curTutor(), "", "happy")}</div>` : ""}</div><b>${t("exam")}</b><small>${esc(examLine())}</small></div>`;
   mw.style.height = total + "px"; mw.style.width = W + "px"; mw.innerHTML = out;
   if (OPENING) {
     OPENING = false;
@@ -772,15 +782,16 @@ function viewMap() {
   };
   head(cur >= 0 ? list[cur].ui : units.length - 1);
   window.onscroll = onScroll;
-  $$("[data-lesson],[data-test]", mw).forEach(b => b.onclick = () => {
+  $$("[data-lesson],[data-test],[data-endless]", mw).forEach(b => b.onclick = () => {
     const st = b.dataset.state;
+    if (b.dataset.endless != null) return mapPop(mw, b, st === "next" ? t("endlessLocked") : "");
     if (st === "paywall") { TAPPED = b.dataset.lesson ?? null; return ACCESS.paid ? toast(t(ACCESS.status === "failed" ? "restFailed" : "restBuilding")) : sells() ? ctx.nav("#/unlock") : toast(t("lockedApp")); }
     if (st === "next") return mapPop(mw, b, t(b.dataset.test != null ? "testLocked" : "levelLocked")); // grey card, like Duolingo, not a toast over the banner
     if (st === "gold") return mapPop(mw, b, "", true); // a bubble under the level like Duolingo's Legendary, not a sheet over the page (Marek, 2026-12-03)
     mapPop(mw, b);
   });
   mapPopClose();
-  document.addEventListener("pointerdown", MAPPOP_OFF = e => { if (!e.target.closest(".npop, .n .c")) $(".npop")?.remove(); }, true);
+  document.addEventListener("pointerdown", MAPPOP_OFF = e => { if (!e.target.closest(".npop, .n .c, .exam .c")) $(".npop")?.remove(); }, true);
   requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(false); });
   if (locked && ACCESS.building) watchRest();
 }
@@ -788,18 +799,19 @@ function viewMap() {
 let MAPPOP_OFF = null;
 function mapPopClose() { if (MAPPOP_OFF) document.removeEventListener("pointerdown", MAPPOP_OFF, true); MAPPOP_OFF = null; }
 function mapPop(mw, b, lockMsg, gold = false) {
-  const n = b.closest(".n"), old = $(".npop", mw), same = old && old.dataset.for === (b.dataset.lesson ?? "t" + b.dataset.test);
+  const key = b.dataset.endless != null ? "exam" : b.dataset.lesson ?? "t" + b.dataset.test;
+  const n = b.closest(".n, .exam"), old = $(".npop", mw), same = old && old.dataset.for === key;
   old?.remove();
   if (same) return;
   const W = +mw.dataset.w || mw.clientWidth, PW = Math.min(300, W - 24), nx = +n.dataset.x, ny = +n.dataset.y;
   const L = Math.max(12, Math.min(W - PW - 12, nx - PW / 2));
-  const href = b.dataset.test != null ? `#/s/${SLUG}/test/${b.dataset.test}` : `#/s/${SLUG}/lesson/${b.dataset.lesson}`;
+  const href = key === "exam" ? `#/s/${SLUG}/endless` : b.dataset.test != null ? `#/s/${SLUG}/test/${b.dataset.test}` : `#/s/${SLUG}/lesson/${b.dataset.lesson}`;
   const pop = document.createElement("div");
-  pop.className = "npop" + (lockMsg ? " np-lock" : "");
-  pop.dataset.for = b.dataset.lesson ?? "t" + b.dataset.test;
-  // under the circle and its progress ring, whichever reaches lower
-  const below = Math.max(...[...n.querySelectorAll(".c, .rg")].map(e => e.getBoundingClientRect().bottom)) - mw.getBoundingClientRect().top;
-  pop.style.cssText = `left:${L}px;top:${(isFinite(below) ? below : ny + 40) + 14}px;width:${PW}px;--chc:${n.style.getPropertyValue("--chc")};--ax:${nx - L}px`;
+  pop.className = "npop" + (lockMsg ? " np-lock" : "") + (key === "exam" ? " np-exam" : "");
+  pop.dataset.for = key;
+  // under the circle and its progress ring, whichever reaches lower (the exam: under its name and date too)
+  const below = Math.max(...[...n.querySelectorAll(".c, .rg, :scope > b, :scope > small")].map(e => e.getBoundingClientRect().bottom)) - mw.getBoundingClientRect().top;
+  pop.style.cssText = `left:${L}px;top:${(isFinite(below) ? below : ny + 40) + 14}px;width:${PW}px;${key === "exam" ? "" : `--chc:${n.style.getPropertyValue("--chc")};`}--ax:${nx - L}px`;
   if (gold) {
     // Gold: what it asks (every question once, no tips, 90 % right first time), then "again" in white and "go gold" in gold.
     const isTest = b.dataset.test != null, gHref = isTest ? href : `#/s/${SLUG}/gold/${encodeURIComponent(b.dataset.lesson)}`;
@@ -807,7 +819,7 @@ function mapPop(mw, b, lockMsg, gold = false) {
     pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(t(isTest ? "goldTestSub" : "goldSub", { n: GOLD_AT }))}</small>${isTest ? "" : `<button class="npop-go" data-h="${href}">${t("goldRepeat")}</button>`}<button class="npop-go gold" data-h="${gHref}">${t("goldGo")}</button>`;
     pop.querySelectorAll("button").forEach(x => x.onclick = () => ctx.nav(x.dataset.h));
   } else {
-    pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(lockMsg || n.dataset.ps)}</small>${lockMsg ? "" : `<button class="npop-go">${t(b.dataset.test != null ? "mapStart" : "mapGo")}</button>`}`;
+    pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(lockMsg || n.dataset.ps)}</small>${lockMsg ? "" : `<button class="npop-go">${t(key === "exam" ? "endlessGo" : b.dataset.test != null ? "mapStart" : "mapGo")}</button>`}`;
     if (!lockMsg) pop.querySelector("button").onclick = () => ctx.nav(href);
   }
   mw.append(pop);
@@ -818,10 +830,10 @@ function mapPop(mw, b, lockMsg, gold = false) {
 // Wide screens only (CSS hides it below 1200px): today's tasks, readiness, the tutor. No streak: readiness and the countdown replace it.
 function sidePanel(locked, page = "map") {
   const r = readiness(), left = daysToExam(), due = dueIds().length, seen = Object.keys(S.cards).length + Object.keys(S.q).length;
-  const ls = openLessons(), done = ls.filter(l => lessonPct(l) >= 1).length;
+  const ls = openLessons(), done = ls.filter(lessonDone).length;
   const tasks = [];
   if (due) tasks.push([`#/s/${SLUG}/review/due`, HUB.cards, t("taskCards")]);
-  ls.filter(l => lessonPct(l) < 1).slice(0, 3).forEach(l => tasks.push([`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, HUB.book, t("taskLearn", { name: l.title })]));
+  ls.filter(l => !lessonDone(l)).slice(0, 3).forEach(l => tasks.push([`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, HUB.book, t("taskLearn", { name: l.title })]));
   if (seen) tasks.push([`#/s/${SLUG}/review/mix`, HUB.bolt, t("taskMix")]);
   const taskCard = tasks.length ? `<div class="sc"><div class="sc-h"><b>${t("todayTasks")}</b></div>${tasks.map(([href, icon, label]) => `<a class="task" href="${href}"><span class="ico">${icon}</span><b>${esc(label)}</b></a>`).join("")}</div>` : "";
   const readyCard = `<a class="sc sc-ready${studiedToday() ? "" : " todo"}" href="#/s/${SLUG}/progress">${brainIcon(r, 64)}<div><b>${r} %</b><span>${t("readinessTitle")} · ${esc(t("doneOf", { x: done, y: ls.length }))}</span></div>${left == null ? "" : `<div class="sc-exam">${calIcon(new Date(examDate() + "T12:00").getDate())}<div><b>${esc(daysTxt(Math.max(0, left)))}</b><span>${t("toExam")}</span></div></div>`}</a>`;
@@ -974,6 +986,12 @@ function startGold(id) {
   const l = LESSON[id];
   if (!l || l.locked || !l.items.length) return ctx.nav("#/s/" + SLUG);
   runSession({ title: l.title, items: shuffle(l.items), gold: l, back: "#/s/" + SLUG });
+}
+// The endless level at the end of the map: a round of questions drawn at random from the whole course.
+function startEndless() {
+  const { list } = nodes(mapCut()), pool = openLessons().flatMap(l => l.items);
+  if (!pool.length || !list.length || !list.every(n => n.done) || lockedCount()) return ctx.nav("#/s/" + SLUG);
+  runSession({ title: t("endlessTitle"), items: shuffle(pool).slice(0, ROUND), endless: true, back: "#/s/" + SLUG });
 }
 function startReview(kind) {
   const list = kind === "due" ? dueIds().map(id => ITEM[id]) : kind === "mistakes" ? mistakeIds().map(id => ITEM[id])
@@ -1301,9 +1319,9 @@ function finish(st) {
   if (st.test != null) { const k = "test:" + st.test; S.lessons[k] = { ts: Date.now(), best: Math.max(S.lessons[k]?.best || 0, pct / 100) }; }
   const won = st.gold && pct >= GOLD_AT;
   if (won) S.lessons["gold:" + st.gold.id] = { ts: Date.now(), best: pct / 100 };
-  save(); SYNC.push(); pushWidget();
+  keepDone(); save(); SYNC.push(); pushWidget();
   appRemindPlan(remindPlan()); // today is studied now: no reminder today
-  const more = l && lessonPct(l) < 1;
+  const more = l && !lessonDone(l);
   clearCheer();
   // The iPhone app asks about reminders once, after the first lesson finished all the way, never at launch (Apple 4.5.4).
   const askRemind = l && !more && !st.gold && appRemindSupported() && !store.get("remindAsked");
@@ -1317,7 +1335,7 @@ function finish(st) {
   // No automatic "what was confusing?" question after the first lesson any more (Marek, 2026-12-03); feedback stays in Settings.
   const what = t(st.test != null ? "testDone" : more ? "doneMore" : "doneTitle");
   const head = st.gold ? t(won ? "goldWon" : "goldMiss", { n: GOLD_AT }) : stars === 3 ? t("donePerfect") : stars === 2 ? t("doneGreat") : what;
-  const sub = [st.gold || head === what ? "" : what, l || st.test != null || st.gold ? st.title : ""].filter(Boolean).join(" · "); // what was finished still gets said when the headline praises instead
+  const sub = [st.gold || head === what ? "" : what, l || st.test != null || st.gold || st.endless ? st.title : ""].filter(Boolean).join(" · "); // what was finished still gets said when the headline praises instead
   // Three numbers (Marek, 2026-11-17): the whole course's test readiness now and how far this round moved it, how well
   // the round went, and how long it took. No XP: it isn't used for anything the student sees.
   const ready = readiness(), gain = ready - st.ready0;
@@ -1328,7 +1346,7 @@ function finish(st) {
   const boxes = [[t("correct"), pct, " %", "g"], [t("endTime"), clock(Date.now() - st.started), null, "b"]];
   // The free start is over (every open lesson finished, the rest locked, not bought): Continue goes to the store, naming
   // the next lesson, instead of back to a map with nothing left to open (Marek, 2026-11-17).
-  const sell = l && !more && !st.gold && !ACCESS.paid && sells() && lockedCount() > 0 && openLessons().every(x => lessonPct(x) >= 1);
+  const sell = l && !more && !st.gold && !ACCESS.paid && sells() && lockedCount() > 0 && openLessons().every(lessonDone);
   if (sell) TAPPED = allLessons().find(x => x.locked)?.id ?? null;
   // A new visitor plays the first lesson before making an account (Marek, 2026-11-27): after the reward, Continue asks for
   // the name and password; the course's home comes after that.
@@ -1415,7 +1433,7 @@ const HUB = {
 
 /* ---------- profile ---------- */
 function viewProfile() {
-  const ls = allLessons(), done = ls.filter(l => lessonPct(l) >= 1).length, left = daysToExam(), r = readiness();
+  const ls = allLessons(), done = ls.filter(lessonDone).length, left = daysToExam(), r = readiness();
   const name = store.get("name", "") || t("student"), tu = curTutor();
   const tutorLine = lang() === "cs" ? tutorWith(tu) : t("withTutor", { name: tutorOf(tu).name });
   // Settings-style rows (Apple HIG: grouped lists, colour sparingly), not four tinted tiles
@@ -1438,7 +1456,7 @@ const dpHead = title => `<header class="set-h"><a class="set-x" href="#/s/${SLUG
 // the one thing to do next, named: due cards first, then the next unfinished level, else a mixed quiz
 function nextTask() {
   if (dueIds().length) return [`#/s/${SLUG}/review/due`, t("taskCards")];
-  const l = openLessons().find(l => lessonPct(l) < 1);
+  const l = openLessons().find(l => !lessonDone(l));
   if (l) return [`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, t("taskLearn", { name: l.title })];
   return [`#/s/${SLUG}/review/mix`, t("taskMix")];
 }
@@ -1456,7 +1474,7 @@ const dpTop = (num, label, sub, art, call) => `<section class="dpx"><div class="
 const milestones = r => `<div class="sgrp dp-ms"><div class="ms-track"><i style="--f:${Math.max(0, Math.min(1, (r - 25) / 75)).toFixed(3)}"></i></div>
   ${[25, 50, 75, 100].map(m => `<div class="ms${r >= m ? " on" : ""}">${brainIcon(m, 44)}<small>${m}%</small></div>`).join("")}</div>`;
 function viewReady() {
-  const r = readiness(), ls = allLessons(), done = ls.filter(l => lessonPct(l) >= 1).length, now = Date.now();
+  const r = readiness(), ls = allLessons(), done = ls.filter(lessonDone).length, now = Date.now();
   const started = ls.filter(l => lessonPct(l) > 0 && lastReview(l)), age = l => (now - lastReview(l)) / DAY;
   // one sentence: the level losing the most to time (its name stands out), else what's left to learn, else all fresh
   const stale = started.filter(l => age(l) >= 4).sort((a, b) => lessonPct(b) * age(b) - lessonPct(a) * age(a))[0];

@@ -486,7 +486,7 @@ export default {
  "goldTitle": "ゴールドに挑戦",
  "goldSub": "レッスンの全問題を、解説なしで解きます。{n} %以上でゴールドになります。",
  "goldTestSub": "テストで{n} %以上を取るとゴールドになります。",
- "goldGo": "ゴールドに挑戦する",
+ "goldGo": "ゴールドに挑戦する", "endlessTitle": "エンドレス練習", "endlessSub": "コース全体から毎回ちがう問題。好きなだけ練習できます。", "endlessGo": "練習する", "endlessLocked": "すべてのレッスンとテストを終えると、ここでコース全体のエンドレス練習が始まります。",
  "goldRepeat": "練習だけする",
  "goldWon": "ゴールドレッスン！",
  "goldMiss": "惜しい！ゴールドには{n} %が必要です。",

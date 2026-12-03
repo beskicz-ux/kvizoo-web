@@ -495,7 +495,7 @@ export default {
  "goldTitle": "Altına git",
  "goldSub": "Dersteki tüm sorular, anlatım yok. {n} % veya üstü yap, altın olsun.",
  "goldTestSub": "Testte {n} % veya üstü yap, altın olsun.",
- "goldGo": "Altına git",
+ "goldGo": "Altına git", "endlessTitle": "Sonsuz alıştırma", "endlessSub": "Tüm kurstan sorular, her seferinde farklı. İstediğin kadar çalış.", "endlessGo": "Alıştırma yap", "endlessLocked": "Tüm dersleri ve testleri bitir, tüm kursun sonsuz alıştırması burada açılsın.",
  "goldRepeat": "Sadece pratik yap",
  "goldWon": "Altın ders!",
  "goldMiss": "Az kaldı! Altın için {n} % gerekiyor.",

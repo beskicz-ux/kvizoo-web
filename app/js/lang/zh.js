@@ -486,7 +486,7 @@ export default {
  "goldTitle": "冲金",
  "goldSub": "这节课的所有题目，不看讲解。达到 {n} % 或以上就会变成金色。",
  "goldTestSub": "测试达到 {n} % 或以上就会变成金色。",
- "goldGo": "去冲金",
+ "goldGo": "去冲金", "endlessTitle": "无限练习", "endlessSub": "来自整个课程的题目，每次都不同。想练多少就练多少。", "endlessGo": "练习", "endlessLocked": "完成所有课程和测试后，这里会开启整个课程的无限练习。",
  "goldRepeat": "只是练习",
  "goldWon": "金色课程！",
  "goldMiss": "差一点！金色需要 {n} %。",

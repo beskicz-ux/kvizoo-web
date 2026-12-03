@@ -504,7 +504,7 @@ export default {
  "goldTitle": "Vise l'or",
  "goldSub": "Toutes les questions de la leçon, sans cours. Fais {n} % ou plus et elle passe en or.",
  "goldTestSub": "Fais {n} % ou plus au test et il passe en or.",
- "goldGo": "Viser l'or",
+ "goldGo": "Viser l'or", "endlessTitle": "Entraînement sans fin", "endlessSub": "Des questions de tout le cours, différentes à chaque fois. Entraîne-toi autant que tu veux.", "endlessGo": "S'entraîner", "endlessLocked": "Termine toutes les leçons et tous les tests pour ouvrir ici l'entraînement sans fin sur tout le cours.",
  "goldRepeat": "Juste réviser",
  "goldWon": "Leçon en or !",
  "goldMiss": "Presque ! Il faut {n} % pour l'or.",

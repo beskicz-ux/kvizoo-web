@@ -486,7 +486,7 @@ export default {
  "goldTitle": "골드 도전",
  "goldSub": "레슨의 모든 문제를 설명 없이 풀어요. {n} % 이상이면 골드가 돼요.",
  "goldTestSub": "테스트에서 {n} % 이상이면 골드가 돼요.",
- "goldGo": "골드 도전하기",
+ "goldGo": "골드 도전하기", "endlessTitle": "무한 연습", "endlessSub": "코스 전체에서 매번 다른 문제. 원하는 만큼 연습하세요.", "endlessGo": "연습하기", "endlessLocked": "모든 레슨과 테스트를 마치면 여기서 코스 전체 무한 연습이 열려요.",
  "goldRepeat": "그냥 연습하기",
  "goldWon": "골드 레슨!",
  "goldMiss": "아깝네요! 골드는 {n} %가 필요해요.",

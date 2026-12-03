@@ -504,7 +504,7 @@ export default {
  "goldTitle": "A por el oro",
  "goldSub": "Todas las preguntas de la lección, sin teoría. Saca {n} % o más y se vuelve de oro.",
  "goldTestSub": "Saca {n} % o más en el test y se vuelve de oro.",
- "goldGo": "A por el oro",
+ "goldGo": "A por el oro", "endlessTitle": "Práctica sin fin", "endlessSub": "Preguntas de todo el curso, distintas cada vez. Practica todo lo que quieras.", "endlessGo": "Practicar", "endlessLocked": "Termina todas las lecciones y pruebas y aquí se abrirá la práctica sin fin de todo el curso.",
  "goldRepeat": "Solo practicar",
  "goldWon": "¡Lección de oro!",
  "goldMiss": "¡Casi! Para el oro necesitas {n} %.",

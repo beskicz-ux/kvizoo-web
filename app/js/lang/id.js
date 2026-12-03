@@ -486,7 +486,7 @@ export default {
  "goldTitle": "Kejar emas",
  "goldSub": "Semua soal di pelajaran ini, tanpa materi. Dapat {n} % atau lebih dan jadi emas.",
  "goldTestSub": "Dapat {n} % atau lebih di tes dan jadi emas.",
- "goldGo": "Kejar emas",
+ "goldGo": "Kejar emas", "endlessTitle": "Latihan tanpa batas", "endlessSub": "Soal dari seluruh kursus, beda setiap kali. Berlatihlah sebanyak yang kamu mau.", "endlessGo": "Berlatih", "endlessLocked": "Selesaikan semua pelajaran dan tes, lalu latihan tanpa batas dari seluruh kursus terbuka di sini.",
  "goldRepeat": "Latihan saja",
  "goldWon": "Pelajaran emas!",
  "goldMiss": "Hampir! Emas butuh {n} %.",

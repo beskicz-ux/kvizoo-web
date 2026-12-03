@@ -495,7 +495,7 @@ export default {
  "goldTitle": "Auf Gold",
  "goldSub": "Alle Fragen der Lektion, ohne Erklärteil. Schaff {n} % oder mehr und sie wird golden.",
  "goldTestSub": "Schaff {n} % oder mehr im Test und er wird golden.",
- "goldGo": "Auf Gold gehen",
+ "goldGo": "Auf Gold gehen", "endlessTitle": "Endloses Üben", "endlessSub": "Fragen aus dem ganzen Kurs, jedes Mal andere. Übe, so viel du willst.", "endlessGo": "Üben", "endlessLocked": "Schließe alle Lektionen und Tests ab, dann öffnet sich hier endloses Üben mit dem ganzen Kurs.",
  "goldRepeat": "Nur üben",
  "goldWon": "Goldene Lektion!",
  "goldMiss": "Knapp! Für Gold brauchst du {n} %.",

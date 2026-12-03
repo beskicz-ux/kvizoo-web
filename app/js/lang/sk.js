@@ -513,7 +513,7 @@ export default {
  "goldTitle": "Na zlato",
  "goldSub": "Všetky otázky lekcie, bez výkladu. Daj {n} % a viac a lekcia zozlatne.",
  "goldTestSub": "Daj test na {n} % a viac a zozlatne.",
- "goldGo": "Ísť na zlato",
+ "goldGo": "Ísť na zlato", "endlessTitle": "Nekonečné precvičovanie", "endlessSub": "Otázky z celého kurzu, zakaždým iné. Precvičuj, koľko chceš.", "endlessGo": "Precvičovať", "endlessLocked": "Dokonči všetky lekcie a testy a otvorí sa tu nekonečné precvičovanie z celého kurzu.",
  "goldRepeat": "Len zopakovať",
  "goldWon": "Zlatá lekcia!",
  "goldMiss": "Skoro! Na zlato potrebuješ {n} %.",
