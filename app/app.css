@@ -755,7 +755,6 @@ a.sc{color:var(--text); text-decoration:none}
   ::-webkit-scrollbar-button{display:none; width:0; height:0}
   @supports (-moz-appearance:none){ *{scrollbar-width:thin; scrollbar-color:var(--line) transparent} }
 }
-}
 
 /* =====================================================================
    v3 PALETTE "Midnight & Violet" (Marek's pick, 2026-11-11): one token set for every screen. Change colours here only.
