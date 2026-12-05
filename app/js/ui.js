@@ -73,7 +73,7 @@ const W = 'fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" s
 export const SET_ICONS = {
   gear: ["#64748B", `<svg viewBox="0 0 24 24" ${W}><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/></svg>`],
   date: ["#FF5A47", `<svg viewBox="0 0 24 24" ${W}><rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>`],
-  goal: ["#FF8A2B", `<svg viewBox="0 0 24 24" ${W}><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 2M10 3h4"/></svg>`],
+  goal: ["#FF8A2B", `<svg viewBox="0 0 24 24" ${W}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>`],
   bell: ["#A866FF", `<svg viewBox="0 0 24 24" ${W}><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`],
   voice: ["#E5446D", `<svg viewBox="0 0 24 24" ${W}><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/></svg>`],
   lang: ["#3B8BFF", `<svg viewBox="0 0 24 24" ${W}><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-3 3.2-3 13.8 0 17M12 3.5c3 3.2 3 13.8 0 17"/></svg>`],
@@ -207,11 +207,11 @@ function fadeOut(...els) {
 /* ---------- a wheel of years: a scroll-snap list, the middle row is the pick ---------- */
 // Like the phone's own picker: flick it and it settles on a row. A mouse scrolls it or clicks a row; keys: arrows (a year),
 // Page Up/Down (five), Home/End, or the four digits typed. Only min…max exist, so nothing out of range can be picked.
-export function yearWheel(box, { min, max, value, labelledby, onChange, rows = 3 }) {
+export function yearWheel(box, { min, max, value, labelledby, onChange, rows = 3, label = String }) {
   const ROW = 44, n = max - min + 1, clamp = i => Math.max(0, Math.min(n - 1, i));
   let cur = clamp((value ?? max) - min), typed = "", typedAt = 0, timer = 0;
   box.className = "wheel"; box.style.setProperty("--rows", rows);
-  box.innerHTML = `<div class="wh-list" role="listbox" tabindex="0" aria-labelledby="${esc(labelledby)}"><i class="wh-pad"></i>${Array.from({ length: n }, (_, i) => `<div class="wh-o" role="option" id="whO${i}" data-i="${i}" aria-selected="false">${min + i}</div>`).join("")}<i class="wh-pad"></i></div>`;
+  box.innerHTML = `<div class="wh-list" role="listbox" tabindex="0" aria-labelledby="${esc(labelledby)}"><i class="wh-pad"></i>${Array.from({ length: n }, (_, i) => `<div class="wh-o" role="option" id="whO${i}" data-i="${i}" aria-selected="false">${esc(label(min + i))}</div>`).join("")}<i class="wh-pad"></i></div>`;
   const list = box.firstElementChild, opts = list.querySelectorAll(".wh-o");
   const mark = i => {
     opts[cur].classList.remove("on"); opts[cur].setAttribute("aria-selected", "false");
@@ -271,31 +271,38 @@ export const PRAC_ICONS = {
 /* ---------- course icons. Keys are what is stored, so don't rename them. ---------- */
 // One-colour line glyphs, like SF Symbols (Marek, 2026-12-04: calm, one accent). They take the colour of the text around
 // them: white on the course's colour, the colour itself on a grey tile. Same keys as before, so saved picks still work.
-const CI = body => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+// Course icons: solid two-tone objects, not outline symbols (Marek, 2026-12-05: "these feel like symbols", picked C).
+// The object is the text colour (white on the course square), its second tone the same at half, and small details
+// (bookmark, buttons, bubbles) in --ic2, the square's own colour, so they read as cut into the object.
+const CS = body => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const cF = 'fill="currentColor"', cL = 'fill="currentColor" fill-opacity=".5"', cD = 'fill="var(--ic2)"';
+const cSF = w => `fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+const cSL = w => `fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+const cSD = w => `fill="none" stroke="var(--ic2)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
 export const COURSE_ICONS = {
-  book: CI('<path d="M5 19.5V4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5 1.5 1.5 0 0 0 6.5 21H19v-3"/>'),
-  ruler: CI('<path d="M4 20V4l16 16zM8.5 15.5V12l3.5 3.5zM4 8h2M4 12h2"/>'),
-  calc: CI('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>'),
-  chart: CI('<path d="M4 20h16M7 16v-4M12 16V6M17 16v-7"/>'),
-  coin: CI('<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7M14.5 8.5 10 12l4.5 3.5"/>'),
-  scales: CI('<path d="M12 4v15.5M8 20h8M5 7h14M5 7l-2.5 6a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/>'),
-  flask: CI('<path d="M9.5 3h5M10.5 3v6.2L5.1 18.4A1.7 1.7 0 0 0 6.6 21h10.8a1.7 1.7 0 0 0 1.5-2.6L13.5 9.2V3M7.4 15h9.2"/>'),
-  dna: CI('<path d="M7 3c0 4.5 10 4.5 10 9s-10 4.5-10 9M17 3c0 4.5-10 4.5-10 9s10 4.5 10 9M9.2 6.5h5.6M9.2 17.5h5.6"/>'),
-  atom: CI('<circle cx="12" cy="12" r="1.2"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>'),
-  heart: CI('<path d="M12 20s-8-4.7-8-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 8 2.4C20 15.3 12 20 12 20z"/><path d="M7 12.5h2.5L11 10l2 4 1.5-1.5H17"/>'),
-  brain: CI('<path d="M12 5.5A3 3 0 0 0 6.5 7a3 3 0 0 0-1.8 5 3 3 0 0 0 1.8 5 3 3 0 0 0 5.5 1.5zM12 5.5A3 3 0 0 1 17.5 7a3 3 0 0 1 1.8 5 3 3 0 0 1-1.8 5 3 3 0 0 1-5.5 1.5zM12 5.5v13"/>'),
-  laptop: CI('<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18M10.5 8.5 9 10l1.5 1.5M13.5 8.5 15 10l-1.5 1.5"/>'),
-  gear: CI('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
-  temple: CI('<path d="M3.5 9 12 4l8.5 5zM6.5 9v8M10 9v8M14 9v8M17.5 9v8M4 17h16M3 20.5h18"/>'),
-  globe: CI('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>'),
-  scroll: CI('<path d="M6 3h8.5L19 7.5V21H6zM14 3v5h5M9 12.5h6M9 16.5h6"/>'),
-  palette: CI('<path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-2 0-1.5-1.5-1.8-1.5-3s1-2 2.5-2H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8z"/><path d="M7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01"/>'),
-  music: CI('<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
-  speech: CI('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5zM8 9h8M8 12h5"/>'),
-  pencil: CI('<path d="M15.5 4.5l4 4L8 20H4v-4zM13 7l4 4"/>'),
-  lens: CI('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/>'),
-  trend: CI('<path d="M3.5 17l6-6 4 4 7-7.5M15 7.5h5.5V13"/>'),
-  star: CI('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'),
+  book: CS(`<rect x="6" y="15.5" width="13" height="5.5" rx="1.5" ${cL}/><path d="M5 5a2 2 0 0 1 2-2h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a2 2 0 0 0-2 2z" ${cF}/><path d="M13.5 3h3.5v7.5l-1.75-1.4-1.75 1.4z" ${cD}/>`),
+  ruler: CS(`<g transform="rotate(-45 12 12)"><rect x="1.5" y="8" width="21" height="8" rx="1.8" ${cF}/><path d="M5 8v3M8.5 8v4.6M12 8v3M15.5 8v4.6M19 8v3" ${cSD(1.5)}/></g>`),
+  calc: CS(`<rect x="5" y="2.5" width="14" height="19" rx="3.2" ${cF}/><rect x="7.4" y="5" width="9.2" height="4.6" rx="1.3" ${cD}/><g ${cD}><circle cx="9" cy="13.2" r="1.35"/><circle cx="12" cy="13.2" r="1.35"/><circle cx="15" cy="13.2" r="1.35"/><circle cx="9" cy="17.4" r="1.35"/><circle cx="12" cy="17.4" r="1.35"/><circle cx="15" cy="17.4" r="1.35"/></g>`),
+  chart: CS(`<rect x="3.6" y="11.5" width="4.6" height="9" rx="1.4" ${cL}/><rect x="9.7" y="3.5" width="4.6" height="17" rx="1.4" ${cF}/><rect x="15.8" y="8" width="4.6" height="12.5" rx="1.4" ${cL}/>`),
+  coin: CS(`<rect x="2.5" y="16.2" width="11" height="4.5" rx="2.25" ${cL}/><rect x="3.5" y="11.4" width="11" height="4.5" rx="2.25" ${cL}/><circle cx="15.3" cy="12.6" r="6.6" ${cF}/><circle cx="15.3" cy="12.6" r="4.1" ${cSD(1.5)}/>`),
+  scales: CS(`<path d="M5.5 7 2.6 12.6M5.5 7l2.9 5.6M18.5 7l-2.9 5.6M18.5 7l2.9 5.6" ${cSL(1.3)}/><path d="M12 5v14M4.5 7h15" ${cSF(2.2)}/><circle cx="12" cy="4.6" r="1.9" ${cF}/><rect x="7.5" y="18.4" width="9" height="2.8" rx="1.4" ${cF}/><path d="M1.8 12.6h7.4a3.7 3.7 0 0 1-7.4 0zM14.8 12.6h7.4a3.7 3.7 0 0 1-7.4 0z" ${cF}/>`),
+  flask: CS(`<path d="M9 2.5h6v2h-1v4.6l5.4 9.2a2.2 2.2 0 0 1-1.9 3.2h-11a2.2 2.2 0 0 1-1.9-3.2L10 9.1V4.5H9z" ${cL}/><path d="M7.4 13.5h9.2l2.8 4.8a2.2 2.2 0 0 1-1.9 3.2h-11a2.2 2.2 0 0 1-1.9-3.2z" ${cF}/><circle cx="10" cy="17.3" r="1.2" ${cD}/><circle cx="13.6" cy="15.6" r=".85" ${cD}/>`),
+  dna: CS(`<path d="M17 3c0 4.5-10 4.5-10 9s10 4.5 10 9" ${cSL(2.6)}/><path d="M9.2 6.4h5.6M10.6 9.4h2.8M10.6 14.6h2.8M9.2 17.6h5.6" ${cSF(1.7)}/><path d="M7 3c0 4.5 10 4.5 10 9s-10 4.5-10 9" ${cSF(2.6)}/>`),
+  atom: CS(`<ellipse cx="12" cy="12" rx="9.2" ry="3.7" ${cSL(1.8)}/><ellipse cx="12" cy="12" rx="9.2" ry="3.7" transform="rotate(60 12 12)" ${cSL(1.8)}/><ellipse cx="12" cy="12" rx="9.2" ry="3.7" transform="rotate(120 12 12)" ${cSL(1.8)}/><circle cx="12" cy="12" r="2.8" ${cF}/><circle cx="21.2" cy="12" r="1.6" ${cF}/><circle cx="7.4" cy="4" r="1.6" ${cF}/><circle cx="7.4" cy="20" r="1.6" ${cF}/>`),
+  heart: CS(`<path d="M12 21s-8.5-4.9-8.5-11A4.6 4.6 0 0 1 12 7.5 4.6 4.6 0 0 1 20.5 10c0 6.1-8.5 11-8.5 11z" ${cF}/><path d="M6.5 12.5h2.6l1.6-2.6 2.4 4.6 1.6-2h2.8" ${cSD(1.9)}/>`),
+  brain: CS(`<path d="M8 4.5a3 3 0 0 0-3 2.2 3.2 3.2 0 0 0-1.8 5.2 3.3 3.3 0 0 0 2.4 5.7A3.2 3.2 0 0 0 9.5 20a3 3 0 0 0 2.5-1.1 3 3 0 0 0 2.5 1.1 3.2 3.2 0 0 0 3.9-2.4 3.3 3.3 0 0 0 2.4-5.7 3.2 3.2 0 0 0-1.8-5.2A3 3 0 0 0 16 4.5a3 3 0 0 0-4 .6 3 3 0 0 0-4-.6z" ${cF}/><path d="M12 5.6v13M8.2 9c1.2.2 2 1 2 2.2M6.8 14c1.3-.3 2.6.3 3.1 1.4M15.8 9c-1.2.2-2 1-2 2.2M17.2 14c-1.3-.3-2.6.3-3.1 1.4" ${cSD(1.4)}/>`),
+  laptop: CS(`<rect x="4.5" y="4.5" width="15" height="11" rx="1.8" ${cF}/><rect x="6.3" y="6.3" width="11.4" height="7.4" rx=".8" ${cD}/><path d="M10.5 8.4 9 10l1.5 1.6M13.5 8.4 15 10l-1.5 1.6" ${cSF(1.5)}/><rect x="2.5" y="16.6" width="19" height="3" rx="1.5" ${cL}/>`),
+  gear: CS(`<g ${cF}>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="10.3" y="1.8" width="3.4" height="5" rx="1.1" transform="rotate(${a} 12 12)"/>`).join("")}<circle cx="12" cy="12" r="6.8"/></g><circle cx="12" cy="12" r="2.7" ${cD}/>`),
+  temple: CS(`<path d="M2.8 8.4 12 3.3l9.2 5.1z" ${cF}/><g ${cL}><rect x="5" y="10" width="2.2" height="7"/><rect x="9" y="10" width="2.2" height="7"/><rect x="12.8" y="10" width="2.2" height="7"/><rect x="16.8" y="10" width="2.2" height="7"/></g><rect x="3.5" y="8.4" width="17" height="1.8" rx=".6" ${cF}/><rect x="3" y="17.4" width="18" height="3" rx="1" ${cF}/>`),
+  globe: CS(`<circle cx="12" cy="12" r="9.2" ${cF}/><g ${cD}><path d="M6.6 5.2c1.7-.3 2.9.7 2.7 2s-1.5 1.7-1.3 3 1.8 1.5 1.6 3-1.3 1.9-.9 3.4.4 2.4-.6 2.6A9.2 9.2 0 0 1 6.6 5.2z"/><path d="M13.6 9.8c1.7-.4 3.8.2 4.2 1.7s-.6 2.3-.4 3.5-.8 3.1-2.3 3.8-1.7-1-1.7-2.5-.6-2.1-1.2-3.1.2-3 1.4-3.4z"/><path d="M13.3 4.2c1.9-.2 4.2.8 4.6 2.1s-1.5 1.3-2.7 1.5-2.7-.2-2.7-1.5.2-1.9.8-2.1z"/></g>`),
+  scroll: CS(`<rect x="6" y="4" width="12" height="16" rx="1" ${cF}/><rect x="4" y="2.6" width="16" height="3.4" rx="1.7" ${cL}/><rect x="4" y="18" width="16" height="3.4" rx="1.7" ${cL}/><path d="M9 9.5h6M9 12.5h6M9 15.2h3.5" ${cSD(1.5)}/>`),
+  palette: CS(`<path d="M12 2.8a9.2 9.2 0 0 0 0 18.4c1.5 0 2.2-1 2.2-2.1 0-1.6-1.6-1.8-1.6-3.1s1-2 2.6-2h3.2a3 3 0 0 0 3-3c0-4.5-4.2-8.2-9.4-8.2z" ${cF}/><g ${cD}><circle cx="7.2" cy="12" r="1.6"/><circle cx="9.2" cy="7.4" r="1.6"/><circle cx="14" cy="6.6" r="1.6"/><circle cx="17.6" cy="9.4" r="1.3"/></g>`),
+  music: CS(`<path d="M8.2 5.6 19.6 3.2v12.6h-2.4V7.2l-6.6 1.4v9.6H8.2z" ${cF}/><ellipse cx="6.6" cy="18.2" rx="3.1" ry="2.6" ${cF}/><ellipse cx="16.6" cy="16" rx="3.1" ry="2.6" ${cF}/><path d="M8.2 5.6 19.6 3.2v3L8.2 8.6z" ${cL}/>`),
+  speech: CS(`<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.6 4v-4.1A2.5 2.5 0 0 1 4 13.5z" ${cF}/><g ${cD}><circle cx="8.5" cy="9.5" r="1.35"/><circle cx="12" cy="9.5" r="1.35"/><circle cx="15.5" cy="9.5" r="1.35"/></g>`),
+  pencil: CS(`<g transform="rotate(45 12 12)"><rect x="9.3" y="1.6" width="5.4" height="3.8" rx="1.3" ${cL}/><rect x="9.3" y="6" width="5.4" height="11" ${cF}/><path d="M9.3 17h5.4L12 22z" ${cL}/><path d="M11.1 20.2h1.8L12 22z" ${cF}/></g>`),
+  lens: CS(`<circle cx="10.3" cy="10.3" r="6.2" ${cL}/><circle cx="10.3" cy="10.3" r="6.2" ${cSF(2.4)}/><path d="M15.2 15.2l5 5" ${cSF(3.6)}/><path d="M7.6 9a3 3 0 0 1 2-2.2" ${cSF(1.6)}/>`),
+  trend: CS(`<path d="M3.5 20.5v-4.3l5.5-5.5 4 4 7.5-7.6v13.4z" ${cL}/><path d="M3.5 16.2l5.5-5.5 4 4 7.5-7.6M15 7h5.5v5.5" ${cSF(2.4)}/>`),
+  star: CS(`<path d="M12 3.2l2.7 5.5 6 .9-4.4 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.4-4.2 6-.9z" ${cF} stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 3.2v14.6l-5.4 2.9 1.1-6-4.4-4.2 6-.9z" fill="var(--ic2)" fill-opacity=".18"/>`),
 };
 
 /* ---------- skeletons: the page's blocks in grey while it loads, never a spinner (Marek, 2026-12-03) ----------
@@ -305,7 +312,7 @@ export const COURSE_ICONS = {
    from these two lists are ever drawn, so nothing from storage reaches the page as markup. */
 export const LOOK_COLS = ["#6C5CE7", "#3B82F6", "#0FA3B1", "#22A861", "#E0A410", "#F0653E", "#E5446D", "#64748B"];
 export const lookOf = slug => { const v = store.get("look." + slug) || {}; return { col: LOOK_COLS.includes(v.col) ? v.col : null, ico: Object.hasOwn(COURSE_ICONS, v.ico) ? v.ico : null }; };
-export const sqHtml = (k, title, cls = "") => `<span class="sq${k.ico ? " ico" : ""}${cls ? " " + cls : ""}"${k.col ? ` style="background:${k.col}"` : ""}>${k.ico ? COURSE_ICONS[k.ico] : esc((String(title || "")[0] || "?").toUpperCase())}</span>`;
+export const sqHtml = (k, title, cls = "") => `<span class="sq${k.ico ? " ico" : ""}${cls ? " " + cls : ""}"${k.col ? ` style="background:${k.col};--ic2:${k.col}"` : ""}>${k.ico ? COURSE_ICONS[k.ico] : esc((String(title || "")[0] || "?").toUpperCase())}</span>`;
 export function skeleton(kind = "page") {
   const b = (w, h, r = 12, extra = "") => `<i class="sk" style="width:${w};height:${h}px;border-radius:${r}px${extra}"></i>`;
   if (kind === "map") {

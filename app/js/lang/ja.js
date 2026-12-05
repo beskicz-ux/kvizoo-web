@@ -314,6 +314,7 @@ export default {
  "examToday": "今日が試験日です",
  "examPast": "試験は終わりました",
  "levelLocked": "ひとつ前のレベルを終わらせてください。",
+ "levelBuilding": "このレベルを今つくっています。すぐにできあがります。",
  "lockedApp": "このレッスンはロックされています。",
  "testLocked": "章のすべてのレベルを終えるとテストが解放されます。",
  "testTitle": "章末テスト",

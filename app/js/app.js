@@ -71,8 +71,10 @@ function bindLang() {
 // pre: html above the button (the Google button on the account step). after: a quiet line under it.
 function frame(step, { title, body, btn, btnId = "nextBtn", sub = "", say = "", skip = "", pre = "", after = "" }) {
   const i = STEPS.indexOf(step), segs = setupBar(step) || `<div class="ob-segs"></div>`; // one bar from the first question to the tutor (quiz.js); the steps after it show none
+  // In the app a newcomer starts on the first step itself (no start screen, 2026-12-05): no X there, nothing to close back to.
+  const first = isApp() && !session() && !prevStep(step);
   const head = say ? `<div class="ob-say"><div class="ob-say-art" aria-hidden="true">${tutorArt(say, "", "happy")}</div><h1 class="ob-bub" id="obTitle">${title}</h1></div>` : `<h1 class="ob-h" id="obTitle">${title}</h1>`;
-  return `<div class="ob"><div class="ob-hd"><button class="ob-bk" id="stepBack" aria-label="${t("back")}">${prevStep(step) ? BACK : CLOSE}</button>${segs}<span class="ob-bkpad"></span></div>
+  return `<div class="ob"><div class="ob-hd">${first ? `<span class="ob-bkpad"></span>` : `<button class="ob-bk" id="stepBack" aria-label="${t("back")}">${prevStep(step) ? BACK : CLOSE}</button>`}${segs}<span class="ob-bkpad"></span></div>
     ${head}${sub ? `<p class="ob-sub">${sub}</p>` : ""}
     <div class="ob-body">${body}</div>
     <div class="ob-foot">${pre}<button class="btn-p" id="${btnId}">${btn}</button>${skip ? `<button class="btn-t" id="skipBtn">${skip}</button>` : ""}${after}</div></div>`;
@@ -91,7 +93,7 @@ function prevStep(step) {
   }
   return null;
 }
-function bindStepBack(step) { const p = prevStep(step); $("#stepBack").onclick = () => nav(p ? "#/new/" + p + (p === "ask" ? "/3" : "") : homeOf()); }
+function bindStepBack(step) { const p = prevStep(step); if (!$("#stepBack")) return; $("#stepBack").onclick = () => nav(p ? "#/new/" + p + (p === "ask" ? "/3" : "") : homeOf()); }
 
 /* ---------- landing: the tutors, one line, two buttons (Marek, 2026-11-15: "Duolingo has a cleaner homepage") ---------- */
 // Same features as the drop-box page before: files dropped anywhere on the page or picked with the big button go straight
@@ -240,10 +242,21 @@ async function takeFiles(files) {
   handoff = files;
   nav("#/new/files");
 }
+let appStartFailed = false;
 function viewWelcome() {
   hideNav(); plain(); document.body.classList.add("landing");
   const s = session(), d = draft();
   if (s) return nav(homeOf());
+  // The iPhone app has no start screen (Marek, 2026-12-05: "none start with a boring screen, shove the user in the
+  // onboarding"): after the opening a newcomer lands on the first step, with "I have an account" under its button.
+  // An order already open simply continues. If pc-api can't be reached, the start screen below shows with its error line.
+  if (isApp() && !appStartFailed) {
+    if (d) return nav("#/new/" + (d.step || (d.slug ? "account" : "files")));
+    view().innerHTML = skeleton();
+    return api("start", { lang: courseLang() }).then(({ orderToken }) => {
+      saveDraft({ orderToken, step: "files", files: [], days: 7 }); nav("#/new/files");
+    }).catch(er => { appStartFailed = true; viewWelcome(); const e = $("#err"); if (e) { e.textContent = errText(er.code); e.hidden = false; } });
+  }
   const locked = !!d?.slug; // the free lessons are already building: the files can't change, so offer to finish the setup
   view().innerHTML = `<div class="ld" id="ld">
     <header class="ld-top"><span class="ld-logo"><b>${t("brand")}</b></span><span class="ld-gap"></span>${langBtn()}</header>
@@ -574,7 +587,8 @@ function viewFiles() {
       <div class="ob-shots" id="shots" hidden><span id="shotsN"></span><button type="button" class="btn-s" id="shotMore">${t("filesShotMore")}</button><button type="button" class="btn-p" id="shotDone">${t("filesShotDone")}</button></div>
       <input type="file" id="shot" accept="image/*" ${phone ? `capture="environment"` : "multiple"} hidden>
       <p class="ob-err" id="err" hidden role="alert"></p><div class="ob-sum" id="total" hidden></div>
-      <button type="button" class="btn-t sm ob-desk" id="deskBtn">${esc(t("deskLink"))}</button>` });
+      <button type="button" class="btn-t sm ob-desk" id="deskBtn">${esc(t("deskLink"))}</button>`,
+    after: isApp() && !session() ? `<a class="btn-t ob-have" href="#/login">${esc(t("welcomeHave"))}</a>` : "" });
   bindStepBack("files");
   $("#deskBtn").onclick = deskSheet;
   // When the in-app camera can't start, a phone falls back to its own camera, page by page. iOS replaces the input's files on
@@ -1889,7 +1903,8 @@ function route() {
     if (step === "notify" && !showNotify(d)) { step = "account"; if (d.step === "notify") { d.step = "account"; saveDraft(d); } }
     if (step !== (parts[1] || d.step)) return nav("#/new/" + step);
     if (STEPS.indexOf(step) > STEPS.indexOf(d.step || "files")) return nav("#/new/" + (d.step || "files"));
-    const ask = () => { const i = Math.max(1, Math.min(3, Number(parts[2]) || 1)); viewAsk(i, { nav, home: homeOf, tutor: tutorName(d.tutor), art: d.tutor && d.tutor !== "penny" ? tutorArt(d.tutor, "", "happy") : "", done: () => { const x = draft(); x.step = "date"; saveDraft(x); nav("#/new/date"); } }); };
+    const ask = () => { const i = Math.max(1, Math.min(3, Number(parts[2]) || 1)); viewAsk(i, { nav, home: homeOf, noClose: isApp() && !session(), // no X in the app: no start screen to close back to
+       tutor: tutorName(d.tutor), art: d.tutor && d.tutor !== "penny" ? tutorArt(d.tutor, "", "happy") : "", done: () => { const x = draft(); x.step = "date"; saveDraft(x); nav("#/new/date"); } }); };
     const stepView = { files: viewFiles, tutor: viewTutor, ask, date: viewDate, source: viewSource, school: viewSchool, notify: viewNotify, account: () => viewAccount(parts[2]) }[step];
     return stepView ? stepView() : nav("#/");
   }

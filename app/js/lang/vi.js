@@ -314,6 +314,7 @@ export default {
  "examToday": "Hôm nay thi",
  "examPast": "Kỳ thi đã qua",
  "levelLocked": "Hãy hoàn thành cấp độ trước nó.",
+ "levelBuilding": "Chúng tôi đang tạo cấp độ này. Một phút nữa là xong.",
  "lockedApp": "Bài học này đang bị khóa.",
  "testLocked": "Bài kiểm tra mở khi bạn hoàn thành mọi cấp độ trong chương.",
  "testTitle": "Kiểm tra chương",

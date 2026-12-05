@@ -4,17 +4,17 @@ import { levelFinished } from "./native.js";
 import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, studyTime, courseLang } from "./i18n.js";
 import { ham, teacher } from "./art.js";
 import { zooCast, zooScene, zooBox, zooPlay, zooStop } from "./zoo.js";
-import { mergeState, defaults } from "./merge.js";
+import { mergeState, defaults, aheadOf } from "./merge.js";
 import { daysBetween } from "./forecast.js";
 import { viewVoice } from "./voice.js";
 import { widgetSync, widgetOnOpen, widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { slideRef } from "./slides.js";
-import { skeleton, mix, chapterColour, TAB_ICONS, PRAC_ICONS, brainIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, LEVEL_ICONS, MAP_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme } from "./ui.js";
+import { skeleton, mix, chapterColour, TAB_ICONS, PRAC_ICONS, brainIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, LEVEL_ICONS, MAP_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme, yearWheel } from "./ui.js";
 import { phaseOf, iconFor, barTarget, phaseStart, stageText } from "./build.js";
 import { calHtml, bindCal, planHtml, carouselHtml, bindCarousel, startNewSubject } from "./app.js";
 import { iapAvailable, iapRestore, iapListen } from "./iap.js";
-import { pushSupported, pushState, askPush, current, sendSub, turnOff, saveText, remindTime, isApp, appRemindSupported, appRemindState, appRemindOnNow, appRemindPlan, appRemindOn, appRemindOff } from "./push.js";
+import { pushSupported, pushState, askPush, current, sendSub, turnOff, saveText, remindTime, remindHour, isApp, appRemindSupported, appRemindState, appRemindOnNow, appRemindPlan, appRemindOn, appRemindOff } from "./push.js";
 
 const DAY = 86400000;
 export const TUTORS = [
@@ -47,12 +47,16 @@ const sells = () => true;
 let TAPPED = null; // the locked lesson the student tapped, so the store can name it
 let C = null, SLUG = null, STUDENT = null, S = defaults(), ITEM = {}, LESSON = {}, TOKEN = null;
 const lsKey = () => "progress." + SLUG;
-export function resetCourse() { C = null; SLUG = null; clearTimeout(restTimer); clearInterval(restTick); }
+export function resetCourse() { C = null; SLUG = null; clearTimeout(restTimer); clearInterval(restTick); clearTimeout(levelTimer); }
 const SYNC = {
   timer: null, state: "ok",
   later() { clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1500); this.state = "saving"; },
   async pull() {
-    try { const r = await api("progress_load", { session: TOKEN }); S = mergeState(S, r.data); store.set(lsKey(), S); this.state = "ok"; } catch (e) { this.state = "offline"; }
+    try {
+      const r = await api("progress_load", { session: TOKEN }), ahead = aheadOf(S, r.data);
+      S = mergeState(S, r.data); store.set(lsKey(), S); this.state = "ok";
+      if (ahead) await this.push(); // this device has answers the server never got: send them now, not at the next answer
+    } catch (e) { this.state = "offline"; }
   },
   async push() {
     clearTimeout(this.timer);
@@ -475,11 +479,12 @@ const courseSq = (slug, title, cls) => sqHtml(lookOf(slug), title, cls);
 const courseTitle = () => C.meta.subject || C.meta.title || "P";
 
 /* ---------- top bar: subject, readiness, days to the exam ---------- */
+// Bare numbers next to the brain and the calendar: the icons say what they are (Marek, 2026-12-05); the labels stay for screen readers.
 function topbar() {
   const left = daysToExam(), r = readiness(), title = C.meta.subject || C.meta.title || "";
   return `<header class="tb"><button class="subj" title="${esc(title)}">${courseSq(SLUG, title || "P")}<b>${esc(shortSubj(title))}</b></button>
-    <div class="mets"><a class="met ready${studiedToday() ? "" : " todo"}${r >= 100 ? " gold" : ""}" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "ready"}" aria-label="${t("readinessTitle")}: ${r} %">${brainIcon(r)}<span>${r} %</span></a>
-    ${left == null ? "" : `<a class="met" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "exam"}" aria-label="${esc(daysTxt(Math.max(0, left)))} ${t("toExam")}">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${esc(daysTxt(Math.max(0, left)))}</span></a>`}</div></header>`;
+    <div class="mets"><a class="met ready${studiedToday() ? "" : " todo"}${r >= 100 ? " gold" : ""}" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "ready"}" aria-label="${t("readinessTitle")}: ${r} %">${brainIcon(r)}<span>${r}</span></a>
+    ${left == null ? "" : `<a class="met" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "exam"}" aria-label="${esc(daysTxt(Math.max(0, left)))} ${t("toExam")}">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${Math.max(0, left)}</span></a>`}</div></header>`;
 }
 // The subject switcher: every course of the account, the current one ticked, and + New subject.
 // The account's list is fetched when the top bar is drawn and kept, so the sheet opens complete (no row popping in later);
@@ -661,9 +666,9 @@ function nodes(cut = null) {
   const out = [];
   C.units.forEach((u, ui) => {
     if (!onMap(cut, ui, 0)) return;
-    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonDone(l), gold: l.items.length > 0 && !!S.lessons["gold:" + l.id], /* only a won gold round (90 %+); a lost one used to count via every(solid), since its retries make every item "solid" (Anna, 2026-12-02) */ locked: !!l.locked }));
+    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonDone(l), gold: l.items.length > 0 && !!S.lessons["gold:" + l.id], /* only a won gold round (90 %+); a lost one used to count via every(solid), since its retries make every item "solid" (Anna, 2026-12-02) */ locked: !!l.locked, pending: !!l.pending }));
     const items = u.lessons.flatMap(l => l.items);
-    if (items.length && onMap(cut, ui, u.lessons.length)) { const r = S.lessons["test:" + (u.id || ui)]; out.push({ kind: "test", ui, done: !!r, gold: !!r && r.best >= .9, locked: u.lessons.some(l => l.locked) }); }
+    if (items.length && onMap(cut, ui, u.lessons.length)) { const r = S.lessons["test:" + (u.id || ui)]; out.push({ kind: "test", ui, done: !!r, gold: !!r && r.best >= .9, locked: u.lessons.some(l => l.locked), pending: u.lessons.some(l => l.pending) }); }
   });
   // "You are here" is the first unfinished level after the furthest finished one, and a finished level is never drawn
   // locked. Anna (2026-12-02) opened lessons 3-5 from Today's tasks with lesson 2 half done: the map put her back on
@@ -672,7 +677,7 @@ function nodes(cut = null) {
   let last = -1; out.forEach((n, i) => { if (n.done) last = i; });
   let cur = out.findIndex((n, i) => i > last && !n.done);
   if (cur < 0) cur = out.findIndex(n => !n.done);
-  out.forEach((n, i) => { n.cur = i === cur && !n.locked; n.next = cur >= 0 && i > cur && !n.done; });
+  out.forEach((n, i) => { n.cur = i === cur && !n.locked && !n.pending; n.next = cur >= 0 && i > cur && !n.done; });
   return { list: out, cur };
 }
 const MAPMAX = 590; // widest the map gets; wider screens get the side panel instead of empty map
@@ -730,11 +735,11 @@ function viewMap() {
       const big = n.cur ? CURX : 0, ny = y + STEPY / 2 + big * .75, nx = CX + SWAY[k % SWAY.length] * sw;
       pts.push([nx, ny]);
       zn.push([nx, ny, n.cur ? 50 : 40]); if (n.cur) zn.push([nx, ny - 64, 30]); // the striped ring, and the "Start" bubble above it
-      const state = n.locked || n.next ? "nlock" : n.cur ? "cur" : n.gold ? "gold" : n.done ? "done" : "cur";
-      const icon = n.locked || n.next ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
+      const state = n.locked || n.next || n.pending ? "nlock" : n.cur ? "cur" : n.gold ? "gold" : n.done ? "done" : "cur";
+      const icon = n.locked || n.next || n.pending ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
       const rp = !n.cur ? null : n.kind === "test" ? chapterReady(ui) : lessonReady(n.l); // the ring only goes round the level in progress
       // every open level that isn't finished shows its stripes; a finished one shows none (Marek, 2026-12-03)
-      let rs = n.locked || n.next || n.done ? null : ringParts(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items, n.kind === "test");
+      let rs = n.locked || n.next || n.pending || n.done ? null : ringParts(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items, n.kind === "test");
       if (rs && rs.every(f => f >= 1)) rs = null;
       const label = (n.kind === "test" ? `${t("testTitle")}: ${u.title}` : n.l.title) + (rp == null ? "" : ` · ${rp} % ${t("readiness")}`);
       const key = n.kind === "test" ? `data-test="${ui}"` : `data-lesson="${esc(n.l.id)}"`;
@@ -743,7 +748,7 @@ function viewMap() {
       const pt = n.kind === "test" ? t("unitQuiz") : n.l.title;
       const ps = (n.kind === "test" ? u.title : t("mapLesson", { x: ++lj, y: nLessons })) + (rp == null ? "" : ` · ${rp} %`) + (n.kind === "test" || !TAGS?.[n.l.id] ? "" : ` · ${TAGS[n.l.id]}`);
       out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}" data-pt="${esc(pt)}" data-ps="${esc(ps)}">
-        ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
+        ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.pending && !n.next ? "pending" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
       if (n.cur) { curPt = pts.length - 1; curY = ny; }
       y += STEPY + big; k++;
     });
@@ -769,7 +774,7 @@ function viewMap() {
   const left = daysToExam(), all = list.length > 0 && list.every(n => n.done), near = all || (left != null && left <= 7);
   // The exam is the prize and, once every level is done, the course's one endless level (Marek, 2026-12-03): each round
   // pulls questions at random from the whole course. Before that a tap says what opens it.
-  const endless = all && !lockedCount();
+  const endless = all && !lockedCount() && !allLessons().some(l => l.pending);
   // Grey until the last level before it is done, then purple; gold once every level on the map is gold (Marek, 2026-12-04).
   const allGold = endless && list.every(n => n.gold);
   out += `<div class="exam ${near ? "near" : "far"}${endless ? " open" : ""}${allGold ? " gold" : ""}" style="top:${EXAMY}px;left:${CX}px" data-x="${CX}" data-y="${EXAMY}" data-pt="${esc(endless ? t("endlessTitle") : t("exam"))}" data-ps="${esc(t("endlessSub"))}"><div class="eb"><button class="c" data-endless data-state="${endless ? "open" : "next"}" aria-label="${esc(t("exam") + (endless ? " · " + t("endlessTitle") : ""))}">${EXAM_CUP}</button></div><b>${t("exam")}</b><small>${esc(examLine())}</small></div>`;
@@ -811,6 +816,7 @@ function viewMap() {
     const st = b.dataset.state;
     if (b.dataset.endless != null) return mapPop(mw, b, st === "next" ? t("endlessLocked") : "");
     if (st === "paywall") { TAPPED = b.dataset.lesson ?? null; return ACCESS.paid ? toast(t(ACCESS.status === "failed" ? "restFailed" : "restBuilding")) : sells() ? ctx.nav("#/unlock") : toast(t("lockedApp")); }
+    if (st === "pending") { if (b.dataset.lesson) levelOpen(b.dataset.lesson); watchLevels(); return mapPop(mw, b, t("levelBuilding")); } // levels built on demand: not written yet
     if (st === "next") return mapPop(mw, b, t(b.dataset.test != null ? "testLocked" : "levelLocked")); // grey card, like Duolingo, not a toast over the banner
     if (st === "gold") return mapPop(mw, b, "", true); // a bubble under the level like Duolingo's Legendary, not a sheet over the page (Marek, 2026-12-03)
     mapPop(mw, b);
@@ -819,6 +825,7 @@ function viewMap() {
   document.addEventListener("pointerdown", MAPPOP_OFF = e => { if (!e.target.closest(".npop, .n .c, .exam .c")) $(".npop")?.remove(); }, true);
   requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(false); });
   if (locked && ACCESS.building) watchRest();
+  if (C.meta?.levels) { const c = list[cur]; if (c?.kind === "lesson" && c.l.pending) levelOpen(c.l.id); watchLevels(); }
 }
 // The zoo moves only while it is on screen (zoo.js poses each animal every frame; off screen that would still cost
 // battery on an iPhone), and stands still under Reduce Motion. A grey one (chapter not open yet) never moves (Marek, 2026-12-03).
@@ -969,6 +976,37 @@ function watchRest(first = true) {
   }, first ? 300 : 3000);
 }
 
+/* ---------- levels built on demand (2026-12-05, scripts/gen/levels.mjs) ---------- */
+// A course of levels has every level on the map from the start; only the first is written at upload. Opening a level
+// (or tapping one not written yet, or the map landing on one) tells pc-api, which builds the next few (free 2, paid 3)
+// and logs opens that came before the level was ready. While a level the student could reach next isn't written yet,
+// the map asks every 4 s and reloads once one is there. Progress stays: level ids don't change.
+let levelTimer = 0, levelSince = 0;
+const levelNoOf = id => +(/^L(\d+)$/.exec(id || "")?.[1] || 0);
+function levelOpen(id) {
+  const no = levelNoOf(id);
+  if (!C?.meta?.levels || !no) return;
+  api("level_open", { session: TOKEN, level: no }).catch(() => {});
+}
+// Levels within reach: the one the map is on and the next three. Waits at most 10 min a visit.
+function watchLevels(first = true) {
+  clearTimeout(levelTimer);
+  if (!C?.meta?.levels) return;
+  if (first) levelSince = Date.now();
+  const { list, cur } = nodes(mapCut());
+  const near = list.slice(Math.max(0, cur), Math.max(0, cur) + 4).filter(n => n.kind === "lesson" && n.l.pending).map(n => levelNoOf(n.l.id));
+  if (!near.length || Date.now() - levelSince > 10 * 60e3) return;
+  const slug = SLUG;
+  levelTimer = setTimeout(async () => {
+    if (location.hash !== "#/s/" + slug || SLUG !== slug) return;
+    try {
+      const r = await api("levels", { session: TOKEN });
+      if ((r.levels || []).some(x => near.includes(x.no) && x.status === "ready")) { resetCourse(); return ctx.render(); }
+    } catch (e) { }
+    watchLevels(false);
+  }, first ? 1500 : 4000);
+}
+
 /* ---------- notes: the reading sections, chapter by chapter ---------- */
 // Notes: a banner with the tutor, then each chapter as a coloured banner like the map, every section a numbered
 // row that turns into a tick once read, and the locked lessons listed (with a lock) so you can see what unlocking adds.
@@ -987,8 +1025,8 @@ function viewNotes(arg) {
     const line = secs.length ? ` · <span class="nr">${t("notesRead", { x: nRead, y: secs.length })}</span>` : "";
     return `<section class="nch" id="nch${ui}" style="--chc:${col}"><div class="nch-h"><div><small>${t("chapter", { n: ui + 1 })}${line}</small><b>${esc(u.title)}</b></div><span class="nch-ic">${NOTES_ICON}</span></div>${rows || lockRows ? `<div class="sgrp nlist">${rows}${lockRows}</div>` : ""}${empty}</section>`;
   }).join("");
-  const banner = `<div class="banner c-blue nbanner"><div class="t"><h2>${t("notesTitle")}</h2><p>${t("notesBanner")}</p>${all ? `<span class="nb-count">${t("notesRead", { x: read, y: all })}</span>` : ""}</div><div class="art">${tutorArt(curTutor())}</div><i class="arc"></i><i class="cloud"></i></div>`;
-  view().innerHTML = framed("notes", `${topbar()}<div class="pg notes-pg">${banner}${C.units.length ? chapters : `<p class="note-empty">${t("notesNone")}</p>`}</div>`);
+  const banner = tabTop("c-blue tt-notes", esc(t("notesTitle")), esc(t("notesBanner")), all ? `<span class="nb-count">${t("notesRead", { x: read, y: all })}</span>` : "", tutorArt(curTutor()));
+  view().innerHTML = framed("notes", `${banner}<div class="pg notes-pg">${C.units.length ? chapters : `<p class="note-empty">${t("notesNone")}</p>`}</div>`);
   bindTopbar();
   $$("details.note").forEach(d => d.addEventListener("toggle", () => { if (d.open) armSlides(d, false); })); // its slide, once opened
   // opening a section counts as reading it
@@ -1009,6 +1047,8 @@ const ROUND = 10;
 function startLesson(id) {
   const l = LESSON[id];
   if (l?.locked) TAPPED = id;
+  if (l && !l.locked) levelOpen(id);
+  if (l?.pending) { toast(t("levelBuilding")); return ctx.nav("#/s/" + SLUG); }
   if (!l || l.locked) return ctx.nav(l && !ACCESS.paid && sells() ? "#/unlock" : "#/s/" + SLUG);
   const todo = l.items.filter(it => !mastered(it));
   const pool = todo.length ? todo : l.items;
@@ -1038,7 +1078,7 @@ function reviewPicks(l, n) {
 // The chapter test: a mixed round of everything in the chapter.
 function startTest(ui) {
   const u = C.units[ui];
-  if (!u || u.lessons.some(l => l.locked)) return ctx.nav("#/s/" + SLUG);
+  if (!u || u.lessons.some(l => l.locked || l.pending)) return ctx.nav("#/s/" + SLUG);
   const items = shuffle(u.lessons.flatMap(l => l.items)).slice(0, 12);
   if (!items.length) return ctx.nav("#/s/" + SLUG);
   runSession({ title: `${t("testTitle")}: ${u.title}`, items, test: u.id || ui, back: "#/s/" + SLUG });
@@ -1053,7 +1093,7 @@ function startGold(id) {
 // The endless level at the end of the map: a round of questions drawn at random from the whole course.
 function startEndless() {
   const { list } = nodes(mapCut()), pool = openLessons().flatMap(l => l.items);
-  if (!pool.length || !list.length || !list.every(n => n.done) || lockedCount()) return ctx.nav("#/s/" + SLUG);
+  if (!pool.length || !list.length || !list.every(n => n.done) || lockedCount() || allLessons().some(l => l.pending)) return ctx.nav("#/s/" + SLUG);
   runSession({ title: t("endlessTitle"), items: shuffle(pool).slice(0, ROUND), endless: true, back: "#/s/" + SLUG });
 }
 function startReview(kind) {
@@ -1476,8 +1516,7 @@ function viewPractice() {
   const row = (href, c, icon, title, sub, badge) => `<${href ? `a href="${href}"` : `div aria-disabled="true"`} class="srow dp-row prow2 ${c}${href ? "" : " off"}"><span class="pic">${icon}</span><div><b>${title}</b><small>${sub}</small></div>${badge ? `<span class="pbadge">${badge}</span>` : ""}${href ? CHEV : ""}</${href ? "a" : "div"}>`;
   // The hero offers the one best next step: due flashcards, else a quick quiz.
   const [heroHref, heroLabel] = due ? [go("due"), `${t("pracCards")} · ${due}`] : mixN ? [go("mix"), t("pracQuiz")] : ["", ""];
-  view().innerHTML = framed("practice", `${topbar()}<div class="pg prac">
-    <div class="banner c-purple"><div class="t"><h2>${t("pracTitle")}</h2><p>${t("pracBanner")}</p>${heroHref ? `<a class="hero-go" href="${heroHref}">${esc(heroLabel)}</a>` : ""}</div><div class="art">${tutorArt(curTutor())}</div><i class="arc"></i><i class="cloud"></i></div>
+  view().innerHTML = framed("practice", `${tabTop("c-purple tt-prac", esc(t("pracTitle")), esc(t("pracBanner")), heroHref ? `<a class="hero-go" href="${heroHref}">${esc(heroLabel)}</a>` : "", tutorArt(curTutor()))}<div class="pg prac">
     <h2 class="sec">${t("pracAll")}</h2>
     <div class="sgrp">
       ${row(due ? go("due") : "", "c-purple", HUB.cards, t("pracCards"), due ? pl("due", due) : t("pracCardsNone"))}
@@ -1495,6 +1534,11 @@ const HUB = {
   book: HI('<path d="M4 5.5A2 2 0 0 1 6 3.5h5v16H6a2 2 0 0 0-2 2zM20 5.5a2 2 0 0 0-2-2h-5v16h5a2 2 0 0 1 2 2z"/>'),
 };
 
+/* ---------- the top of a tab (Practice, Notes, Profile): one full-width coloured band, like Duolingo's tabs ----------
+   (Marek, 2026-12-05: "a bit more consistent through my app"). Title, one line, an optional action, the tutor on the right.
+   The readiness / days top bar stays on the map only. */
+const tabTop = (cls, title, sub, extra, art) => `<section class="ttop ${cls}"><div class="t"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}${extra || ""}</div><div class="art">${art}</div><i class="d1"></i><i class="d2"></i><i class="d3"></i></section>`;
+
 /* ---------- profile ---------- */
 function viewProfile() {
   const ls = allLessons(), done = ls.filter(lessonDone).length, left = daysToExam(), r = readiness();
@@ -1502,9 +1546,7 @@ function viewProfile() {
   const tutorLine = lang() === "cs" ? tutorWith(tu) : t("withTutor", { name: tutorOf(tu).name });
   // Settings-style rows (Apple HIG: grouped lists, colour sparingly), not four tinted tiles
   const ov = (icon, label, v, to) => to ? `<a class="srow" href="#/s/${SLUG}/${to}">${icon}<b>${esc(label)}</b><span class="sv">${esc(v)}</span>${CHEV}</a>` : `<div class="srow static">${icon}<b>${esc(label)}</b><span class="sv">${esc(v)}</span></div>`;
-  view().innerHTML = framed("progress", `<div class="prof"><div class="prof-hero"><i class="pb1"></i><i class="pb2"></i><i class="pb3"></i>
-      <div class="prof-art">${tutorArt(tu)}</div></div>
-    <div class="prof-t"><h1>${esc(name)}</h1><p>${esc(C.meta.subject || C.meta.title || "")} · ${esc(tutorLine)}</p></div>
+  view().innerHTML = framed("progress", `<div class="prof">${tabTop("c-teal tt-prof", esc(name), `${esc(C.meta.subject || C.meta.title || "")} · ${esc(tutorLine)}`, "", tutorArt(tu))}
     <div class="pg"><h2 class="grp">${t("profOverview")}</h2><div class="sgrp pov">
       ${ov(brainIcon(r, 30), t("readinessTitle"), r + " %", "ready")}${ov(calIcon(), t("exam"), left == null ? "–" : daysTxt(Math.max(0, left)), left == null ? "" : "exam")}
       ${ov(doneIcon, t("profLevels"), `${done}/${ls.length}`)}${ov(timeIcon, t("profTime"), studyTime(totalMs()))}</div>
@@ -1640,7 +1682,7 @@ function viewSettings() {
   view().innerHTML = `<div class="set"><header class="set-h"><a class="set-x" href="#/s/${SLUG}" aria-label="${t("close")}">${CLOSE}</a><h1>${t("settings")}</h1><span></span></header>
     <h2 class="grp">${t("grpLearn")}</h2><div class="sgrp">
       ${row("date", "date", t("setDate"), examDate() ? esc(fmtDay(examDate())) : "")}
-      ${row("goal", "goal", t("setGoal"), STUDENT?.minutes ? t("timeM", { m: STUDENT.minutes }) : "")}
+      ${row("goal", "goal", t("tgRow"), `${target()} %`)}
       <button class="srow" data-s="tutor"><span class="s-ic stut">${tutorArt(curTutor())}</span><b>${t("setTutor")}</b><span class="sv">${esc(tutorOf(curTutor()).name)}</span>${CHEV}</button>
       ${isApp() && !appRemindSupported() ? "" : row("remind", "bell", t("setRemind"), `<span id="remindV"></span>`)}
       <button class="srow" data-s="clook">${courseSq(SLUG, courseTitle(), "s-ic")}<b>${t("setCourseLook")}</b><span class="sv"></span>${CHEV}</button>
@@ -1663,8 +1705,8 @@ function viewSettings() {
   $("#contact").onclick = e => { e.preventDefault(); contactUs(); };
   $("#delAcc").onclick = e => { e.preventDefault(); deleteSheet(); };
   const H = {
-    date: dateSheet, goal: goalSheet, tutor: tutorSheet, look: lookSheet, pay: paySheet, clook: courseLookSheet,
-    remind: remindToggle,
+    date: dateSheet, goal: () => targetSheet(viewSettings), // the readiness % goal, not minutes (Marek, 2026-12-05) tutor: tutorSheet, look: lookSheet, pay: paySheet, clook: courseLookSheet,
+    remind: remindSheet,
     voice: () => ctx.nav(`#/s/${SLUG}/voice`),
     lang: () => langSheet(l => { if (l === "cs" || l === "en") api("update_student", { session: TOKEN, lang: courseLang() }).catch(() => { }); viewSettings(); }),
     out: logOut,
@@ -1782,6 +1824,28 @@ async function remindToggle() {
   } catch (e) { toast(errText(e.code)); }
   remindShow();
 }
+// Settings > Reminders: an iPhone-style wheel of hours, 0:00 to 23:00 (Marek, 2026-12-05: "like a roller, up and down").
+// Save turns them on at that hour (or moves them); Turn off when they're on.
+async function remindSheet() {
+  const on = isApp() ? await appRemindOnNow() : !!(pushSupported() && await current().catch(() => null));
+  let h = remindHour();
+  const s = sheet(`<h2 class="sh-h" id="rmH">${t("setRemind")}</h2><div id="rmW"></div>
+    <p class="sh-note" id="rmN">${esc(t("notifyNote", { time: remindTime(h) }))}</p>
+    <button class="btn-p" id="rmGo">${esc(t("save"))}</button>${on ? `<button class="btn-t" id="rmOff">${esc(t("remindStop"))}</button>` : ""}`);
+  yearWheel(s.el.querySelector("#rmW"), { min: 0, max: 23, value: h, rows: 5, labelledby: "rmH", label: remindTime,
+    onChange: v => { h = v; s.el.querySelector("#rmN").textContent = t("notifyNote", { time: remindTime(h) }); navigator.vibrate?.(5); } });
+  s.el.querySelector("#rmGo").onclick = async () => {
+    store.set("remindHour", h); s.close();
+    if (!on) return remindToggle(); // asks iOS (or the browser) first, then plans at the new hour
+    try {
+      if (isApp()) await appRemindPlan(remindPlan());
+      else { const sub = await current(); if (sub) await sendSub(TOKEN, sub); }
+      toast(t("notifyOn", { time: remindTime() }));
+    } catch (e) { toast(errText(e.code)); }
+    remindShow();
+  };
+  const off = s.el.querySelector("#rmOff"); if (off) off.onclick = () => { s.close(); remindToggle(); };
+}
 // The iPhone app's reminders: local notifications on this phone (push.js), planned from the course's own state.
 const remindPlan = () => ({ title: tutorOf(curTutor()).name, studiedToday: !!S?.done?.[today()]?.ms, examDate: examDate(), ready: C ? readiness() : null, target: C ? target() : null });
 async function appRemindToggle() {
@@ -1851,15 +1915,6 @@ function deleteSheet() {
 // The only daily goals there are (Marek 2026-11-11). Older picks like 45 or 90 show as the nearest.
 export const GOALS = [10, 15, 20, 30, 60];
 export const snapGoal = m => GOALS.reduce((a, g) => Math.abs(g - m) < Math.abs(a - m) ? g : a, GOALS[0]);
-function goalSheet(after = viewSettings) {
-  const cur = snapGoal(STUDENT?.minutes || 20);
-  // One clean list, one tap saves: a name for the pace on the left, the minutes on the right.
-  const s = sheet(`<h2 class="sh-h">${t("goalTitle")}</h2><div class="goals">${GOALS.map(m => `<button class="goal ${m === cur ? "on" : ""}" data-m="${m}"><b>${t("goal" + m)}</b><span>${t("timeM", { m })}</span></button>`).join("")}</div>`);
-  $$("[data-m]", s.el).forEach(b => b.onclick = async () => {
-    $$("[data-m]", s.el).forEach(x => x.classList.toggle("on", x === b));
-    if (await saveStudent({ minutes: +b.dataset.m })) { s.close(); after(); }
-  });
-}
 function tutorSheet() {
   const s = sheet(`<h2 class="sh-h">${t("tutorChange")}</h2><div class="sh-car">${carouselHtml()}</div><p class="sh-note">${t("tutorLocal")}</p><button class="btn-p" id="shSave">${t("save")}</button>`);
   const car = bindCarousel(curTutor(), () => { });

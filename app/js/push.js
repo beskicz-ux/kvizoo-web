@@ -8,8 +8,10 @@ import { t, lang } from "./i18n.js";
 // The public half of the VAPID key pair. The private half is the pc-api secret PC_VAPID_JWK (and in .env).
 export const VAPID_PUBLIC = "BOYBe4gg1-AtUD1kSyJ1u4pSg2xJ6aTKQJb_BLtcvtdlDQHj9yhhZUOqL80aswEECQQxvqVwffC3FVtAh_DMquE";
 export const REMIND_HOUR = 18; // same default as pc-api
+// The student picks the hour in Settings > Reminders (Marek, 2026-12-05); kept on this device, sent with the web push row.
+export const remindHour = () => { const h = store.get("remindHour"); return Number.isInteger(h) && h >= 0 && h <= 23 ? h : REMIND_HOUR; };
 // 18:00 or 6:00 PM, as the student's language writes it
-export const remindTime = () => { try { return new Date(2024, 0, 1, REMIND_HOUR).toLocaleTimeString(lang(), { hour: "numeric", minute: "2-digit" }); } catch { return REMIND_HOUR + ":00"; } };
+export const remindTime = (h = remindHour()) => { try { return new Date(2024, 0, 1, h).toLocaleTimeString(lang(), { hour: "numeric", minute: "2-digit" }); } catch { return h + ":00"; } };
 
 // iPhone Safari has push only for an app added to the home screen (iOS 16.4+); in a normal tab there is no PushManager.
 export const pushSupported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext;
@@ -54,7 +56,7 @@ export async function current() {
   try { return (await (await ready()).pushManager.getSubscription())?.toJSON() || null; } catch { return null; }
 }
 const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Prague"; } catch { return "Europe/Prague"; } };
-export const sendSub = (session, sub) => api("push_sub", { session, sub, tz: tz(), lang: lang() });
+export const sendSub = (session, sub) => api("push_sub", { session, sub, tz: tz(), lang: lang(), hour: remindHour() });
 export async function turnOff(session) {
   const sub = await current();
   try { await api("push_off", { session, endpoint: sub?.endpoint }); } finally {
@@ -94,7 +96,7 @@ export async function appRemindPlan(plan) {
   if (!await appRemindOnNow()) return;
   const now = new Date(), list = [];
   for (let i = 0; i < REMIND_DAYS; i++) {
-    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, REMIND_HOUR, 0, 0);
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, remindHour(), 0, 0);
     if (plan.examDate && iso(at) >= plan.examDate) break;
     if (at <= now || (i === 0 && plan.studiedToday)) continue;
     const behind = plan.target && plan.ready != null && plan.ready < plan.target;

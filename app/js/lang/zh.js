@@ -314,6 +314,7 @@ export default {
  "examToday": "今天考试",
  "examPast": "考试已过",
  "levelLocked": "请先完成上一关。",
+ "levelBuilding": "这一关正在生成，马上就好。",
  "lockedApp": "这节课已锁定。",
  "testLocked": "完成本章所有关卡后，测试才会解锁。",
  "testTitle": "章节测试",

@@ -314,6 +314,7 @@ export default {
  "examToday": "Skúška je dnes",
  "examPast": "Skúška už bola",
  "levelLocked": "Najprv dokonči predchádzajúcu úroveň.",
+ "levelBuilding": "Túto úroveň práve pripravujeme. O chvíľu je hotová.",
  "lockedApp": "Táto lekcia je zamknutá.",
  "testLocked": "Test sa odomkne, keď dokončíš všetky úrovne v kapitole.",
  "testTitle": "Test z kapitoly",

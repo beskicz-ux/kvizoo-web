@@ -314,6 +314,7 @@ export default {
  "examToday": "오늘이 시험이에요",
  "examPast": "시험이 지났어요",
  "levelLocked": "바로 앞 레벨을 먼저 끝내세요.",
+ "levelBuilding": "이 레벨을 지금 만들고 있어요. 곧 준비돼요.",
  "lockedApp": "이 레슨은 잠겨 있어요.",
  "testLocked": "이 장의 모든 레벨을 끝내면 테스트가 열려요.",
  "testTitle": "단원 테스트",

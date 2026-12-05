@@ -314,6 +314,7 @@ export default {
  "examToday": "Sınav bugün",
  "examPast": "Sınav geçti",
  "levelLocked": "Önce bir önceki seviyeyi bitir.",
+ "levelBuilding": "Bu seviyeyi şu an hazırlıyoruz. Birazdan hazır olacak.",
  "lockedApp": "Bu ders kilitli.",
  "testLocked": "Test, bölümdeki tüm seviyeleri bitirince açılır.",
  "testTitle": "Bölüm testi",

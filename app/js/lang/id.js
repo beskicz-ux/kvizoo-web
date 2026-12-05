@@ -314,6 +314,7 @@ export default {
  "examToday": "Ujiannya hari ini",
  "examPast": "Ujiannya sudah lewat",
  "levelLocked": "Selesaikan level sebelumnya dulu.",
+ "levelBuilding": "Level ini sedang kami buat. Sebentar lagi siap.",
  "lockedApp": "Pelajaran ini terkunci.",
  "testLocked": "Tes terbuka setelah kamu menyelesaikan semua level di bab ini.",
  "testTitle": "Tes bab",

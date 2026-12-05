@@ -412,12 +412,12 @@ function viewAsk(i, ctx) {
   let picked = optOf(q, a)?.v || "", leaving = false;
   // the tutor the student just picked asks (2026-12-04): Penny's puppet only when Penny is the tutor
   const s = ctx.art ? { p: { setState() { } }, html: `<div class="ob-say"><div class="ob-say-art" aria-hidden="true">${ctx.art}</div><h1 class="ob-bub" id="obTitle">${esc(t("qzQ_" + q.k))}</h1></div>` } : say(esc(t("qzQ_" + q.k)), "talk");
-  view().innerHTML = `<div class="ob qz"><div class="ob-hd"><button class="ob-bk" id="qzBack" aria-label="${t("back")}">${i > 1 ? BACK : CLOSE}</button>${barHtml(SETUP_BAR["ask" + i])}<span class="ob-bkpad"></span></div>${s.html}
+  view().innerHTML = `<div class="ob qz"><div class="ob-hd">${i === 1 && ctx.noClose ? `<span class="ob-bkpad"></span>` : `<button class="ob-bk" id="qzBack" aria-label="${t("back")}">${i > 1 ? BACK : CLOSE}</button>`}${barHtml(SETUP_BAR["ask" + i])}<span class="ob-bkpad"></span></div>${s.html}
     <div class="ob-body"><div class="src-grid" id="qzOpts" role="radiogroup" aria-labelledby="obTitle">${q.opts.map(o => `<button type="button" class="src" role="radio" aria-checked="${picked === o.v}" data-v="${o.v}"><span class="src-i" aria-hidden="true">${ICONS[q.k + "_" + o.v]}</span><b>${esc(t(`qz_${q.k}_${o.v}`))}</b></button>`).join("")}</div></div></div>`;
   // A tap picks, Continue moves on (2026-12-04, like Duolingo): the answer can still change, and every setup step has its button.
   $(".qz").insertAdjacentHTML("beforeend", `<div class="ob-foot"><button class="btn-p" id="nextBtn"${picked ? "" : " disabled"}>${esc(t("next"))}</button></div>`);
   const talk = setTimeout(() => s.p.setState("idle"), 1100);
-  $("#qzBack").onclick = () => ctx.nav(i > 1 ? "#/new/ask/" + (i - 1) : ctx.home());
+  if ($("#qzBack")) $("#qzBack").onclick = () => ctx.nav(i > 1 ? "#/new/ask/" + (i - 1) : ctx.home());
   const box = $("#qzOpts"), next = $("#nextBtn");
   box.onclick = e => {
     const b = e.target.closest("[data-v]"); if (!b || leaving) return;

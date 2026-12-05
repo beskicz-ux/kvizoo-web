@@ -314,6 +314,7 @@ export default {
  "examToday": "L'esame è oggi",
  "examPast": "L'esame è passato",
  "levelLocked": "Prima finisci il livello precedente.",
+ "levelBuilding": "Stiamo preparando questo livello. Sarà pronto tra un attimo.",
  "lockedApp": "Questa lezione è bloccata.",
  "testLocked": "Il test si sblocca quando finisci tutti i livelli del capitolo.",
  "testTitle": "Test del capitolo",

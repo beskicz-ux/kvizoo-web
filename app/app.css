@@ -357,7 +357,7 @@ body.map-page .app{padding-left:0; padding-right:0}
 .mtop{position:sticky; top:0; z-index:12; background:var(--bg); padding:0 var(--gutter); box-shadow:0 6px 10px -8px #0003}
 .mtop .tb{position:static}
 .unitwrap{padding:0 0 10px}
-.unit{border-radius:16px; padding:12px 0 12px 16px; display:flex; align-items:center; gap:10px; color:#fff; overflow:hidden; box-shadow:0 4px 0 color-mix(in srgb, var(--uc, #3B82F6) 70%, #000); min-height:64px; transition:background .25s}
+.unit{border-radius:16px; padding:12px 0 12px 16px; display:flex; align-items:center; gap:10px; color:#fff; overflow:hidden; min-height:64px; transition:background .25s}
 [dir=rtl] .unit{padding:12px 16px 12px 0}
 .unit > div:not(.ut){flex:1; min-width:0}
 .unit .ut{width:46px; height:46px; flex:none; margin:-4px 0 -4px -6px}
@@ -670,14 +670,14 @@ html[dir=rtl] :is(b, h1, p, small, .tb-name, .md, .q, .opt){unicode-bidi:plainte
 .mtop{background:none; box-shadow:none; padding:0}
 .mtop .tb{background:var(--bg); padding-inline:var(--gutter); box-shadow:0 6px 10px -8px #0003}
 .unitwrap{padding:8px var(--gutter) 0}
-.mtop .unit{box-shadow:0 4px 0 color-mix(in srgb, var(--uc, #3B82F6) 70%, #000), 0 10px 22px -6px #0005}
+.mtop .unit{box-shadow:0 10px 22px -6px #0005}
 .mtop + .mapv{margin-top:-80px}
 @media (min-width:768px){ .mtop .tb, .unitwrap{padding-inline:0} .mtop .tb{box-shadow:none} }
 
 /* ---------- map: plain app background like Penny's (no illustrated bands), Penny-style chapter card ---------- */
 .mapv, body.map-page .mapv{background:none; box-shadow:none; border-radius:0}
-.unit{padding:14px 14px 14px 18px; box-shadow:0 4px 0 color-mix(in srgb, var(--uc, #3B82F6) 72%, #000)}
-.mtop .unit{box-shadow:0 4px 0 color-mix(in srgb, var(--uc, #3B82F6) 72%, #000)}
+.unit{padding:14px 14px 14px 18px; box-shadow:0 4px 0 color-mix(in oklab, var(--uc, #3B82F6) 90%, #000)}
+.mtop .unit{box-shadow:0 4px 0 color-mix(in oklab, var(--uc, #3B82F6) 90%, #000)} /* keeps its 3D lip (Marek, 2026-12-05: "keep this 3d"); no drop shadow under it */
 .unit b{white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
 .guide{flex:none; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:14px; border:2px solid #ffffff73; color:#fff; font:800 14px var(--head); letter-spacing:.05em; text-transform:uppercase; text-decoration:none; box-shadow:0 3px 0 #0000002e}
 .guide svg{width:20px; height:20px}
@@ -1617,7 +1617,7 @@ html:lang(ko){word-break:keep-all; overflow-wrap:break-word}
 .sbox .gain.dn{color:var(--wrong); background:var(--wrong-soft)}
 /* the course's square with one of our icons instead of the letter */
 .sq.ico svg{display:block; width:58%; height:58%}
-.subj .sq.ico svg{width:60%; height:60%}
+.subj .sq.ico svg{width:60%; height:60%; color:#fff} /* the glyph on the coloured square stays white, not the chevron grey */
 .srow .sq.s-ic{background:var(--accent); font:800 17px var(--head)} .srow .sq.s-ic svg{width:68%; height:68%}
 /* Settings: the sheet that picks them */
 .cl-prev{cursor:default}
@@ -2018,7 +2018,11 @@ html.native .boot{animation:none}
 
 /* ---------- map like Duolingo (2026-12-03): the chapter banner is pinned under the top bar and follows the scroll;
    in the map, chapters are split by a thin "— title —" line ---------- */
-.mtop .unitwrap{background:var(--bg); padding:8px var(--gutter) 10px}
+/* Like Duolingo (Marek's recording, 2026-12-05): solid from the top of the screen down to the chapter header's bottom edge, so
+   the map vanishes behind it; nothing below it, so the map shows right up to the header (no strip of background under it). */
+.mtop .unitwrap{padding:8px var(--gutter) 10px; pointer-events:none; background:linear-gradient(var(--bg), var(--bg)) top / 100% calc(100% - 10px) no-repeat}
+.mtop .unitwrap .unit{pointer-events:auto}
+.mtop .tb{box-shadow:none}
 @media (min-width:768px){ .mtop .unitwrap{padding-inline:0} }
 .mtop .unit{min-height:76px; padding:12px 12px 12px 18px; box-sizing:border-box}
 .mtop .unit b{font-size:19px}
@@ -2164,7 +2168,7 @@ html.native .boot{animation:none}
 
 /* Top bar (Marek, 2026-12-03): readiness and the countdown are what matter, so they get the size; the course switcher
    steps back to a quiet label with no pill, no border and no arrow. It still opens the course list on tap. */
-.tb .subj, .side-tb .subj{flex:0 1 auto; background:none; border:0; padding:4px 8px 4px 4px; gap:8px; font:800 19px var(--head); color:var(--muted)}
+.tb .subj, .side-tb .subj{flex:0 1 auto; background:none; border:0; padding:4px 8px 4px 4px; gap:8px; font:800 19px var(--head); color:var(--text)}
 /* the course's mark is a rounded square, like an app icon, and the name is the same size as the two numbers beside it */
 .tb .subj .sq, .side-tb .subj .sq{width:30px; height:30px; border-radius:9px; font-size:14px}
 .mets{gap:18px}
@@ -2344,3 +2348,38 @@ html:not(.native) .boot .bz, html:not(.native) .boot img.bp{width:100px; height:
 .boot.go .bf{animation:fPop .5s calc(.56s + var(--i) * .06s) cubic-bezier(.3,1.55,.5,1) both}
 @keyframes fPop{from{opacity:0; translate:0 30px; scale:.3} to{opacity:1}}
 .boot.out .bz{scale:1.12}
+
+
+/* solid course icons: their details take the square's own colour (2026-12-05) */
+.sq{--ic2:var(--accent)}
+.cl-emo{--ic2:var(--cl, var(--accent))}
+.wt-icons .cl-emo{--ic2:var(--fill)}
+.wt-icons .cl-emo[aria-checked="true"]{--ic2:var(--cl, var(--accent))}
+
+/* ---------- tab tops: Practice, Notes, Profile share one full-width coloured band (Duolingo-style, 2026-12-05) ---------- */
+.c-teal{--pc:#0FA3B1}
+.ttop{position:relative; overflow:hidden; isolation:isolate; display:flex; align-items:flex-start; min-height:200px; margin:0 calc(-1 * var(--gutter)) 8px;
+  padding:max(22px, calc(env(safe-area-inset-top) + 12px)) var(--gutter) 26px; background:var(--pc); color:#fff}
+.ttop .t{position:relative; z-index:2; flex:1; min-width:0; max-width:58%}
+.ttop h1{margin:0; color:#fff; font:800 32px/1.1 var(--head); letter-spacing:-.01em; text-wrap:balance}
+.ttop p{margin:8px 0 0; font-size:16px; font-weight:700; line-height:1.35; opacity:.92}
+.ttop .art{position:absolute; z-index:2; right:calc(var(--gutter) - 6px); bottom:-8px; width:136px; height:146px}
+.ttop .art svg{width:100%; height:100%; overflow:visible}
+.ttop i{position:absolute; z-index:1; pointer-events:none}
+/* each tab its own pattern behind the tutor, so they're siblings, not copies */
+.tt-prac .d1{right:-70px; bottom:-150px; width:310px; height:310px; border-radius:50%; border:28px solid #ffffff24} /* rings: practice goes round and round */
+.tt-prac .d2{right:40px; bottom:-60px; width:150px; height:150px; border-radius:50%; border:18px solid #ffffff1a}
+.tt-notes{background-image:repeating-linear-gradient(to bottom, transparent 0 30px, #ffffff1c 30px 32px); background-position:0 14px} /* notebook lines */
+.tt-notes .d1{top:0; bottom:0; left:calc(var(--gutter) - 8px); width:2px; background:#ffffff38} /* the margin line */
+.tt-notes .d2{right:-30px; top:-40px; width:150px; height:150px; border-radius:28px; background:#ffffff1a; rotate:14deg} /* a sticky note */
+.tt-prof .d1{left:-60px; bottom:-120px; width:240px; height:240px; border-radius:50%; background:#ffffff1a} /* soft bubbles */
+.tt-prof .d2{right:18%; top:-34px; width:110px; height:110px; border-radius:50%; background:#ffffff1f}
+.tt-prof .d3{left:46%; bottom:26px; width:30px; height:30px; border-radius:50%; background:#ffffff2e}
+.ttop .hero-go{margin-top:16px}
+.ttop .nb-count{margin-top:14px}
+.pg-practice .ttop + .pg, .pg-notes .ttop + .pg{padding-top:14px}
+.prof > .ttop + .pg > .grp:first-child{margin-top:20px}
+@media (min-width:1200px){
+  .ttop{margin:0 0 8px; border-radius:20px; padding:24px 26px; min-height:184px}
+  .ttop .art{right:18px}
+}
