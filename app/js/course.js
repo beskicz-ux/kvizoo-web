@@ -3,13 +3,14 @@ import { $, $$, view, esc, store, api, today, addDays, shuffle, pick, norm, fill
 import { levelFinished } from "./native.js";
 import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, studyTime, courseLang } from "./i18n.js";
 import { ham, teacher } from "./art.js";
+import { zooCast, zooScene, zooBox, zooPlay, zooStop } from "./zoo.js";
 import { mergeState, defaults } from "./merge.js";
 import { daysBetween } from "./forecast.js";
 import { viewVoice } from "./voice.js";
 import { widgetSync, widgetOnOpen, widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { slideRef } from "./slides.js";
-import { skeleton, mix, chapterColour, TAB_ICONS, PRAC_ICONS, brainIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LEVEL_ICONS, MAP_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme } from "./ui.js";
+import { skeleton, mix, chapterColour, TAB_ICONS, PRAC_ICONS, brainIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, LEVEL_ICONS, MAP_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme } from "./ui.js";
 import { phaseOf, iconFor, barTarget, phaseStart, stageText } from "./build.js";
 import { calHtml, bindCal, planHtml, carouselHtml, bindCarousel, startNewSubject } from "./app.js";
 import { iapAvailable, iapRestore, iapListen } from "./iap.js";
@@ -40,7 +41,9 @@ let ACCESS = { paid: true, building: false, status: "ready" }, restTimer = null;
 // locked. A plan bought on the web still opens everything (3.1.3(b)), so a student with a running plan keeps the way to open
 // a course with it (APP_PLAN).
 let APP_PLAN = false, APP_IAP = false;
-const sells = () => !isApp() || APP_PLAN || APP_IAP;
+// Since 2026-12-05 the app always points to the store (Marek couldn't find Plus/Max); the store page itself says when the
+// App Store can't sell right now.
+const sells = () => true;
 let TAPPED = null; // the locked lesson the student tapped, so the store can name it
 let C = null, SLUG = null, STUDENT = null, S = defaults(), ITEM = {}, LESSON = {}, TOKEN = null;
 const lsKey = () => "progress." + SLUG;
@@ -97,7 +100,9 @@ function keepDone() {
   allLessons().forEach(l => { if (l.items.length && !S.lessons["done:" + l.id] && lessonPct(l) >= 1) { S.lessons["done:" + l.id] = { ts: Date.now() }; ch = true; } });
   if (ch) save();
 }
-function record(it, ok) { S.q[it.id] = { ok, last: Date.now(), n: (S.q[it.id]?.n || 0) + 1 }; save(); }
+// f: the first try of the latest round that asked it (Marek, 2026-12-05). Retries make "ok" true in the end, so readiness
+// counts "f": a level played at 50 % on first tries is half ready, not done-and-ready.
+function record(it, ok, first) { const o = S.q[it.id]; S.q[it.id] = { ok, f: first ? ok : o?.f ?? ok, last: Date.now(), n: (o?.n || 0) + 1 }; save(); }
 const allLessons = () => C.units.flatMap(u => u.lessons);
 const openLessons = () => allLessons().filter(l => !l.locked);
 const lockedCount = () => allLessons().length - openLessons().length;
@@ -106,11 +111,16 @@ const studiedToday = () => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); ret
 const lastReview = l => Math.max(0, ...l.items.map(it => Math.max(S.cards[it.id]?.last || 0, S.q[it.id]?.last || 0)), S.lessons[l.id]?.ts || 0);
 // The iPhone widget (widget.js): raw [mastered share, last review] per lesson, so it can redo readiness() itself.
 let widgetOpenOn = false;
-const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, title: C.meta.title, examDate: examDate(), lessons: allLessons().map(l => [Math.round(lessonPct(l) * 1000) / 1000, lastReview(l)]), firstDay: Object.keys(S.done).sort()[0] || null });
+const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, title: C.meta.title, examDate: examDate(), lessons: allLessons().map(l => [Math.round(lessonWorth(l) * 1000) / 1000, lastReview(l)]), firstDay: Object.keys(S.done).sort()[0] || null });
   if (!widgetOpenOn) { widgetOpenOn = true; widgetOnOpen(() => { ctx?.nav(`#/s/${SLUG}/settings`); setTimeout(() => dateSheet(), 400); }, () => ctx?.nav(nextTask()[0])); } };
 // Readiness: the average over every topic of how much is mastered; a topic's score halves for each 7 days since it was last reviewed.
 // One level's readiness, 0-100: how much of it is mastered, halving for each 7 days since it was last practised.
-const lessonReady = l => { const last = lastReview(l); return Math.round(lessonPct(l) * (last ? Math.pow(.5, Math.max(0, Date.now() - last) / (7 * DAY)) : 0) * 100); };
+// What a level is worth to readiness (Marek, 2026-12-05): the share of its questions right on the first try of their latest
+// round (exam rounds count too, so a slip there lowers it), up to 90 % for a finished level and 100 % once it is gold.
+// 100 % on every level = 90 % ready; every level gold = 100 %.
+const itemScore = it => it.type === "flashcard" ? ((S.cards[it.id]?.reps || 0) >= 1 ? 1 : 0) : S.q[it.id] ? ((S.q[it.id].f ?? S.q[it.id].ok) ? 1 : 0) : 0;
+const lessonWorth = l => (l.items.length ? l.items.reduce((a, it) => a + itemScore(it), 0) / l.items.length : (S.lessons[l.id] ? 1 : 0)) * (S.lessons["gold:" + l.id] ? 1 : .9);
+const lessonReady = l => { const last = lastReview(l); return Math.round(lessonWorth(l) * (last ? Math.pow(.5, Math.max(0, Date.now() - last) / (7 * DAY)) : 0) * 100); };
 const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? Math.round(ls.reduce((a, l) => a + lessonReady(l), 0) / ls.length) : 0; };
 // Map buttons are squished ellipses on a lip: [face width, face height, lip]. Keep in step with .n .c / .exam .c in app.css.
 const NODE = { n: [72, 58, 8], cur: [72, 58, 8], test: [72, 58, 8], exam: [72, 58, 8] }; // every level and the exam the same size, like Anna's
@@ -135,7 +145,7 @@ const levelRing = (parts, [fw, fh, lip]) => {
 };
 function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
-  return Math.round(ls.reduce((a, l) => { const last = lastReview(l); return a + lessonPct(l) * (last ? Math.pow(.5, Math.max(0, now - last) / (7 * DAY)) : 0); }, 0) / ls.length * 100);
+  return Math.round(ls.reduce((a, l) => { const last = lastReview(l); return a + lessonWorth(l) * (last ? Math.pow(.5, Math.max(0, now - last) / (7 * DAY)) : 0); }, 0) / ls.length * 100);
 }
 
 function srcText(s) {
@@ -459,12 +469,7 @@ async function logOut() {
 // The subject's name on the top bar, kept short so the button is always the same size: no "(…)" and no ": detail".
 const shortSubj = s => { const x = String(s || "").replace(/\s*[([][^)\]]*[)\]]/g, "").split(/\s*[:–—]\s+|\s+-\s+/)[0].trim(); return x || String(s || ""); };
 
-/* ---------- the course's look: a colour and one of our own icons in place of the first letter (Marek, 2026-11-17) ----------
-   Kept on this device only, one entry per course ("pc.look.<slug>"); the account has no field for it yet. Only values
-   from these two lists are ever drawn, so nothing from storage reaches the page as markup. */
-const LOOK_COLS = ["#6C5CE7", "#3B82F6", "#0FA3B1", "#22A861", "#E0A410", "#F0653E", "#E5446D", "#64748B"];
-const lookOf = slug => { const v = store.get("look." + slug) || {}; return { col: LOOK_COLS.includes(v.col) ? v.col : null, ico: Object.hasOwn(COURSE_ICONS, v.ico) ? v.ico : null }; };
-const sqHtml = (k, title, cls = "") => `<span class="sq${k.ico ? " ico" : ""}${cls ? " " + cls : ""}"${k.col ? ` style="background:${k.col}"` : ""}>${k.ico ? COURSE_ICONS[k.ico] : esc((String(title || "")[0] || "?").toUpperCase())}</span>`;
+// The course's look (colour + icon) lives in ui.js: the wait page lets the student pick it while the course builds.
 // The course's square, wherever it is drawn: the top bar, the subject list, Settings.
 const courseSq = (slug, title, cls) => sqHtml(lookOf(slug), title, cls);
 const courseTitle = () => C.meta.subject || C.meta.title || "P";
@@ -684,8 +689,9 @@ const mapName = l => {
 // Duolingo-tight (Marek, 2026-12-03): no names under the levels any more, so the path packs closer
 const mapSpacing = () => matchMedia("(min-width:1200px)").matches ? { STEPY: 112, CURX: 0, SWX: .8 } : { STEPY: 106, CURX: 0, SWX: 0 };
 const SWAY = [0, 56, 74, 40, -12, -58, -74, -40];
-// The goal at the end of the map: a solid trophy on a gold coin.
-const EXAM_CUP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0z" fill="currentColor"/><path d="M6.6 5H3.8v1.6a3.6 3.6 0 0 0 3.4 3.6M17.4 5h2.8v1.6a3.6 3.6 0 0 1-3.4 3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="10.8" y="13" width="2.4" height="4" fill="currentColor"/><rect x="7" y="17.5" width="10" height="3" rx="1.5" fill="currentColor"/></svg>`;
+// The goal at the end of the map: a trophy drawn like the other map icons (filled, rounded), a star cut out of its cup
+// (Marek, 2026-12-04).
+const EXAM_CUP = `<svg class="mi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 2.8h9.6c.66 0 1.2.54 1.2 1.2v4.9a6 6 0 0 1-12 0V4c0-.66.54-1.2 1.2-1.2z"/><path d="M6.1 5.2H4.7c-.6 0-1.1.5-1.1 1.1v.5a4 4 0 0 0 3.6 4M17.9 5.2h1.4c.6 0 1.1.5 1.1 1.1v.5a4 4 0 0 1-3.6 4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><rect x="10.5" y="13.8" width="3" height="4.2" rx=".9"/><rect x="6.8" y="17.4" width="10.4" height="3.9" rx="1.95"/><path d="M12 4.9l1.05 2.1 2.3.34-1.67 1.62.4 2.3L12 10.18l-2.08 1.08.4-2.3-1.67-1.62 2.3-.34z" fill="var(--ecut)"/></svg>`;
 const EXAM_FLAG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="2.8" height="19" rx="1.4" fill="currentColor"/><path d="M6.4 3.6h11.9c.8 0 1.2.9.7 1.5l-2.6 3.4 2.6 3.4c.5.6.1 1.5-.7 1.5H6.4z" fill="currentColor"/></svg>`;
 function examLine() {
   const left = daysToExam();
@@ -710,19 +716,20 @@ function viewMap() {
   mw.dataset.w = W;
   const byCh = units.map((u, ui) => list.filter(n => n.ui === ui));
   let out = "", y = TOPPAD, k = 0, curPt = -1, curY = 0;
-  const pts = [], chTop = [];
+  const pts = [], chTop = [], zn = []; // zn: every level as [x, y, radius kept clear of the zoo]
+  const me = curTutor(), cast = zooCast(me, units.length);
   units.forEach((u, ui) => {
-    const col = chapterColour(ui), top = y;
+    const col = chapterColour(ui, me), top = y, from = pts.length;
     // Like Duolingo (Marek, 2026-12-03): one chapter banner pinned on top shows the chapter in view; in the map a
     // chapter only starts with a thin "— title —" line (none before the first, the banner already names it).
     if (ui > 0) { out += `<div class="udiv" style="top:${y}px"><span>${esc(u.title)}</span></div>`; y += DIVH; }
-    const me = curTutor();
     let lj = 0; const nLessons = byCh[ui].filter(n => n.kind !== "test").length;
     byCh[ui].forEach((n, j) => {
       if (n.cur && j === 0 && ui > 0) y += 36; // room for the "Start" bubble under the chapter line
       else if (n.cur && j > 0) y += 20; // and above the striped ring, clear of the level before it
       const big = n.cur ? CURX : 0, ny = y + STEPY / 2 + big * .75, nx = CX + SWAY[k % SWAY.length] * sw;
       pts.push([nx, ny]);
+      zn.push([nx, ny, n.cur ? 50 : 40]); if (n.cur) zn.push([nx, ny - 64, 30]); // the striped ring, and the "Start" bubble above it
       const state = n.locked || n.next ? "nlock" : n.cur ? "cur" : n.gold ? "gold" : n.done ? "done" : "cur";
       const icon = n.locked || n.next ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
       const rp = !n.cur ? null : n.kind === "test" ? chapterReady(ui) : lessonReady(n.l); // the ring only goes round the level in progress
@@ -738,10 +745,16 @@ function viewMap() {
       out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}" data-pt="${esc(pt)}" data-ps="${esc(ps)}">
         ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
       if (n.cur) { curPt = pts.length - 1; curY = ny; }
-      // One tutor on the whole map, beside the level in progress (one per chapter looked spammy, Marek 2026-11-11)
-      if (n.cur) out += `<div class="tut" style="left:${nx > CX ? nx - 140 * sc : nx + 140 * sc}px;top:${ny + 14}px">${tutorArt(me, "bob", "happy")}</div>`;
       y += STEPY + big; k++;
     });
+    // The map zoo (Marek, 2026-12-03, replaces the single tutor beside "Start"): one animal per chapter, on the spot of its
+    // chapter furthest from every level, its props and moves included ("they shouldn't touch the levels"). The tutor
+    // comes back every third chapter. A chapter not open yet shows a grey silhouette, like Duolingo's.
+    const spot = zooSpot(cast[ui], zn.filter(p => p[1] > top - 160 && p[1] < y + 160), W, top + (ui > 0 ? DIVH : 0), y + 12);
+    if (spot) {
+      const open = byCh[ui].some(n => !n.locked && !n.next);
+      out += `<div class="zp${open ? "" : " ghost"}${cast[ui] === me ? " mine" : ""}" style="left:${spot.x}px;top:${spot.y}px;width:${spot.w}px">${zooScene(cast[ui], "", Math.floor(ui / 3))}</div>`;
+    }
     y += 16; // the same air above the next chapter's line as below it
     chTop.push([top, y]);
   });
@@ -757,8 +770,11 @@ function viewMap() {
   // The exam is the prize and, once every level is done, the course's one endless level (Marek, 2026-12-03): each round
   // pulls questions at random from the whole course. Before that a tap says what opens it.
   const endless = all && !lockedCount();
-  out += `<div class="exam ${near ? "near" : "far"}${endless ? " open" : ""}" style="top:${EXAMY}px;left:${CX}px" data-x="${CX}" data-y="${EXAMY}" data-pt="${esc(endless ? t("endlessTitle") : t("exam"))}" data-ps="${esc(t("endlessSub"))}"><div class="eb"><button class="c" data-endless data-state="${endless ? "open" : "next"}" aria-label="${esc(t("exam") + (endless ? " · " + t("endlessTitle") : ""))}">${EXAM_CUP}</button>${curPt < 0 ? `<div class="etut">${tutorArt(curTutor(), "", "happy")}</div>` : ""}</div><b>${t("exam")}</b><small>${esc(examLine())}</small></div>`;
+  // Grey until the last level before it is done, then purple; gold once every level on the map is gold (Marek, 2026-12-04).
+  const allGold = endless && list.every(n => n.gold);
+  out += `<div class="exam ${near ? "near" : "far"}${endless ? " open" : ""}${allGold ? " gold" : ""}" style="top:${EXAMY}px;left:${CX}px" data-x="${CX}" data-y="${EXAMY}" data-pt="${esc(endless ? t("endlessTitle") : t("exam"))}" data-ps="${esc(t("endlessSub"))}"><div class="eb"><button class="c" data-endless data-state="${endless ? "open" : "next"}" aria-label="${esc(t("exam") + (endless ? " · " + t("endlessTitle") : ""))}">${EXAM_CUP}</button></div><b>${t("exam")}</b><small>${esc(examLine())}</small></div>`;
   mw.style.height = total + "px"; mw.style.width = W + "px"; mw.innerHTML = out;
+  watchZoo(mw);
   if (OPENING) {
     OPENING = false;
     const lay = view().firstElementChild;
@@ -773,13 +789,12 @@ function viewMap() {
   // The pinned banner shows the chapter in view; a light tick when it changes (only while scrolling, not on the first draw).
   const head = (ui, tick) => {
     const h = $("#unitHead"); if (!h || h.dataset.ui == ui) return;
-    const nDone = byCh[ui].filter(n => n.done).length, full = nDone > 0 && nDone === byCh[ui].length;
-    const col = full ? "var(--gold)" : chapterColour(ui); // a finished chapter turns gold, like Duolingo
+    const nDone = byCh[ui].filter(n => n.done).length;
+    const col = chapterColour(ui, me); // always the colour of that chapter's levels, finished or not (Marek, 2026-12-03; it used to turn gold)
     h.dataset.ui = ui;
-    h.classList.toggle("ugold", full);
     h.style.background = col;
     h.style.setProperty("--uc", col);
-    h.innerHTML = `<div class="uh-t"><small>${t("chapter", { n: ui + 1 })} · ${t("doneOf", { x: nDone, y: byCh[ui].length })}</small><b>${esc(units[ui].title)}</b></div><a class="guide" href="#/s/${SLUG}/notes/${ui}">${HUB.book}<span>${t("guide")}</span></a>`;
+    h.innerHTML = `<div class="uh-t"><small>${t("chapter", { n: ui + 1 })} · ${t("doneOf", { x: nDone, y: byCh[ui].length })}</small><b>${esc(units[ui].title)}</b></div><a class="guide" href="#/s/${SLUG}/notes/${ui}" aria-label="${t("guide")}">${HUB.book}<span>${t("guide")}</span></a>`;
     if (tick) { haptic("select"); h.classList.remove("swap"); void h.offsetWidth; h.classList.add("swap"); }
   };
   const mwTop = () => mw.getBoundingClientRect().top + scrollY;
@@ -805,6 +820,44 @@ function viewMap() {
   requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(false); });
   if (locked && ACCESS.building) watchRest();
 }
+// The zoo moves only while it is on screen (zoo.js poses each animal every frame; off screen that would still cost
+// battery on an iPhone), and stands still under Reduce Motion. A grey one (chapter not open yet) never moves (Marek, 2026-12-03).
+let ZOO_IO = null;
+function watchZoo(mw) {
+  ZOO_IO?.disconnect();
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const set = (el, on, i = 0) => { on = on && !el.classList.contains("ghost"); el.classList.toggle("on", on); const s = el.firstElementChild; on ? zooPlay(s, i * 1300) : zooStop(s); };
+  const pets = $$(".zp", mw);
+  if (still) return;
+  if (!("IntersectionObserver" in window)) return pets.forEach((p, i) => set(p, true, i));
+  ZOO_IO = new IntersectionObserver(es => es.forEach(e => set(e.target, e.isIntersecting, pets.indexOf(e.target))), { rootMargin: "80px 0px" });
+  pets.forEach(p => { set(p, false); ZOO_IO.observe(p); });
+}
+// Where a chapter's animal stands: every place inside the chapter (x0..W, yTop..yBot) is tried, and the one whose whole
+// drawing (zooBox: props and moves included) stays furthest from every level wins, middle of the chapter first. Only
+// when no full-size spot keeps ZGAP of air does the animal get smaller (to 70 %); it never overlaps when any spot is free.
+const ZGAP = 14;
+function zooSpot(k, near, W, yTop, yBot) {
+  const [a, b, c, d] = zooBox(k), base = matchMedia("(min-width:600px)").matches ? 204 : 176, mid = (yTop + yBot) / 2;
+  const ax = near.length ? near.reduce((t, p) => t + p[0], 0) / near.length : W / 2; // the path's side: stand on the other one
+  let best = null;
+  for (const s of [1, .9, .8, .7]) {
+    const w = base * s, f = w / 200, h = w * .9;
+    for (let fy = yTop; fy <= yBot + h; fy += 6) {
+      const ry0 = fy - .92 * h + b * f, ry1 = fy - .92 * h + d * f;
+      if (ry0 < yTop || ry1 > yBot) continue;
+      for (let cx = 4 + w / 2 - a * f; cx <= W - 4 - (c * f - w / 2); cx += 6) {
+        const rx0 = cx - w / 2 + a * f, rx1 = cx - w / 2 + c * f;
+        let clear = 99;
+        for (const [nx, ny, R] of near) clear = Math.min(clear, Math.hypot(Math.max(rx0 - nx, 0, nx - rx1), Math.max(ry0 - ny, 0, ny - ry1)) - R);
+        const ok = clear >= ZGAP, score = Math.min(clear, 44) - Math.abs((ry0 + ry1) / 2 - mid) * .05 + Math.abs(cx - ax) * .02;
+        if (!best || ok > best.ok || (ok === best.ok && score > best.score)) best = { x: Math.round(cx), y: Math.round(fy), w: Math.round(w), ok, score };
+      }
+    }
+    if (best?.ok) return best;
+  }
+  return best;
+}
 // The card a tapped level opens, under it, like Duolingo's: name, where it sits, and the start button. A second tap closes it.
 let MAPPOP_OFF = null;
 function mapPopClose() { if (MAPPOP_OFF) document.removeEventListener("pointerdown", MAPPOP_OFF, true); MAPPOP_OFF = null; }
@@ -817,7 +870,7 @@ function mapPop(mw, b, lockMsg, gold = false) {
   const L = Math.max(12, Math.min(W - PW - 12, nx - PW / 2));
   const href = key === "exam" ? `#/s/${SLUG}/endless` : b.dataset.test != null ? `#/s/${SLUG}/test/${b.dataset.test}` : `#/s/${SLUG}/lesson/${b.dataset.lesson}`;
   const pop = document.createElement("div");
-  pop.className = "npop" + (lockMsg ? " np-lock" : "") + (key === "exam" ? " np-exam" : "");
+  pop.className = "npop" + (lockMsg ? " np-lock" : "") + (key === "exam" ? " np-exam" + (n.classList.contains("gold") ? "" : " np-exam-p") : "");
   pop.dataset.for = key;
   // under the circle and its progress ring, whichever reaches lower (the exam: under its name and date too)
   const below = Math.max(...[...n.querySelectorAll(".c, .rg, :scope > b, :scope > small")].map(e => e.getBoundingClientRect().bottom)) - mw.getBoundingClientRect().top;
@@ -923,7 +976,7 @@ const LOCK_IC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5
 function viewNotes(arg) {
   let all = 0, read = 0;
   const chapters = C.units.map((u, ui) => {
-    const col = chapterColour(ui);
+    const col = chapterColour(ui, curTutor()); // the same colour as on the map: the colour of that chapter's animal
     const secs = u.lessons.flatMap(l => l.locked ? [] : (l.reading || []));
     const locked = u.lessons.filter(l => l.locked);
     const nRead = secs.filter(x => S.read[x.id]).length;
@@ -1046,9 +1099,10 @@ function takeNote(st, it) {
   return `<div class="pc-fnote"><p class="pc-fnote-h"><span class="pc-new">${t("newTip")}</span><b>${esc(s.title)}</b></p><div class="md">${md(s.body)}</div></div>`;
 }
 function answered(st, it, ok, { record: rec = true, answerHtml = "", verdict } = {}) {
-  if (rec) record(it, ok);
+  const first = !st.firstSeen.has(it.id);
+  if (rec) record(it, ok, first);
   st.answered++;
-  if (!st.firstSeen.has(it.id)) { st.firstSeen.add(it.id); st.firstN++; if (ok) st.firstRight++; } // the score counts first tries; retries are for learning
+  if (first) { st.firstSeen.add(it.id); st.firstN++; if (ok) st.firstRight++; } // the score counts first tries; retries are for learning
   if (ok) { st.right++; addXP(10); sfx.right(); } else { addXP(1); sfx.wrong(); }
   $("#qdock")?.remove();
   const fb = document.createElement("div");
@@ -1368,7 +1422,7 @@ function finish(st) {
     <div class="statboxes">${boxes.map(([h, v, suf, c, d]) => `<div class="sbox ${c}"><div class="h">${esc(h)}</div><div class="v"><span${suf == null ? "" : ` data-to="${v}" data-suf="${suf}"`}>${esc(v + (suf || ""))}</span>${d ? `<small class="gain${d < 0 ? " dn" : ""}">${d > 0 ? "+" : "−"}${Math.abs(d)}</small>` : ""}</div></div>`).join("")}</div></div>
     ${dock(`<button class="btn block big" id="endNext">${t("cont")}</button>`)}`;
   countStats(view());
-  const next = guest ? "#/save" : sell ? "#/unlock" : st.back;
+  const next = guest ? "#/remind" : sell ? "#/unlock" : st.back;
   // The brain step is a treat, not a routine (Marek, 2026-12-03): it shows when readiness has grown at least 10 points since
   // the brain was last shown (it fills from there), never twice in a row (one finish without it in between), and always
   // the first time readiness reaches 100 %. Otherwise Continue goes straight on.
@@ -1620,7 +1674,6 @@ function viewSettings() {
   // Restore purchases (Apple 3.1.1): in the app whenever the App Store sells here.
   if (isApp()) iapAvailable().then(ok => {
     const el = $("#iapRow"); if (!el) return;
-    if (!ok) return el.remove();
     el.outerHTML = row("restore", "pay", t("iapRestore"), "", { chev: false });
     $('[data-s="restore"]').onclick = restoreTap;
   });
@@ -1630,7 +1683,6 @@ function viewSettings() {
     // The plan row is always there for an account, so upgrading is one tap from Settings even before the first purchase.
     if (!a.account) return;
     const p = a.pro?.active ? a.pro : null;
-    if (!p && isApp() && !APP_IAP) return el.remove(); // nothing to get here in the app
     el.outerHTML = row("pro", "pay", t("setPro"), p ? esc(`${p.plan.toUpperCase()} · ${proLine(p)}`) : `<span class="soon">${esc(t("planGet"))}</span>`);
     $('[data-s="pro"]').onclick = () => p ? proSheet(p) : ctx.nav("#/unlock");
   }).catch(() => { });

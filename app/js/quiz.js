@@ -183,7 +183,7 @@ function quizPlan(a) {
 const BAR = { 1: 15, 2: 34, 3: 50, 4: 64, 5: 75, [N + .5]: 84, [N + 1]: 90 };
 // The new start (2026-12-02): files, tutor, then three questions while the first lesson builds, the exam date and "where did
 // you hear". The bar runs across all of them.
-const SETUP_BAR = { files: 20, tutor: 40, ask1: 55, ask2: 66, ask3: 76, date: 86, source: 95 };
+const SETUP_BAR = { files: 18, tutor: 36, ask1: 50, ask2: 60, ask3: 70, date: 80, source: 89, school: 97 };
 let lastBar = SETUP_BAR.files; // the bar's width on the screen before, so it grows from there instead of jumping
 function head(step, back) {
   const now = BAR[step] ?? Math.round((step - 1) / N * 100);
@@ -410,21 +410,23 @@ const ASK = ["how", "time", "pain"];
 function viewAsk(i, ctx) {
   const q = QUESTIONS.find(x => x.k === ASK[i - 1]), a = answers();
   let picked = optOf(q, a)?.v || "", leaving = false;
-  const s = say(esc(t("qzQ_" + q.k)), "talk");
+  // the tutor the student just picked asks (2026-12-04): Penny's puppet only when Penny is the tutor
+  const s = ctx.art ? { p: { setState() { } }, html: `<div class="ob-say"><div class="ob-say-art" aria-hidden="true">${ctx.art}</div><h1 class="ob-bub" id="obTitle">${esc(t("qzQ_" + q.k))}</h1></div>` } : say(esc(t("qzQ_" + q.k)), "talk");
   view().innerHTML = `<div class="ob qz"><div class="ob-hd"><button class="ob-bk" id="qzBack" aria-label="${t("back")}">${i > 1 ? BACK : CLOSE}</button>${barHtml(SETUP_BAR["ask" + i])}<span class="ob-bkpad"></span></div>${s.html}
-    ${i === 1 ? `<p class="ob-sub">${esc(t("askSub", { name: ctx.tutor }))}</p>` : ""}
     <div class="ob-body"><div class="src-grid" id="qzOpts" role="radiogroup" aria-labelledby="obTitle">${q.opts.map(o => `<button type="button" class="src" role="radio" aria-checked="${picked === o.v}" data-v="${o.v}"><span class="src-i" aria-hidden="true">${ICONS[q.k + "_" + o.v]}</span><b>${esc(t(`qz_${q.k}_${o.v}`))}</b></button>`).join("")}</div></div></div>`;
+  // A tap picks, Continue moves on (2026-12-04, like Duolingo): the answer can still change, and every setup step has its button.
+  $(".qz").insertAdjacentHTML("beforeend", `<div class="ob-foot"><button class="btn-p" id="nextBtn"${picked ? "" : " disabled"}>${esc(t("next"))}</button></div>`);
   const talk = setTimeout(() => s.p.setState("idle"), 1100);
   $("#qzBack").onclick = () => ctx.nav(i > 1 ? "#/new/ask/" + (i - 1) : ctx.home());
-  const box = $("#qzOpts");
+  const box = $("#qzOpts"), next = $("#nextBtn");
   box.onclick = e => {
     const b = e.target.closest("[data-v]"); if (!b || leaving) return;
-    leaving = true; picked = b.dataset.v; clearTimeout(talk);
+    picked = b.dataset.v; clearTimeout(talk);
     $$("#qzOpts .src").forEach(x => x.setAttribute("aria-checked", x.dataset.v === picked));
-    sfx.flip(); s.p.setState("correct");
+    sfx.flip(); s.p.setState("correct"); next.disabled = false;
     const cur = quiz(); store.set("quiz", { ...cur, a: { ...cur.a, [q.k]: picked } });
-    setTimeout(() => i < ASK.length ? ctx.nav("#/new/ask/" + (i + 1)) : ctx.done(), 220);
   };
+  next.onclick = () => { if (!picked || leaving) return; leaving = true; i < ASK.length ? ctx.nav("#/new/ask/" + (i + 1)) : ctx.done(); };
   box.onkeydown = e => {
     const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!k) return;
     e.preventDefault();

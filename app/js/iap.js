@@ -14,15 +14,19 @@ const plugin = () => (isApp() ? globalThis.Capacitor?.Plugins?.KvizooStore || nu
 // or null when the App Store can't be reached or the monthly products aren't set up (the yearly ones are shown only once Apple has
 // them). No price of our own is ever shown in the app.
 let prodP = null;
+// Why the last load gave nothing (shown small on the store page in the app, 2026-12-05): "none" means the App Store answered
+// without our products (App Store Connect: Paid Apps agreement or subscriptions not ready), anything else is StoreKit's error.
+export let iapWhy = "";
 export function iapProducts() {
   const p = plugin();
   if (!p) return Promise.resolve(null);
   return prodP ||= p.products({ ids: Object.values(PRODUCT_OF) }).then(r => {
     const by = {};
     for (const [plan, id] of Object.entries(PRODUCT_OF)) { const x = (r.products || []).find(y => y.id === id); if (x) by[plan] = x; }
-    if (!by.pro || !by.max) { prodP = null; return null; }
+    if (!by.pro || !by.max) { iapWhy = `none (${(r.products || []).map(y => y.id).join(", ") || "0 products"})`; prodP = null; return null; }
+    iapWhy = "";
     return by;
-  }).catch(() => { prodP = null; return null; });
+  }).catch(e => { iapWhy = String(e?.message || e || "error"); prodP = null; return null; });
 }
 export const iapAvailable = async () => !!(await iapProducts());
 

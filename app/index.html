@@ -23,6 +23,9 @@
 <meta name="twitter:title" content="Příprava na zkoušku ze tvých slidů · Kvizoo">
 <meta name="twitter:description" content="Nahraj přednášky a dostaneš kurz s úrovněmi, kartičkami a kvízy až do dne zkoušky.">
 <meta name="twitter:image" content="https://kvizoo.com/app/og.png">
+<script>/* before the first paint (2026-12-05, the launch flash): the student's own light/dark pick and the app's class */
+try{var th=JSON.parse(localStorage.getItem("pc.theme"));if(th==="light"||th==="dark")document.documentElement.dataset.theme=th}catch(e){}
+if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())document.documentElement.classList.add("native");</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -34,16 +37,16 @@
 {"@type":"WebApplication","@id":"https://kvizoo.com/#app","name":"Kvizoo","url":"https://kvizoo.com/app/","applicationCategory":"EducationalApplication","operatingSystem":"Web","publisher":{"@id":"https://kvizoo.com/#org"},"description":"Webová aplikace pro přípravu na zkoušky na vysoké škole: ze slidů z přednášek (PDF, PowerPoint, Word nebo fotky zápisků) udělá kurz s lekcemi, kartičkami a kvízy rozvržený do dne zkoušky."}
 ]}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="preload" href="vendor/fonts/Figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <link rel="stylesheet" href="vendor/katex.min.css">
-<link rel="stylesheet" href="base.css?v=0527b1c-mx80cg2x">
-<link rel="stylesheet" href="pc.css?v=0527b1c-mx80cg2x">
-<link rel="stylesheet" href="app.css?v=0527b1c-mx80cg2x">
+<link rel="stylesheet" href="base.css?v=1ad938b-mx9o2tyn">
+<link rel="stylesheet" href="pc.css?v=1ad938b-mx9o2tyn">
+<link rel="stylesheet" href="app.css?v=1ad938b-mx9o2tyn">
 </head>
 <body>
-<main class="app" id="view"><div class="boot" role="status" aria-label="Kvizoo"><img src="icon-192.png" alt=""></div></main>
+<div class="boot" id="boot" role="status" aria-label="Kvizoo"><div class="bz"><img class="bp" src="img/penny.png" alt=""></div></div>
+<main class="app" id="view"></main>
 <noscript><p style="max-width:640px;margin:24px auto;padding:0 16px">Kvizoo je webová aplikace pro přípravu na zkoušky na vysoké škole: nahraješ slidy z přednášek (PDF, PowerPoint, Word nebo fotky zápisků), zadáš datum zkoušky a dostaneš kurz s lekcemi, kartičkami a kvízy až do dne zkoušky. Aplikace potřebuje JavaScript. <a href="/priprava-na-zkousky/">Jak Kvizoo funguje</a> · <a href="/priprava-na-zkousky/jak-se-ucit-ze-slidu/">Jak se učit ze slidů</a></p></noscript>
 <nav class="nav" id="nav" hidden aria-label="Menu"><div class="nav-in">
   <a href="#/" data-k="home" aria-label="Domů"></a>
@@ -54,7 +57,7 @@
 </div></nav>
 <script src="vendor/marked.min.js"></script>
 <script src="vendor/katex.min.js"></script>
-<script src="hit.js?v=0527b1c-mx80cg2x" data-manual></script>
-<script type="module" src="js/app.js?v=0527b1c-mx80cg2x"></script>
+<script src="hit.js?v=1ad938b-mx9o2tyn" data-manual></script>
+<script type="module" src="js/app.js?v=1ad938b-mx9o2tyn"></script>
 </body>
 </html>

@@ -1129,8 +1129,6 @@ body .pc-rest.slim .rest-bar{height:5px; margin-top:6px}
 .tut{width:96px} .tut svg{width:96px}
 @media (min-width:1200px){ .tut{width:110px} .tut svg{width:110px} }
 .exam .eb{position:relative}
-.exam .etut{position:absolute; left:calc(100% + 34px); top:50%; width:92px; transform:translateY(-58%); pointer-events:none}
-.exam .etut svg{width:92px; height:auto; display:block}
 
 /* daily goal: one clean list, one tap saves */
 .goals{display:flex; flex-direction:column; gap:8px; margin-top:12px}
@@ -1318,8 +1316,8 @@ body.landing .app{max-width:1040px}
 .pv-row .cami svg{width:4cqw; height:4cqw}
 .pv-row span{flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
 .pv-row em{flex:none; width:3.2cqw; color:var(--green)}
-.pv-btn{position:relative; margin-top:auto; padding:3.2cqw 2cqw; border-radius:3.6cqw; background:var(--accent); color:var(--on-accent); box-shadow:0 1cqw 0 color-mix(in srgb, var(--accent) 66%, #000);
-  font:800 3cqw/1.2 var(--head); letter-spacing:.04em; text-transform:uppercase; text-align:center}
+.pv-btn{position:relative; margin-top:auto; padding:3.2cqw 2cqw; border-radius:3.6cqw; background:var(--accent); color:var(--on-accent); border-radius:99cqw;
+  font:800 3.2cqw/1.2 var(--head); text-align:center}
 .pv-btn .pv-tap{inset-inline-end:calc(50% - 4.5cqw); background:#ffffff66}
 /* 2: the course, a path of levels up to the exam */
 .pv-path{position:relative; flex:1}
@@ -1394,17 +1392,18 @@ body.landing .app{max-width:1040px}
 html:lang(ko){word-break:keep-all; overflow-wrap:break-word}
 .ld-sub{color:var(--muted); font-size:17px; line-height:1.45; margin:12px 0 0; max-width:36ch; text-wrap:balance}
 .ld-cta{display:flex; flex-direction:column; gap:8px; width:min(100%, 360px); margin-top:22px}
-.ld-b{display:flex; align-items:center; justify-content:center; gap:10px; min-height:54px; padding:0 22px; border-radius:16px; box-sizing:border-box; cursor:pointer;
-  font:800 16px var(--head); letter-spacing:.05em; text-transform:uppercase; text-decoration:none; transition:transform .1s var(--ease), box-shadow .1s var(--ease), filter .15s}
+/* one button for the whole start (2026-12-04): the same flat pill, sentence case, as .btn-p on every setup step */
+.ld-b{display:flex; align-items:center; justify-content:center; gap:10px; min-height:56px; padding:0 22px; border-radius:999px; box-sizing:border-box; cursor:pointer;
+  font:800 17px var(--head); text-decoration:none; transition:transform .12s var(--ease), filter .15s}
 .ld-b svg{width:22px; height:22px; flex:none}
-.ld-go{border:0; background:var(--accent); color:var(--on-accent); box-shadow:0 4px 0 color-mix(in srgb, var(--accent) 66%, #000)}
+.ld-go{border:0; background:var(--accent); color:var(--on-accent)}
 .ld-go:hover{filter:brightness(1.06)}
-.ld-have{border:2px solid var(--edge); background:var(--surface); color:var(--accent-ink); box-shadow:0 4px 0 var(--edge)}
+.ld-have{border:0; background:var(--fill); color:var(--accent-ink)}
 .ld-have:hover{background:var(--fill)}
 /* on the first page the login is a line of text, not a second button (Marek, 2026-11-27): one job per screen. Still 44 px to tap. */
-.ld-have.ld-txt{display:flex; align-items:center; justify-content:center; min-height:44px; border:0; background:none; box-shadow:none; color:var(--accent-ink); font:800 15px var(--head); letter-spacing:.04em; text-decoration:none}
+.ld-have.ld-txt{display:flex; align-items:center; justify-content:center; min-height:44px; border:0; background:none; box-shadow:none; color:var(--accent-ink); font:700 16px var(--head); text-decoration:none}
 .ld-have.ld-txt:hover{background:none; text-decoration:underline}
-.ld-b:active{transform:translateY(4px); box-shadow:0 0 0 transparent}
+.ld-b:active{transform:scale(.98)}
 .ld-b:focus-visible{outline:3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset:3px}
 .ld-go.busy{pointer-events:none}
 .ld-go.busy svg{animation:ld-spin .8s linear infinite}
@@ -1461,7 +1460,6 @@ html:lang(ko){word-break:keep-all; overflow-wrap:break-word}
 .mm-list{display:flex; flex-direction:column; gap:4px; margin-top:8px}
 .mm-list .mm-row{padding:12px; border:1.5px solid var(--line); background:var(--surface)}
 /* a finished chapter: gold banner */
-.unit.ugold{box-shadow:0 4px 0 color-mix(in srgb, var(--gold) 70%, #000); text-shadow:0 1px 0 #0003}
 /* settings inside the desktop frame: title on the left like the other pages, no close button */
 @media (min-width:1200px){
   .set{max-width:620px; margin:0 auto}
@@ -1526,6 +1524,21 @@ html:lang(ko){word-break:keep-all; overflow-wrap:break-word}
 .src[aria-checked="true"]{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--surface)); color:var(--accent-ink)}
 .src-i{width:32px; height:32px; flex:none}
 .src-i svg{display:block; width:100%; height:100%}
+/* Which school (2026-12-05): the source step's rows, a little tighter, with the school's logo on a white tile and a search on top */
+.sch-q{margin-bottom:12px}
+.sch-list{display:grid; grid-template-columns:minmax(0, 1fr); gap:8px; padding-bottom:8px}
+.sch{display:flex; align-items:center; gap:14px; min-height:60px; padding:8px 14px; border:2px solid var(--edge); border-bottom-width:4px; border-radius:16px; background:var(--surface); color:var(--text); text-align:left; font:inherit; cursor:pointer}
+.sch[hidden]{display:none}
+.sch:active{transform:translateY(2px); border-bottom-width:2px; margin-bottom:2px}
+.sch:focus-visible{outline:none; box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent)}
+.sch[aria-checked="true"]{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, var(--surface))}
+.sch-i{width:40px; height:40px; flex:none; display:grid; place-items:center; border-radius:10px; background:#fff; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.sch-i img{width:34px; height:34px; object-fit:contain; display:block}
+.sch-i b{font:800 18px var(--font); color:#61667D}
+.sch-g{background:var(--fill); font-size:22px; box-shadow:none}
+.sch-t{display:flex; flex-direction:column; min-width:0}
+.sch-t b{font-weight:700; font-size:16px}
+.sch-t small{color:var(--muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 
 /* reminders: a picture of the browser's question, an arrow at Allow */
 .nf{display:flex; flex-direction:column; width:min(100%, 340px); margin:10px auto 0}
@@ -1603,8 +1616,8 @@ html:lang(ko){word-break:keep-all; overflow-wrap:break-word}
 .sbox .gain{font:800 13px var(--head); font-variant-numeric:tabular-nums; color:var(--good); background:var(--good-soft); border-radius:99px; padding:2px 7px}
 .sbox .gain.dn{color:var(--wrong); background:var(--wrong-soft)}
 /* the course's square with one of our icons instead of the letter */
-.sq.ico svg{display:block; width:68%; height:68%}
-.subj .sq.ico svg{width:64%; height:64%}
+.sq.ico svg{display:block; width:58%; height:58%}
+.subj .sq.ico svg{width:60%; height:60%}
 .srow .sq.s-ic{background:var(--accent); font:800 17px var(--head)} .srow .sq.s-ic svg{width:68%; height:68%}
 /* Settings: the sheet that picks them */
 .cl-prev{cursor:default}
@@ -1616,7 +1629,7 @@ html:lang(ko){word-break:keep-all; overflow-wrap:break-word}
 .cl-emos{display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:8px; margin-bottom:16px}
 /* each icon sits on the picked colour, so the grid shows exactly what the square will look like */
 .cl-emo{height:46px; border-radius:13px; border:0; padding:0; background:var(--cl, var(--accent)); color:#fff; display:grid; place-items:center; cursor:pointer; transition:transform .12s ease}
-.cl-emo svg{display:block; width:30px; height:30px}
+.cl-emo svg{display:block; width:24px; height:24px}
 .cl-emo.let{font:800 18px var(--head)}
 .cl-emo[aria-checked="true"]{box-shadow:0 0 0 3px var(--surface), 0 0 0 6px var(--cl, var(--accent))}
 @media (hover:hover){ .cl-emo:hover{transform:translateY(-2px)} }
@@ -1665,8 +1678,9 @@ body a.pc-unlock:active{transform:translateY(4px); box-shadow:0 1px 0 #4B3CC4; f
 }
 
 /* ---------- quiz start (quiz.js, 2026-11-26): Penny asks, one tap answers, then the plan and the upload ---------- */
-.qz .qz-bar{flex:1; height:12px; margin:0; border-radius:12px}
-.qz .qz-bar i{border-radius:12px; transition:width .45s cubic-bezier(.2,.8,.2,1)}
+/* the same bar on every setup step (files, tutor, date, source too), not only inside .qz: outside it the bar had no width */
+.ob-hd .qz-bar{flex:1; height:12px; margin:0; border-radius:12px}
+.ob-hd .qz-bar i{border-radius:12px; transition:width .45s cubic-bezier(.2,.8,.2,1)}
 .qz .ob-say{margin-top:26px}
 .qz .ob-say-art{width:92px; height:92px}
 .qz .ob-sub{margin-top:14px}
@@ -1973,9 +1987,16 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 .sk-row{display:flex; align-items:center; gap:14px}
 .sk-row > div{flex:1}
 /* the first frame of the app, before any script: the app's mark, shown only if loading takes a moment */
-.boot{display:grid; place-items:center; min-height:100dvh; animation:loadIn .3s .25s both}
-.boot img{width:84px; height:84px; border-radius:22px}
-@media (prefers-reduced-motion:no-preference){ .boot img{animation:bootPulse 1.4s .25s ease-in-out infinite} }
+/* The start screen (2026-12-05, Marek: "this weird flash... Duolingo has much better loading"): one icon in the middle over
+   everything, held until the first real page is drawn (no skeleton in between), then it fades away. In the iPhone app it is
+   exactly the launch screen (LaunchScreen.storyboard: the same 84 pt icon in the centre on LaunchBackground), so there is no
+   jump from the native screen to the web one. */
+.boot{position:fixed; inset:0; z-index:9000; display:grid; place-items:center; background:var(--bg); animation:loadIn .3s .25s both; transition:opacity .28s ease, visibility 0s .28s}
+.boot img{width:84px; height:84px; border-radius:22px; transition:scale .28s ease}
+.boot.out{opacity:0; visibility:hidden; pointer-events:none}
+.boot.out img{scale:1.08}
+html.native .boot{animation:none}
+@media (prefers-reduced-motion:no-preference){ html:not(.native) .boot img{animation:bootPulse 1.4s .25s ease-in-out infinite} }
 @keyframes bootPulse{50%{scale:.94}}
 
 /* ---------- opening: the course page builds itself the first time it shows after the app opens, like Duolingo's path
@@ -2165,10 +2186,25 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 /* The exam coin is a button: the endless level once every level is done (Marek, 2026-12-03). */
 .exam button.c{border:0; padding:0; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent}
 .exam button.c:active{transform:translateY(4px); box-shadow:0 3px 0 var(--el), 0 8px 12px -6px #0004}
-.exam.open .eb{animation:exGlow 2.4s ease-in-out infinite}
-@keyframes exGlow{0%,100%{filter:drop-shadow(0 0 0 #FFC53100)}50%{filter:drop-shadow(0 0 14px #FFC531aa)}}
-@media (prefers-reduced-motion:reduce){ .exam.open .eb{animation:none} }
+/* an open exam breathes slowly: only the coin grows a little and glows, never the tutor beside it (Marek, 2026-12-04) */
+.exam.open .c{animation:exPulse 3.2s ease-in-out infinite}
+@keyframes exPulse{0%,100%{scale:1; filter:drop-shadow(0 0 0 transparent)}50%{scale:1.07; filter:drop-shadow(0 0 12px color-mix(in srgb, var(--ef) 60%, transparent))}}
+@media (prefers-reduced-motion:reduce){ .exam.open .c{animation:none} }
 .npop.np-exam{--chc:#C98A00}
+/* The exam's own look (Marek, 2026-12-04): the same coin as a level, made a medal by a raised rim the levels don't have,
+   a trophy in the map icons' style with a star cut out of the cup. Until every level is done it is grey like a locked level; it lights up gold once it opens. */
+.exam{--ecut:var(--ef)}
+.exam .c{box-shadow:inset 0 0 0 4px color-mix(in srgb, var(--ef) 50%, #fff), inset 0 0 0 7px color-mix(in srgb, var(--el) 55%, transparent), 0 7px 0 var(--el), 0 12px 16px -6px #0004}
+.exam .c svg{width:32px; height:32px; filter:drop-shadow(0 2px 0 #ffffff59)}
+.exam button.c:active{box-shadow:inset 0 0 0 4px color-mix(in srgb, var(--ef) 50%, #fff), inset 0 0 0 7px color-mix(in srgb, var(--el) 55%, transparent), 0 3px 0 var(--el), 0 8px 12px -6px #0004}
+.exam:not(.open){--ef:var(--lockbg); --el:var(--lockedge); --ei:var(--lockink)}
+.exam:not(.open) .c{background:var(--ef); box-shadow:inset 0 0 0 4px color-mix(in srgb, var(--lockink) 18%, transparent), 0 7px 0 var(--el)}
+.exam:not(.open) button.c:active{box-shadow:inset 0 0 0 4px color-mix(in srgb, var(--lockink) 18%, transparent), 0 3px 0 var(--el)}
+.exam:not(.open) .c svg{filter:none}
+/* reached but not all gold yet: Penny's purple, with a white trophy; .gold keeps the gold above */
+.exam.open:not(.gold){--ef:var(--ch1); --el:color-mix(in srgb, var(--ch1) 62%, #000); --ei:#fff; --er:var(--ch1)}
+.exam.open:not(.gold) .c svg{filter:drop-shadow(0 2px 0 #0000002e)}
+.npop.np-exam.np-exam-p{--chc:var(--ch1)}
 
 /* START bubble, Duolingo style (2026-12-03): dark fill, the same grey outline as the ring track, coloured word,
    an outlined tail, and it sits right on the ring instead of floating over the level above */
@@ -2178,3 +2214,133 @@ body .home-rail{max-height:calc(100dvh - var(--top-h) - 16px)}
 .n .start:after{margin-left:-6px; margin-top:-1px; border-width:6px; border-top-color:var(--bg)}
 .n .start{bottom:calc(100% + 12px)}
 .n.cur:has(.rg) .start{bottom:calc(100% + 18px)}
+
+/* ---- The map zoo (zoo.js, 2026-12-03): one animal per chapter beside the path, like Duolingo's units. ----
+   Every animal is a shade off its chapter colour, never the exact one (--zb), with one shadow tone (--zs), one light
+   tone (--zl), a darker part (--zd) and a cream part (--zc). Props take another palette colour. */
+.zoo{--zb:var(--ch1); --zs:color-mix(in srgb, var(--zb) 80%, #1a1233); --zl:color-mix(in srgb, var(--zb) 62%, #fff); --zd:color-mix(in srgb, var(--zb) 62%, #2a1020); --zk:#2A2B36; --zc:#FFF4E6; --zdd:var(--zd); --zdk:var(--zk); --zm:var(--zd); --zsp:var(--zd);
+  --zp1:var(--ch1); --zp1d:color-mix(in srgb, var(--ch1) 72%, #1a1233); --zp2:var(--ch4); --zp2d:color-mix(in srgb, var(--ch4) 70%, #0d1f40); --zp3:color-mix(in srgb, var(--ch3) 86%, #fff); --zp3d:color-mix(in srgb, var(--ch3) 72%, #0c3a28); --zp5:var(--ch5); --zp5d:color-mix(in srgb, var(--ch5) 74%, #3a0a1c);
+  display:block; width:100%; height:auto; overflow:visible}
+.z-panda{--zb:#fff; --zc:#EEF0F6} .z-panda .zb{stroke:#D9DCE6; stroke-width:2}
+.z-fox{--zb:color-mix(in srgb, var(--ch2) 94%, #000); --zd:#5B2E1F; --zc:#FFF3E6}
+.z-redpanda{--zb:color-mix(in srgb, var(--ch2) 74%, #8A2410); --zdd:#4A1F18}
+.z-frog{--zb:color-mix(in srgb, var(--ch3) 84%, #fff); --zc:#E4FAEF; --zd:color-mix(in srgb, var(--ch3) 50%, #0c3a28)}
+.z-penguin{--zb:color-mix(in srgb, var(--ch4) 78%, #10204a)}
+.z-cat{--zb:color-mix(in srgb, var(--ch4) 62%, #8C97AD); --zc:#EEF3FB}
+.z-pig{--zb:color-mix(in srgb, var(--ch5) 62%, #fff); --zd:color-mix(in srgb, var(--ch5) 82%, #fff); --zc:#FFE6EE; --zdk:#B4566F}
+.z-hippo{--zb:color-mix(in srgb, var(--ch5) 78%, #fff); --zl:color-mix(in srgb, var(--ch5) 38%, #fff); --zd:color-mix(in srgb, var(--ch5) 88%, #2a1020); --zdk:color-mix(in srgb, var(--ch5) 55%, #2a1020)}
+.z-parrot{--zb:color-mix(in srgb, var(--ch5) 72%, var(--ch2)); --zs:var(--ch4); --zc:#FFF4E6}
+.z-chick{--zb:color-mix(in srgb, var(--ch6) 82%, #fff); --zs:color-mix(in srgb, var(--ch6) 84%, #A0521A); --zc:#FFF7DC}
+.z-bear{--zb:color-mix(in srgb, var(--ch6) 52%, #8A5226); --zc:#FFEFD2; --zk:#3A2418}
+.z-giraffe{--zb:color-mix(in srgb, var(--ch6) 90%, #fff); --zsp:color-mix(in srgb, var(--ch6) 58%, #A0521A); --zdk:#6B4420}
+.zoo .zg{fill:color-mix(in srgb, var(--text) 9%, transparent)} .zoo .zw{fill:color-mix(in srgb, var(--text) 9%, #fff)}
+.zoo .zb{fill:var(--zb)} .zoo .zs{fill:var(--zs)} .zoo .zl{fill:var(--zl)} .zoo .zc{fill:var(--zc)} .zoo .zd{fill:var(--zd)} .zoo .zk{fill:var(--zk)}
+.zoo .zdd{fill:var(--zdd)} .zoo .zdk{fill:var(--zdk)} .zoo .zm{fill:var(--zm)} .zoo .zsp{fill:var(--zsp)} .zoo .zbk{fill:#FF9F43}
+.zoo .zbs{stroke:var(--zb)} .zoo .zss{stroke:var(--zs)} .zoo .zds{stroke:var(--zd)} .zoo .zdds{stroke:var(--zdd)} .zoo .zdks{stroke:var(--zdk)}
+.zoo .zp1{fill:var(--zp1)} .zoo .zp1d{fill:var(--zp1d)} .zoo .zp2{fill:var(--zp2)} .zoo .zp2d{fill:var(--zp2d)}
+.zoo .zp3{fill:var(--zp3)} .zoo .zp3d{fill:var(--zp3d)} .zoo .zp3ds{stroke:var(--zp3d)} .zoo .zp5{fill:var(--zp5)} .zoo .zp5d{fill:var(--zp5d)}
+
+/* The rig moves from zoo.js (a pose engine sets each part's transform and opacity every frame); CSS only colours it.
+   The one loop left here is the bee's and fly's wing buzz, too fast to be worth a frame each. */
+.zoo{overflow:visible} /* a flying cap, a lifted pig or a header can leave the 200 x 180 box for a moment (zooBox counts it) */
+.zoo .zwing{transform-box:fill-box; transform-origin:50% 100%; animation:kBuzz .12s linear infinite alternate}
+@keyframes kBuzz{to{transform:scaleY(.35)}}
+
+/* where it stands on the map: beside the path, clear of every level (course.js picks the spot and the size) */
+.zp{position:absolute; z-index:1; width:176px; transform:translate(-50%,-92%); pointer-events:none} /* top = where its feet stand */
+.zp.ghost .zoo{filter:grayscale(1) contrast(.45); opacity:.32}
+.zp:not(.on) .zoo *{animation-play-state:paused}
+.zp.ghost .zoo *{animation:none} /* a grey (locked) animal stands still */
+@media (prefers-reduced-motion:reduce){ .zoo *{animation:none !important} }
+@media (prefers-reduced-motion:no-preference){ .enter .zp{animation:enHop .6s cubic-bezier(.3,1.5,.5,1) both; animation-delay:calc(var(--i, 2) * 70ms + 420ms)} }
+
+/* ---------- wait page (2026-12-04): three calm screens (icon, colour, the course taking shape) ---------- */
+.wt{display:flex; flex-direction:column; align-items:center; text-align:center}
+.wt .ob-hd{width:100%; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; min-height:48px}
+.wt .ob-hd>:first-child{justify-self:start} .wt .ob-hd .ob-lang{justify-self:end}
+.wt-dots{display:flex; gap:8px}
+.wt-dots i{width:8px; height:8px; border-radius:50%; background:var(--line); transition:background .2s ease, width .2s ease}
+.wt-dots i.on{width:22px; border-radius:4px; background:var(--cl, var(--accent))}
+.wt .ob-h{margin:18px 0 4px}
+.wt-hero{margin:12px auto 0; display:grid; place-items:center; flex:none}
+#wtSq{border:0; padding:0; background:none; cursor:pointer; border-radius:28px}
+#wtSq .sq{width:96px; height:96px; border-radius:28px; background:var(--accent); color:#fff; display:grid; place-items:center; font:800 42px var(--head); transition:background .25s ease}
+#wtSq.wt-pop .sq{animation:wtpop .35s cubic-bezier(.3,1.6,.5,1)}
+#wtSq:focus-visible{outline:3px solid var(--accent); outline-offset:4px}
+@keyframes wtpop{40%{transform:scale(1.12)}}
+.wt-mini{margin:0; font-weight:700; font-size:14px; color:var(--muted)}
+.wt-grid{width:100%; margin:22px 0 8px; display:grid; gap:10px}
+.wt-icons{grid-template-columns:repeat(6, minmax(0, 1fr))}
+.wt-icons .cl-emo{height:auto; aspect-ratio:1; background:var(--fill); color:var(--cl, var(--accent))} /* one colour: the glyphs take the picked colour */
+.wt-icons .cl-emo[aria-checked="true"]{background:var(--cl, var(--accent)); color:#fff}
+.wt-cols{grid-template-columns:repeat(4, minmax(0, 1fr)); gap:18px; padding:0 12px; justify-items:center}
+.wt-cols .cl-col{max-width:64px}
+.wt-cols .cl-col svg{width:26px; height:26px}
+.wt-what{margin:6px 0 0; font-weight:800; font-size:16px; color:var(--ink-strong); max-width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere}
+.wt.ready .wt-what,.wt.failed .wt-what{font-weight:700; color:var(--muted)}
+.wt-time{margin:2px 0 0; font-weight:700; font-size:14px; color:var(--muted); min-height:20px}
+.wt-bar{width:60%; height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:18px auto 0}
+.wt-bar i{display:block; height:100%; width:0; border-radius:3px; background:var(--cl, var(--accent)); transition:width .4s ease}
+.wt-nodes{list-style:none; padding:0; margin:28px 0 8px; display:flex; align-items:center; justify-content:center; gap:16px; position:relative}
+.wt-nodes:before{content:""; position:absolute; left:28px; right:28px; top:50%; height:4px; margin-top:-2px; border-radius:2px; background:var(--line); z-index:0}
+.wt-n{position:relative; z-index:1; width:52px; height:52px; border-radius:50%; background:var(--surface); box-shadow:inset 0 0 0 3px var(--line); display:grid; place-items:center; color:var(--cl, var(--accent))}
+.wt-n svg{width:26px; height:26px}
+.wt-n.ghost{animation:wtghost 1.6s ease-in-out infinite; animation-delay:calc(var(--i) * .25s)}
+@keyframes wtghost{50%{box-shadow:inset 0 0 0 3px var(--cl, var(--accent)); transform:scale(1.06)}}
+.wt-n.pen{box-shadow:inset 0 0 0 3px var(--cl, var(--accent)); animation:wtpen 1.4s ease-in-out infinite}
+@keyframes wtpen{50%{transform:scale(1.08)}}
+.wt-n.done{background:var(--cl, var(--accent)); box-shadow:none; color:#fff}
+.wt-n.done svg{width:30px; height:30px}
+.wt-n.wt-pop{animation:wtpop .45s cubic-bezier(.3,1.6,.5,1)}
+.wt-more{position:relative; z-index:1; font:800 13px var(--head); color:var(--muted); background:var(--bg, var(--surface)); padding:0 2px}
+.wt .ob-foot{width:100%; margin-top:auto}
+.wt.ready .ob-foot .btn-p{background:var(--cl, var(--accent))}
+@media (prefers-reduced-motion:reduce){ .wt-n.ghost,.wt-n.pen,.wt-n.wt-pop,#wtSq.wt-pop .sq{animation:none} .wt-bar i{transition:none} }
+
+/* ---------- the setup's push (app.js pushDir, 2026-12-04): the middle of the screen slides in, the bar and the button stay ---------- */
+@keyframes obPushF{from{opacity:0; transform:translateX(32px)}}
+@keyframes obPushB{from{opacity:0; transform:translateX(-32px)}}
+[data-push="fwd"] .ob > :not(.ob-hd):not(.ob-foot){animation:obPushF .3s cubic-bezier(.2,.8,.2,1) both}
+[data-push="back"] .ob > :not(.ob-hd):not(.ob-foot){animation:obPushB .3s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){ [data-push] .ob > :not(.ob-hd):not(.ob-foot){animation:none} }
+
+/* Top of the map, lighter (Marek, 2026-12-05: "things are just too bulky", next to Duolingo): the numbers at 17 px with
+   28 px icons, the course name the same quiet size, and the chapter banner one step smaller. The guide is an icon behind
+   a thin line at the banner's right edge, like Duolingo's, so the title gets the width. */
+.tb{padding-bottom:6px}
+.tb .subj, .side-tb .subj{font-size:17px; gap:7px}
+.tb .subj .sq, .side-tb .subj .sq{width:26px; height:26px; border-radius:8px; font-size:13px}
+.mets{gap:14px}
+.met{gap:6px; font-size:17px}
+.met svg{width:28px; height:28px}
+.mtop .unitwrap{padding:6px var(--gutter) 8px}
+.mtop .unit{min-height:0; padding:0 0 0 16px; align-items:stretch; border-radius:14px}
+.mtop .unit .uh-t{padding:11px 0 12px; align-self:center}
+.mtop .unit small{font-size:11px; letter-spacing:.06em; opacity:.8}
+.mtop .unit b{font-size:17px; line-height:1.25; margin-top:2px}
+.mtop .guide{align-self:stretch; padding:0 16px; margin-left:4px; border:0; border-left:2px solid #0000001f; border-radius:0; box-shadow:none}
+.mtop .guide span{display:none}
+.mtop .guide svg{width:24px; height:24px}
+.mtop .guide:active{transform:none; background:#0000000f}
+
+/* The start screen: Penny alone (img/penny.png, cut out of the app icon), 166 x 200, the same picture as the iPhone launch
+   screen (kvizoo-ios LaunchIcon on LaunchBackground). In the app it then plays the opening (app.js): Penny crouches and
+   hops, four friends pop out beside her as she lands, and the picture grows a little as it fades into the page. */
+.boot .bz{position:relative; width:166px; height:200px; transition:scale .4s cubic-bezier(.4,0,.6,1)}
+.boot img.bp{position:relative; z-index:2; width:166px; height:200px; border-radius:0; display:block; transform-origin:50% 100%}
+html:not(.native) .boot .bz, html:not(.native) .boot img.bp{width:100px; height:120px}
+.boot.go img.bp{animation:pHop .72s .08s both}
+@keyframes pHop{
+  0%{transform:none}
+  18%{transform:scale(1.12, .84); animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  48%{transform:translateY(-54px) scale(.93, 1.09); animation-timing-function:cubic-bezier(.6,0,.8,.4)}
+  70%{transform:scale(1.13, .86); animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  86%{transform:scale(.97, 1.04)}
+  100%{transform:none}}
+.boot .bf{position:absolute; z-index:1; bottom:-11px; left:50%; width:170px; margin-left:-85px; translate:calc(var(--s) * 104px) 0; opacity:0}
+.boot .bf.far{z-index:0; width:136px; margin-left:-68px; bottom:6px; translate:calc(var(--s) * 128px) 0}
+.boot .bf.r svg{scale:-1 1} /* the right-hand friends face Penny too, their props pointing in, not off the screen */
+.boot .bf svg{width:100%; height:auto; display:block}
+.boot.go .bf{animation:fPop .5s calc(.56s + var(--i) * .06s) cubic-bezier(.3,1.55,.5,1) both}
+@keyframes fPop{from{opacity:0; translate:0 30px; scale:.3} to{opacity:1}}
+.boot.out .bz{scale:1.12}

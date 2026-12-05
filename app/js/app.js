@@ -1,31 +1,33 @@
 // Router, welcome, onboarding (slides → date → tutor, then the account), wait page, login, unlock (store), terms and privacy.
-import { $, $$, view, esc, store, api, today, addDays, ic, I, toast, confetti, sfx, fileIcon, camIcon } from "./util.js";
-import { t, lang, setLang, courseLang, errText, pages as pagesTxt, fileCount, lessonCount, minutesLeft, inDays, inWeeks, fmtDay, fmtShortMonth } from "./i18n.js";
+import { $, $$, view, esc, store, api, today, addDays, ic, I, toast, confetti, sfx, fileIcon, camIcon, haptic } from "./util.js";
+import { t, lang, setLang, courseLang, errText, pages as pagesTxt, lessonCount, minutesLeft, inDays, inWeeks, fmtDay, fmtShortMonth } from "./i18n.js";
 import { ham } from "./art.js";
 import { isImage, isPhoto, imagesToPdfs } from "./images.js";
 import { openCamera, canCamera } from "./camera.js";
 import { countPages, validFile, daysBetween, ACCEPT, slidesOf, fileSlides, studyPlan } from "./forecast.js";
-import { phaseOf, QUEUED, stepsHtml, barTarget, phaseStart, clock, stageText } from "./build.js";
+import { phaseOf, QUEUED, barTarget, phaseStart, stageText, iconFor } from "./build.js";
 import { courseRoute, tutorArt, TUTORS, tutorWith, resetCourse, storeInfo, snapGoal, money } from "./course.js";
-import { skeleton, BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel } from "./ui.js";
+import { skeleton, BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, levelIcon } from "./ui.js";
 import { pushSupported, pushState, askPush, subscribe, sendSub, remindTime, isApp } from "./push.js";
 import { widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { friendCodeFrom, withFriend, withoutFriend, cleanCode, GIFT_TEXT } from "./friend.js";
 import { initNative } from "./native.js";
 import { quizArrived, setupBar, viewAsk, saveLead } from "./quiz.js";
-import { iapProducts, iapBuy, iapRestore } from "./iap.js";
+import { iapProducts, iapBuy, iapRestore, iapWhy } from "./iap.js";
 
 const draft = () => { const d = store.get("draft", null); if (d && !STEPS.includes(d.step)) d.step = d.slug ? "account" : "files"; return d; };
 const saveDraft = d => store.set("draft", d);
 const session = () => store.get("session", null);
 // "How did you hear about Penny": its own screen after the tutor (Marek, 2026-11-15, like Duolingo's). Same list in pc-api's accountFields.
 const SOURCES = ["tiktok", "instagram", "youtube", "google", "friend", "other"];
+import { SCHOOLS, SCHOOL_MORE, SCHOOL_SLUGS } from "./schools.js";
+import { zooScene, zooPlay, zooStop } from "./zoo.js";
 // The start (Marek, 2026-12-02: "first let the user actually try out their first lesson"): the files, the tutor, and the
 // first lesson starts building at once. Three questions, the exam date and "where did you hear" fill the build, then the
 // lesson; the email is asked only after it (#/save). notify and account are left for a signed-in student's Google sign-up.
-const STEPS = ["files", "tutor", "ask", "date", "source", "notify", "account"];
-const AFTER = ["ask", "date", "source", "notify", "account"]; // once the free lessons are queued, the steps before these can't change
+const STEPS = ["files", "tutor", "ask", "date", "source", "school", "notify", "account"];
+const AFTER = ["ask", "date", "source", "school", "notify", "account"]; // once the free lessons are queued, the steps before these can't change
 // Facebook, Instagram, TikTok and friends open links in their own browser: Google blocks its sign-in there, and storage
 // stays inside that app, so a code by email is the way in (2026-12-02).
 export const inAppBrowser = () => /FBAN|FBAV|FB_IAB|FBIOS|Instagram|musical_ly|TikTok|BytedanceWebview|Line\//i.test(navigator.userAgent || "");
@@ -686,7 +688,7 @@ export function calHtml() {
 }
 // The line under the calendar: the date in words, how far off it is, minutes a day and the pace.
 export function planHtml(n, iso, pages) {
-  if (!iso) return `<div class="cal-plan empty">${calIcon()}<span>${esc(t("datePick"))}</span></div>`;
+  if (!iso) return ""; // nothing until a day is tapped: the calendar says what to do (2026-12-04)
   const kind = paceOf(pages, n), when = n < 14 ? inDays(n) : inWeeks(Math.round(n / 7));
   return `<div class="cal-plan"><div class="t"><b>${esc(fmtDay(iso))}</b><span>${esc(t("dateRel", { when, min: minutesFor(pages, n) }))}</span></div><span class="badge ${kind}">${PACE_ICONS[kind]}${t({ sprint: "paceSprint", tempo: "paceTempo", chill: "paceChill" }[kind])}</span></div>`;
 }
@@ -797,7 +799,7 @@ export function bindCal(startIso, onPick) {
 }
 function viewDate() {
   const d = draft();
-  view().innerHTML = frame("date", { title: t("dateTitle"), btn: t("next"),
+  view().innerHTML = frame("date", { say: d.tutor, title: t("dateTitle"), btn: t("next"),
     body: `<div class="ob-date">${calHtml()}<div id="calPlan" aria-live="polite"></div></div>` });
   bindStepBack("date");
   if (d.signedIn) $("#stepBack").onclick = () => { store.del("draft"); nav("#/wait"); };
@@ -925,7 +927,8 @@ const SRC_ICONS = {
 function viewSource() {
   const d = draft();
   let pick = SOURCES.includes(d.source) ? d.source : "";
-  view().innerHTML = frame("source", { say: d.tutor, title: persona(d.tutor, "src", { brand: t("brand") }) || t("srcSay", { brand: t("brand") }), btn: t("next"),
+  view().innerHTML = frame("source", { say: d.tutor, title: t("srcSay", { brand: t("brand") }), // one plain question (2026-12-04), not the tutor's quip
+    btn: t("next"),
     body: `<div class="src-grid" id="src" role="radiogroup" aria-labelledby="obTitle">${SOURCES.map(s => `<button type="button" class="src" role="radio" aria-checked="${pick === s}" data-s="${s}"><span class="src-i" aria-hidden="true">${SRC_ICONS[s]}</span><b>${esc(t("src_" + s))}</b></button>`).join("")}</div>` });
   bindStepBack("source");
   const next = $("#nextBtn"); next.disabled = !pick;
@@ -943,7 +946,37 @@ function viewSource() {
   };
   next.onclick = async () => {
     if (!pick) return;
-    const x = draft(); x.source = pick;
+    const x = draft(); x.source = pick; x.step = "school"; saveDraft(x);
+    nav("#/new/school");
+  };
+}
+
+/* ---------- step 4b: which school (Marek, 2026-12-05) ---------- */
+// One more tap while the first lesson builds: the big Czech universities with their logos, a high school, or another school.
+// A search field narrows the list. The answer goes with the signup (pc_accounts.school), like the source.
+const schoolLogo = (id, short) => `<span class="sch-i" aria-hidden="true"><img src="img/schools/${id}.png" alt="" loading="lazy" data-l="${esc(short[0])}"></span>`;
+function viewSchool() {
+  const d = draft();
+  let pick = SCHOOL_SLUGS.includes(d.school) ? d.school : "";
+  const rows = [...SCHOOLS.map(([id, short, name]) => [id, short, name, schoolLogo(id, short)]),
+    ...SCHOOL_MORE.map(id => [id, t("school_" + id), "", `<span class="sch-i sch-g" aria-hidden="true">${id === "ss" ? "🏫" : "🎓"}</span>`])];
+  view().innerHTML = frame("school", { say: d.tutor, title: t("schoolQ"), btn: t("next"),
+    body: `<label class="sh-search sch-q"><input id="schQ" type="search" placeholder="${esc(t("schoolSearch"))}" aria-label="${esc(t("schoolSearch"))}" autocomplete="off"></label>
+      <div class="sch-list" id="sch" role="radiogroup" aria-labelledby="obTitle">${rows.map(([id, short, name, ic]) => `<button type="button" class="sch" role="radio" aria-checked="${pick === id}" data-s="${id}" data-f="${esc((id + " " + short + " " + name).toLowerCase())}">${ic}<span class="sch-t"><b>${esc(short)}</b>${name ? `<small>${esc(name)}</small>` : ""}</span></button>`).join("")}</div>` });
+  bindStepBack("school");
+  // a logo that isn't there shows the short name's first letter
+  $$("#sch img").forEach(im => im.onerror = () => { const b = document.createElement("b"); b.textContent = im.dataset.l; im.replaceWith(b); });
+  const next = $("#nextBtn"); next.disabled = !pick;
+  $("#sch").onclick = e => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    pick = b.dataset.s; sfx.flip(); next.disabled = false;
+    $$("#sch .sch").forEach(x => x.setAttribute("aria-checked", x.dataset.s === pick));
+  };
+  const fold = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  $("#schQ").oninput = e => { const q = fold(e.target.value.trim()); $$("#sch .sch").forEach(b => { b.hidden = !!q && !SCHOOL_MORE.includes(b.dataset.s) && !fold(b.dataset.f).includes(q); }); };
+  next.onclick = async () => {
+    if (!pick) return;
+    const x = draft(); x.school = pick;
     if (session()?.guest) { x.step = "account"; saveDraft(x); return nav("#/wait"); } // a new visitor: the course and the first lesson come before the account
     // the student allowed notifications earlier (another subject, or on this site before): no need to ask, just subscribe
     if (pushState() === "granted" && !x.push) x.push = await subscribe(tutorName(x.tutor)).catch(() => null);
@@ -956,7 +989,8 @@ function viewSource() {
 // Explains the browser's question before it comes: a picture of the prompt with an arrow at "Allow". Browsers only show the
 // real prompt after a tap, and a "Block" is for good, so the student should know what it is for. One reminder a day at 18:00,
 // only on a day they haven't studied yet, and none after the exam. Skipped where push can't work (iPhone Safari in a tab).
-function viewNotify() {
+// after: where it goes next when it isn't a setup step (#/remind, after the first lesson); without it, the account step.
+function viewNotify(after) {
   const d = draft(), site = location.hostname.replace(/^www\./, "") || "kvizoo.com";
   const mock = `<div class="nf" aria-hidden="true"><div class="nf-box"><span class="nf-x">${CLOSE}</span><b class="nf-site">${esc(t("notifyWants", { site }))}</b>
     <span class="nf-row">${I('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>')}${esc(t("notifyShow"))}</span><div class="nf-btns"><span>${esc(t("notifyBlock"))}</span><span class="on">${esc(t("notifyAllow"))}</span></div></div>
@@ -964,7 +998,8 @@ function viewNotify() {
   view().innerHTML = frame("notify", { say: d.tutor, title: persona(d.tutor, "notify") || t("notifySay"), btn: t("notifyGo"), skip: t("notifySkip"),
     body: `${mock}<p class="ob-note">${esc(t("notifyNote", { time: remindTime() }))}</p>` });
   bindStepBack("notify");
-  const done = () => { const x = draft(); x.notifyAsked = true; x.step = "account"; saveDraft(x); nav("#/new/account"); };
+  const done = () => { const x = draft(); x.notifyAsked = true; if (after) { saveDraft(x); return after(); } x.step = "account"; saveDraft(x); nav("#/new/account"); };
+  if (after) $("#stepBack").onclick = done;
   $("#nextBtn").onclick = async () => {
     const btn = $("#nextBtn"); btn.disabled = true;
     const sub = await askPush(tutorName(d.tutor)).catch(() => null);
@@ -972,6 +1007,16 @@ function viewNotify() {
     done();
   };
   $("#skipBtn").onclick = done;
+}
+
+// #/remind (2026-12-04, like Duolingo): right after the first lesson a new visitor is asked about the daily reminder, once,
+// before the save screen. The subscription waits in the draft and goes to pc-api with the account (viewSave). The iPhone
+// app asks with its own sheet over the reward (course.js remindAsk), and a browser that can't do push skips straight on.
+function viewRemind() {
+  hideNav(); plain();
+  const d = draft();
+  if (!session()?.guest || !d?.orderToken || d.notifyAsked || !showNotify(d)) return nav("#/save");
+  viewNotify(() => nav("#/save"));
 }
 
 /* ---------- account, while the free lesson builds (not counted in the progress bar) ---------- */
@@ -1087,7 +1132,7 @@ function accDetails(d) {
   $("#f").onsubmit = async e => {
     e.preventDefault(); $("#err").hidden = true;
     const cur = draft()?.acc || {};
-    const v = { name: (g ? acct.gName || $("#aName").value : cur.name || "").trim(), ...(g ? { google: acct.gTok } : { email: (cur.email || "").trim(), password: acct.pass }), birthYear: year, phone: $("#aPhone").value.trim(), privacy: $("#aPrivacy").checked, marketing: $("#aMkt").checked, source };
+    const v = { name: (g ? acct.gName || $("#aName").value : cur.name || "").trim(), ...(g ? { google: acct.gTok } : { email: (cur.email || "").trim(), password: acct.pass }), birthYear: year, phone: $("#aPhone").value.trim(), privacy: $("#aPrivacy").checked, marketing: $("#aMkt").checked, source, ...(SCHOOL_SLUGS.includes(d.school) ? { school: d.school } : {}) };
     if (!v.name) return show("bad_name");
     if (!year) return show("bad_year");
     if (y - v.birthYear < MIN_AGE) return show("too_young");
@@ -1165,7 +1210,7 @@ function viewSave() {
   label();
   $("#aName").oninput = () => keepAcc({ name: $("#aName").value });
   $("#aEmail").oninput = () => { keepAcc({ email: $("#aEmail").value }); label(); };
-  const source = SOURCES.includes(d.source) ? d.source : "";
+  const source = SOURCES.includes(d.source) ? d.source : "", school = SCHOOL_SLUGS.includes(d.school) ? d.school : undefined;
   const saved = async (r, email, name) => {
     const invite = store.get("invite");
     if (invite) giftSaid(r.gift);
@@ -1210,7 +1255,7 @@ function viewSave() {
     keepAcc({ name, email });
     waiting(go, true);
     try {
-      return await saved(await api("signup", { orderToken: d.orderToken, name, email, password, birthYear: year, privacy: true, marketing: $("#aMkt").checked, source, invite: store.get("invite") || undefined }), email, name);
+      return await saved(await api("signup", { orderToken: d.orderToken, name, email, password, birthYear: year, privacy: true, marketing: $("#aMkt").checked, source, school, invite: store.get("invite") || undefined }), email, name);
     } catch (er) {
       if (er.code !== "email_taken") { waiting(go, false); return show(er.code || er.message); }
     }
@@ -1230,7 +1275,7 @@ function viewSave() {
     if (!$("#aName").value.trim() && a.givenName) { $("#aName").value = a.givenName; keepAcc({ name: a.givenName }); }
     const name = $("#aName").value.trim();
     try {
-      const r = await api("apple", { apple: a.token, orderToken: d.orderToken, name, birthYear: year || undefined, privacy: $("#aPrivacy").checked, marketing: $("#aMkt").checked, source, invite: store.get("invite") || undefined });
+      const r = await api("apple", { apple: a.token, orderToken: d.orderToken, name, birthYear: year || undefined, privacy: $("#aPrivacy").checked, marketing: $("#aMkt").checked, source, school, invite: store.get("invite") || undefined });
       appleTok = null;
       await saved(r, r.email, name);
     } catch (er) {
@@ -1278,7 +1323,9 @@ async function viewUnlock() {
   // (iap: StoreKit's products). A plan bought on the web still opens the subject here (3.1.3(b)), but the app never sells
   // on top of it (no second subscription, no upgrade): that stays on the web. No App Store (products not loading): nothing to buy.
   const apple = isApp() && !!iap && (!pro || pro.store === "apple");
-  if (isApp() && !pro && !apple) return nav("#/s/" + s.slug);
+  // No App Store products (offline, or App Store Connect not ready): the plans still show, with a note and Try again, so the
+  // student always sees there is Plus and Max (Marek, 2026-12-05: "I don't see an option to upgrade"). Never a web link (3.1.1).
+  const noStore = isApp() && !pro && !apple;
   const upsell = !!pro && !proOpen && pro.plan === "pro" && (!isApp() || apple); // contextual: this subject is what doesn't fit, MAX is what fits it
   const plans = cfg.plans;
   // Pricing of 2026-12-03: a Plus | Max switch, then Yearly (pre-picked, shown per month) and Monthly. Plus yearly has a 7-day trial.
@@ -1321,6 +1368,8 @@ async function viewUnlock() {
     : pro ? `<div class="st-proon"><h3 class="st-pname">${proName}</h3><p>${esc(t("stCapMax", { date: renew }))}</p>${slidesLine}</div>`
     : freeFits ? `<div class="st-proon"><h3 class="st-pname">${esc(t("stFreeTitle", { n: freeLeft }))}</h3><p>${esc(t("stFreeSub", { need: Math.max(20, need) }))}</p></div>
       <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p st-buy" data-free>${esc(t("stFreeBtn"))}</button>`
+    : noStore ? `<div class="st-proon"><h3 class="st-pname">${esc(plans.map(p => L(p.name) || p.id).join(" · "))}</h3><p>${esc(t("iapNoStore"))}</p><p class="st-perday">${esc(iapWhy)}</p></div>
+      <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p st-buy" id="iapRetry">${esc(t("iapRetry"))}</button>${appleTerms()}`
     : `<div class="st-seg" role="tablist" aria-label="${esc(t("stTitle"))}">${plans.map(p => `<button type="button" role="tab" data-tier="${esc(p.id)}" aria-selected="${p.id === pick}">${esc(L(p.name) || p.id)}</button>`).join("")}</div>
       <fieldset class="st-opts" id="opts"><legend class="sr">${esc(t("stTitle"))}</legend>${opts()}</fieldset><div id="trial">${trialHtml()}</div>
       ${apple ? "" : `<label class="ob-check st-consent"><input type="checkbox" id="terms"><span>${t("storeTerms").replace("%", `<a href="#/terms" target="_blank" rel="noopener">${t("storeTermsLink")}</a>`)}</span></label>`}
@@ -1392,6 +1441,8 @@ async function viewUnlock() {
     nav(r.r?.capped ? "#/unlock" : "#/s/" + s.slug); // capped: the plan is on but this subject needs more slides than it has left
     return true;
   }
+  const rt = $("#iapRetry");
+  if (rt) rt.onclick = () => { waiting(rt, true); viewUnlock(); };
   const rs = $("#iapRestore");
   if (rs) rs.onclick = async e => {
     e.preventDefault(); rs.setAttribute("aria-busy", "true");
@@ -1481,58 +1532,43 @@ async function privacyHtml() {
 }
 
 /* ---------- wait page ---------- */
-// Shows the real build as it happens (see build.js): a builder starting, reading the files, planning, each lesson as it's written.
+// One calm screen, no scrolling (Marek, 2026-12-04: "too much information, too much scrolling... it's a phone app, not a PC
+// terminal"): the course's own icon in the middle with the build's progress as a ring around it, one line of what's
+// happening, one line of time, and the course's colour and icon to pick while it builds. The pick is saved at once
+// (look.<slug>, the same as Settings > Course icon). The signals are still the real build's (see build.js).
 let waitTimer = null, waitTick = null;
 const buildMinutesOf = pages => Math.max(3, Math.round(pages / 12) + 2); // same formula as scripts/gen/cost.mjs
-function buildHtml(phase, build, free, offline, bar = 0, seenN = 0) { // bar: width shown so far; seenN: lessons already shown (only new ones fade in)
-  if (!build || ["done", "failed"].includes(phase)) return "";
+// The two short lines under the title: what is happening now, and how long it takes.
+function waitLines(phase, build, free, offline) {
+  if (!build || ["done", "failed"].includes(phase)) return ["", ""];
   const p = ["reading", "queued", "boot"].includes(phase) ? null : build.progress, pages = p?.pages || build.pages || 0;
-  const stale = p && build.progressAge > 180;
   const mins = free ? "1–2" : buildMinutesOf(pages);
-  const time = offline && phase === "queued" ? t("buildOffline") : stale ? t("buildStale")
-    : p ? (p.etaSeconds > 0 ? `<span id="pcEta">${minutesLeft(p.etaSeconds)}</span>` : t("buildAlmost"))
-    : (phase === "queued" ? t("buildQueued") : t("buildTotal")).replace("%", mins);
-  const now = phase === "reading" ? `<span id="pcRead">${stageText(phase)}</span>` : stageText(phase);
-  const lessons = p?.lessons || [], writing = ["lessons", "checking"].includes(phase);
-  const files = build.files.length ? `<ul class="pc-build-files">${build.files.slice(0, 3).map(f => `<li>${esc(f)}</li>`).join("")}${build.files.length > 3 ? `<li>+${build.files.length - 3}</li>` : ""}</ul>` : "";
-  return `<div class="pc-build"><span>${t("buildWhat")}<em id="pcClock" aria-hidden="true"></em></span>
-    ${p?.title ? `<b>${esc(p.title)}</b>` : ""}
-    <p>${[build.files.length ? fileCount(build.files.length) : "", pages ? pagesTxt(pages) : "", lessons.length ? lessonCount(lessons.length) : ""].filter(Boolean).join(" · ")}</p>
-    ${lessons.length ? "" : files}
-    <p class="pc-build-time">${time}</p>
-    ${offline && phase === "queued" ? "" : `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i id="pcBar" style="width:${(bar * 100).toFixed(1)}%"></i></div>`}
-    ${now ? `<p class="pc-build-stage">${now}</p>` : ""}
-    ${lessons.length ? `<p class="pc-build-plan">${t("buildPlan")}</p><ul class="pc-build-lessons">${lessons.map((l, i) => `<li class="${l.done ? "done" : writing ? "now" : ""}${i >= seenN ? " new" : ""}" style="--d:${(i - seenN) * 70}ms" data-l="${i}"><i>${l.done ? ic.check : ""}</i>${esc(l.title)}</li>`).join("")}</ul>` : ""}
-  </div>`;
+  if (offline && phase === "queued") return [t("buildOffline"), ""];
+  if (p && build.progressAge > 180) return [t("buildStale"), ""];
+  const ls = p?.lessons || [], n = ["lessons", "checking"].includes(phase) && ls.length ? ` · ${ls.filter(l => l.done).length}/${ls.length}` : "";
+  const writing = ["lessons", "checking"].includes(phase) && ls.find(l => !l.done)?.title;
+  const what = phase === "queued" ? t("waitInQueue") : writing ? t("waitWriting", { name: writing }) : stageText(phase).replace(/…$/, "") + n;
+  const time = p ? (p.etaSeconds > 0 ? `<span id="pcEta">${minutesLeft(p.etaSeconds)}</span>` : t("buildAlmost")) : t("buildTotal").replace("%", mins);
+  return [esc(what), time];
 }
-// A poll updates the card in place instead of replacing it: the lesson list stays the same element, so a scroll the student
-// is in the middle of (a fling on a phone, dragging the scrollbar) isn't cut off and the rows' spinners don't restart.
-function patchCard(html) {
-  const card = $("#pcCard"), old = $(".pc-build", card), tmp = document.createElement("div");
-  tmp.innerHTML = html;
-  const neu = tmp.firstElementChild, os = old ? [...old.children] : [], ns = neu ? [...neu.children] : [];
-  const shape = els => els.map(e => e.tagName + "." + e.className).join();
-  if (!old || !neu || shape(os) !== shape(ns)) { // the card's layout changed (a new phase): redraw it, keeping the list's scroll
-    const top = $(".pc-build-lessons", card)?.scrollTop || 0;
-    card.replaceChildren(...tmp.childNodes);
-    const ul = $(".pc-build-lessons", card); if (ul) ul.scrollTop = top;
-    return;
-  }
-  os.forEach((o, i) => {
-    const n = ns[i];
-    if (o.matches(".bar")) return; // tick() moves the bar; replacing it would restart its transition
-    if (!o.matches(".pc-build-lessons")) { if (o.outerHTML !== n.outerHTML) o.replaceWith(n); return; }
-    const nls = [...n.children]; // a copy: appending a row moves it out of n
-    nls.forEach((nl, j) => {
-      const ol = o.children[j];
-      if (!ol) return o.append(nl); // a newly planned lesson fades in
-      for (const c of ["done", "now"]) ol.classList.toggle(c, nl.classList.contains(c));
-      if (ol.innerHTML !== nl.innerHTML) ol.innerHTML = nl.innerHTML;
-    });
-    while (o.children.length > nls.length) o.lastElementChild.remove();
+// The course taking shape (Marek, 2026-12-04: "show how it's being built"): the lessons as the map's round levels, in a row.
+// Before the plan exists, three outlines breathe; then each planned lesson gets a level, the one being written carries a
+// moving pen, and a written one fills with the course's colour and its level icon (a pop the first time). At most five at
+// once, the window following the pen; "+N" says how many more come after.
+const PEN = iconFor("lessons"), WT_MAX = 5;
+function nodesHtml(phase, p, seen) {
+  const ls = ["lessons", "checking", "publishing", "done"].includes(phase) ? p?.lessons || [] : [];
+  if (!ls.length) return Array.from({ length: 3 }, (_, i) => `<li class="wt-n ghost" style="--i:${i}"></li>`).join("");
+  const cur = ls.findIndex(l => !l.done), at = cur < 0 ? ls.length : cur;
+  const from = Math.max(0, Math.min(at - 1, ls.length - WT_MAX)), to = Math.min(ls.length, from + WT_MAX);
+  const out = ls.slice(from, to).map((l, k) => {
+    const i = from + k, done = l.done || phase === "done", pen = !done && i === at;
+    return `<li class="wt-n${done ? " done" : pen ? " pen" : ""}${done && seen && !seen[i] ? " wt-pop" : ""}" data-i="${i}" aria-label="${esc(l.title || "")}">${done ? levelIcon(l.title, i) : pen ? PEN : ""}</li>`;
   });
+  if (from > 0) out.unshift(`<li class="wt-more">+${from}</li>`);
+  if (to < ls.length) out.push(`<li class="wt-more">+${ls.length - to}</li>`);
+  return out.join("");
 }
-const tipsHtml = () => `<div class="pc-tips"><span>${t("waitTipH")}</span><p id="pcTip">${t("waitTip1")}</p></div>`;
 // Photo pages the builder couldn't read well (2026-11-18), by page number, each with a button to photograph it again. pc-api
 // sends them (status.retakes) only while the course isn't bought; the paid build reads the new photo instead of the old one.
 let retakeBusy = null, retakeInput = null;
@@ -1577,66 +1613,116 @@ function bindRetakes(list, token, redraw) {
     retakeInput.click();
   });
 }
+// Three calm screens (Marek, 2026-12-04: "on one slide let the user pick the icon, on the other the colour"): the course's
+// icon, then its colour, then the course taking shape. One thing on each, so the first minute is spent making the course
+// theirs instead of watching a bar. The build runs the whole time; each step says so in one quiet line. A pick is saved at
+// once (look.<slug>, the same as Settings > Course icon). A student who already has a look for this course (came back
+// later, or reloaded) goes straight to the build screen.
+const WAIT_STEPS = ["icon", "colour", "build"];
+function pickerHtml(step, title) {
+  if (step === "icon") return `<div class="wt-grid wt-icons" role="radiogroup" aria-labelledby="wtH"><button type="button" class="cl-emo let" role="radio" data-emo="" aria-label="${t("lookLetter")}">${esc((title[0] || "?").toUpperCase())}</button>${Object.keys(COURSE_ICONS).map((k, i) => `<button type="button" class="cl-emo" role="radio" data-emo="${k}" aria-label="${t("lookIcon")} ${i + 1}">${COURSE_ICONS[k]}</button>`).join("")}</div>`;
+  return `<div class="wt-grid wt-cols" role="radiogroup" aria-labelledby="wtH">${LOOK_COLS.map((c, i) => `<button type="button" class="cl-col" role="radio" data-col="${c}" style="--c:${c}" aria-label="${t("lookColour")} ${i + 1}">${ic.check}</button>`).join("")}</div>`;
+}
 async function viewWait() {
   hideNav(); plain();
   const s = session(); if (!s) return nav("#/login");
-  let painted = null, last = null, gotAt = 0, phaseKey = "", phaseAt = 0, shown = 0, doneSeen = null, tip = 1, tipAt = Date.now(), stepsFor = null;
+  let party = false, painted = null, last = null, gotAt = 0, phaseKey = "", phaseAt = 0, shown = 0, title = "", seen = null, nodesKey = "", lessons = null;
+  const pick = lookOf(s.slug), stepKey = "waitStep." + s.slug;
+  let step = WAIT_STEPS.includes(store.get(stepKey)) ? store.get(stepKey) : store.get("look." + s.slug) ? "build" : "icon";
+  const go = to => { pushDir(WAIT_STEPS.indexOf(to) > WAIT_STEPS.indexOf(step)); step = to; store.set(stepKey, to); painted = null; if (last) paint(last.r); };
   const target = () => last ? barTarget(last.phase, last.r.build?.progress, phaseAt) : 0;
   const tick = () => {
     const bar = $("#pcBar");
-    if (bar) { shown = Math.max(shown, target()); bar.style.width = (shown * 100).toFixed(1) + "%"; bar.parentNode.setAttribute("aria-valuenow", Math.round(shown * 100)); }
-    const since = (Date.now() - gotAt) / 1000, b = last?.r.build;
-    const c = $("#pcClock"); if (c && b?.queuedAge != null) c.textContent = clock(b.queuedAge + since);
-    const eta = $("#pcEta"), p = b?.progress; if (eta && p?.etaSeconds > 0) eta.textContent = minutesLeft(Math.max(0, p.etaSeconds - (b.progressAge || 0) - since));
-    const rd = $("#pcRead"); if (rd && b?.files?.length) rd.textContent = t("buildReadingFile", { name: b.files[Math.floor(since / 2.5) % b.files.length] });
-    const tipEl = $("#pcTip");
-    if (tipEl && Date.now() - tipAt > 7000) { // a new tip every 7 s
-      tipAt = Date.now(); tip = tip % 3 + 1;
-      tipEl.classList.remove("in"); void tipEl.offsetWidth; tipEl.textContent = t("waitTip" + tip); tipEl.classList.add("in");
+    if (bar) {
+      shown = last?.phase === "done" ? 1 : Math.max(shown, target());
+      bar.style.width = (shown * 100).toFixed(1) + "%";
+      bar.parentNode.setAttribute("aria-valuenow", Math.round(shown * 100));
     }
+    const since = (Date.now() - gotAt) / 1000, b = last?.r.build;
+    const eta = $("#pcEta"), p = b?.progress; if (eta && p?.etaSeconds > 0) eta.textContent = minutesLeft(Math.max(0, p.etaSeconds - (b.progressAge || 0) - since));
   };
+  // the square on top: the picked colour and icon, or the first letter of the course's title
+  const drawSq = popIt => {
+    const h = $("#wtSq"); if (!h) return;
+    h.innerHTML = sqHtml(pick, title || "?");
+    if (popIt) { h.classList.remove("wt-pop"); void h.offsetWidth; h.classList.add("wt-pop"); }
+    const w = $(".wt"); if (w) pick.col ? w.style.setProperty("--cl", pick.col) : w.style.removeProperty("--cl"); // the icons and the written levels take the picked colour
+    $$("[data-col]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.col === (pick.col || LOOK_COLS[0]))));
+    $$("[data-emo]").forEach(b => { b.setAttribute("aria-checked", String(b.dataset.emo === (pick.ico || ""))); if (b.classList.contains("let")) b.textContent = (title[0] || "?").toUpperCase(); });
+  };
+  const bindLook = () => {
+    const keep = () => { store.set("look." + s.slug, pick); haptic("select"); sfx.flip(); drawSq(true); };
+    $$("[data-col]").forEach(b => b.onclick = () => { pick.col = b.dataset.col === LOOK_COLS[0] ? null : b.dataset.col; keep(); }); // the first one is the app's own violet
+    $$("[data-emo]").forEach(b => b.onclick = () => { pick.ico = b.dataset.emo || null; keep(); });
+  };
+  const dots = () => `<div class="wt-dots" aria-hidden="true">${WAIT_STEPS.map(x => `<i class="${x === step ? "on" : ""}"></i>`).join("")}</div>`;
   const paint = r => {
-    const { status, student, build } = r, free = !r.paid, ready = !!r.course, failed = !ready && status === "failed";
+    const { status, build } = r, free = !r.paid, ready = !!r.course, failed = !ready && status === "failed";
     const offline = r.workerOnline === false && QUEUED.includes(status); // nothing started a builder and none checked in lately
     const shownStatus = ready ? (free ? "free_ready" : "ready") : status, phase = phaseOf(shownStatus, r);
     const p = build?.progress, pk = phase + ":" + (p?.done ?? "");
     if (pk !== phaseKey) { phaseKey = pk; phaseAt = phaseStart(phase, build); }
     last = { phase, r }; gotAt = Date.now();
-    // small wins: each lesson that turned done since the last poll pops and ticks
-    const doneNow = (phase === "lessons" || phase === "checking" || phase === "publishing" ? p?.lessons || [] : []).map(l => !!l.done);
-    const fresh = doneSeen ? doneNow.map((d, i) => d && !doneSeen[i]) : [];
-    doneSeen = doneNow;
-    const waiting = phase === "queued"; // the heading says "in the queue" only until a builder has it
-    const tutor = student ? student.tutor || "penny" : null, key = [status, waiting, tutor, ready, free, lang(), offline].join();
-    // The steps are redrawn only when the phase or lesson count changes, so their animations play once and aren't restarted by every poll.
-    const seenN = $$(".pc-build-lessons li").length;
-    const sk = phase + ":" + (p?.lessons || []).filter(l => l.done).length + "/" + (p?.lessons || []).length;
-    const steps = () => { const prev = stepsFor?.split(":")[0]; stepsFor = sk; return stepsHtml(phase, p, prev); };
-    if (painted === key && $("#pcLive")) { // keeps the mascot animation running
-      if (sk !== stepsFor) $("#pcSteps").innerHTML = steps();
-      patchCard(buildHtml(phase, build, free, offline, shown, seenN));
-    } else {
+    // the letter: the course's title once the builder has read it, before that the first file's name
+    const named = p?.title || r.student?.subject || (build?.files?.[0] || "").replace(/^[\d\s._-]+/, "");
+    if (named && named !== title) { title = named; drawSq(false); }
+    if (failed && step !== "build") step = "build"; // a failed build is never hidden behind the pickers
+    const waiting = phase === "queued";
+    const head = ready ? (free ? "waitFreeReady" : "waitReady") : r.capped ? "waitCapped" : failed ? "waitFailed" : free ? (waiting ? "waitFreeQueued" : "waitFreeTitle") : waiting ? "waitQueued" : "waitTitle";
+    const [what, time] = ready || failed || r.capped
+      ? [t(ready ? (free && !isApp() ? "waitFreeReadySub" : "waitReadySub") : r.capped ? "waitCappedSub" : "waitFailedSub"), ""]
+      : waitLines(phase, build, free, offline);
+    const stuck = offline || (p && build.progressAge > 180);
+    const key = step === "build" ? [step, head, ready, failed, free, lang(), stuck].join() : [step, free, lang()].join(); // a picker is never redrawn under a finger
+    if (painted === key && $("#wtLive")) { // the same screen: only the lines change, so the pickers and the levels stay put
+      const w = $("#wtWhat"), tm = $("#wtTime");
+      if (w && w.innerHTML !== what) w.innerHTML = what;
+      if (tm && tm.innerHTML !== time) tm.innerHTML = time;
+      const m = $("#wtMini"), mini = ready ? t(head) : t(head) + "…";
+      if (m && m.textContent !== mini) m.textContent = mini;
+    } else if (step !== "build") {
       painted = key;
-      const title = ready ? (free ? "waitFreeReady" : "waitReady") : r.capped ? "waitCapped" : failed ? "waitFailed" : free ? (waiting ? "waitFreeQueued" : "waitFreeTitle") : waiting ? "waitQueued" : "waitTitle";
-      const sub = ready ? (free && !isApp() ? "waitFreeReadySub" : "waitReadySub") : r.capped ? "waitCappedSub" : failed ? "waitFailedSub" : offline ? "waitOfflineSub" : free ? "waitFreeSub" : "waitSub";
-      view().innerHTML = `<div class="ob ob-wait${free ? " pc-lite" : ""}"><div class="ob-top">${langBtn()}</div>
-        <div class="pc-hero ${ready ? "" : "working"}">${tutor ? tutorArt(tutor, "bob") : ""}</div>
-        <h1 class="ob-h">${t(title)}</h1><p class="ob-sub">${t(sub)}</p>
-        ${failed ? "" : `<div id="pcLive"><div id="pcSteps">${steps()}</div><div id="pcCard">${buildHtml(phase, build, free, offline, shown, seenN)}</div></div>`}
+      // a picker: the square, one question, the choices, Next. One quiet line says the lesson is being written meanwhile.
+      view().innerHTML = `<div class="ob ob-wait wt wt-pick${free ? " pc-lite" : ""}"><div class="ob-hd">${step === "colour" ? `<button class="ob-bk" id="wtBack" aria-label="${t("back")}">${BACK}</button>` : `<span class="ob-bkpad"></span>`}${dots()}<span class="ob-bkpad"></span></div>
+        <div id="wtLive" class="wt-hero"><span id="wtSq"></span></div>
+        <h1 class="ob-h" id="wtH">${t(step === "icon" ? "waitIconH" : "waitColourH")}</h1>
+        <p class="wt-mini" id="wtMini" aria-live="polite">${esc(ready ? t(head) : t(head) + "…")}</p>
+        ${pickerHtml(step, title)}
+        <div class="ob-foot"><button class="btn-p" id="wtNext">${t("next")}</button></div></div>`;
+      drawSq(false); bindLook();
+      $("#wtNext").onclick = () => go(step === "icon" ? "colour" : "build");
+      const bk = $("#wtBack"); if (bk) bk.onclick = () => go("icon");
+    } else {
+      painted = key; nodesKey = "";
+      view().innerHTML = `<div class="ob ob-wait wt${free ? " pc-lite" : ""}${ready ? " ready" : ""}${failed ? " failed" : ""}"><div class="ob-hd">${failed ? `<span class="ob-bkpad"></span>` : `<button class="ob-bk" id="wtBack" aria-label="${t("back")}">${BACK}</button>`}${failed ? "<span></span>" : dots()}<span class="ob-bkpad"></span></div>
+        <div id="wtLive" class="wt-hero"><button type="button" id="wtSq" aria-label="${t("setCourseLook")}"></button></div>
+        <h1 class="ob-h" id="wtH">${t(head)}</h1>
+        ${failed ? "" : `<ol class="wt-nodes" id="wtNodes" aria-hidden="true"></ol>`}
+        <p class="wt-what" id="wtWhat" aria-live="polite">${what}</p><p class="wt-time" id="wtTime">${time}</p>
+        ${failed || ready || (offline && phase === "queued") ? "" : `<div class="wt-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="wtH"><i id="pcBar"></i></div>`}
         <div id="pcRetake"></div>
-        ${ready || failed ? "" : tipsHtml()}
-        ${failed ? `<div class="ob-foot pc-failed"><button class="btn-p" id="wfWrite">${t("fbH")}</button><button class="btn-s" id="wfNew">${t("waitFailedNew")}</button><button class="btn-t" id="wfOut">${t("waitFailedOut")}</button></div>` : ready ? "" : `<p class="ob-legal"><a href="#/wait" id="wfWrite">${t("fbH")}</a></p>`}
-        ${ready ? `<div class="ob-foot"><a class="btn-p" href="#/s/${esc(s.slug)}${free ? "/lesson/first" : ""}" id="startCourse">${t(free ? "waitFreeStart" : "waitStart")}</a></div>` : ""}</div>`;
-      bindLang();
+        ${failed ? `<div class="ob-foot pc-failed"><button class="btn-p" id="wfWrite">${t("fbH")}</button><button class="btn-s" id="wfNew">${t("waitFailedNew")}</button><button class="btn-t" id="wfOut">${t("waitFailedOut")}</button></div>`
+          : ready ? `<div class="ob-foot"><a class="btn-p" href="#/s/${esc(s.slug)}${free ? "/lesson/first" : ""}" id="startCourse">${t(free ? "waitFreeStart" : "waitStart")}</a></div>`
+          : stuck ? `<p class="ob-legal"><a href="#/wait" id="wfWrite">${t("fbH")}</a></p>` : ""}</div>`;
+      drawSq(false);
+      const bk = $("#wtBack"); if (bk) bk.onclick = () => go("colour");
+      const sq = $("#wtSq"); if (sq && !failed) sq.onclick = () => go("icon"); // the square opens the pickers again
       // a failed build must not be a dead end: write to us, start over with other files, or sign out
       const w = $("#wfWrite"), n = $("#wfNew"), o = $("#wfOut");
       if (w) w.onclick = e => { e.preventDefault(); writeUs(s.token, failed ? "failed" : "wait"); };
       if (n) n.onclick = async () => { n.disabled = true; try { nav(await startNewSubject()); } catch (e) { n.disabled = false; toast(errText(e.code)); } };
       if (o) o.onclick = () => { store.del("session"); store.del("readySeen"); widgetClear(); nav("#/"); };
     }
-    if (retakeBusy == null) showRetakes(r.retakes, s.token); // not mid-upload: that row shows "uploading" until it ends
-    fresh.forEach((f, i) => f && $(`.pc-build-lessons [data-l="${i}"]`)?.classList.add("pc-pop")); // not "pop": that's the map popover in base.css
-    if (fresh.some(Boolean)) sfx.flip();
+    if (p?.lessons?.length) lessons = p.lessons; // a ready course's status has no progress: the last lessons seen stay, all written
+    const lp = { lessons: phase === "done" ? (lessons || []).map(l => ({ ...l, done: true })) : p?.lessons };
+    const nk = phase + JSON.stringify((lp.lessons || []).map(l => [l.title, !!l.done])), row = $("#wtNodes");
+    if (row && nk !== nodesKey) { // only when something changed, so the outlines' breathing and the pen don't restart
+      nodesKey = nk; row.innerHTML = nodesHtml(phase, lp, seen);
+      if (row.querySelector(".wt-pop")) sfx.flip();
+    }
+    if (lp.lessons) seen = lp.lessons.map(l => !!l.done);
+    if (party && step === "build") { party = false; confetti(); sfx.done(); if (isApp()) haptic("done"); }
+    if (retakeBusy == null && step === "build") showRetakes(r.retakes, s.token); // not mid-upload: that row shows "uploading" until it ends
     tick();
   };
   const poll = async () => {
@@ -1645,8 +1731,12 @@ async function viewWait() {
     try {
       const r = await api("status", { session: s.token });
       if (r.course && store.get("readySeen") === s.slug) return nav("#/s/" + s.slug);
-      paint(r);
-      if (r.course) { store.set("readySeen", s.slug); confetti(); sfx.done(); clearInterval(waitTick); return; }
+      if (!r.course) paint(r);
+      if (r.course) { // done: the confetti waits for the build screen, so a student still picking isn't interrupted
+        store.set("readySeen", s.slug);
+        party = true; paint(r);
+        return;
+      }
     } catch (e) {
       if (e.status === 401) { store.del("session"); return nav("#/login"); }
     }
@@ -1756,9 +1846,21 @@ function giftSaid(gift) {
   window.pcHit?.("/app/t/" + gift);
   toast(t(GIFT_TEXT[gift]));
 }
+// The setup slides in like an iOS push (2026-12-04): forward from the right, Back from the left. The header with the bar and
+// the button at the bottom stay put; only the middle moves. CSS does the motion ([data-push] in app.css), and skips it under
+// reduced motion. The mark comes off once the slide is over, so a later redraw of the same screen doesn't slide again.
+const FLOW = ["new/files", "new/tutor", "new/ask/1", "new/ask/2", "new/ask/3", "new/date", "new/source", "new/school", "wait"];
+let flowAt = -1, pushT = 0;
+function pushDir(fwd) {
+  const el = document.documentElement; el.dataset.push = fwd ? "fwd" : "back";
+  clearTimeout(pushT); pushT = setTimeout(() => delete el.dataset.push, 450);
+}
 function route() {
   const h = location.hash.replace(/^#/, "").split("?")[0] || "/"; // ?r= only forces a fresh render of the same lesson
   const parts = h.split("/").filter(Boolean);
+  const at = FLOW.indexOf(parts.slice(0, parts[1] === "ask" ? 3 : parts[0] === "wait" ? 1 : 2).join("/"));
+  if (at >= 0 && flowAt >= 0 && at !== flowAt) pushDir(at > flowAt);
+  flowAt = at;
   window.scrollTo({ top: 0, behavior: "instant" });
   if (!parts.length) return viewWelcome();
   if (parts[0] === "start") return nav("#/"); // the old invite page
@@ -1768,6 +1870,7 @@ function route() {
   if (parts[0] === "reset") return viewReset();
   if (parts[0] === "wait") return viewWait();
   if (parts[0] === "save") return viewSave();
+  if (parts[0] === "remind") return viewRemind();
   if (parts[0] === "resume") return viewResume();
   if (parts[0] === "unlock") return viewUnlock();
   if (parts[0] === "privacy") return viewPrivacy();
@@ -1786,8 +1889,8 @@ function route() {
     if (step === "notify" && !showNotify(d)) { step = "account"; if (d.step === "notify") { d.step = "account"; saveDraft(d); } }
     if (step !== (parts[1] || d.step)) return nav("#/new/" + step);
     if (STEPS.indexOf(step) > STEPS.indexOf(d.step || "files")) return nav("#/new/" + (d.step || "files"));
-    const ask = () => { const i = Math.max(1, Math.min(3, Number(parts[2]) || 1)); viewAsk(i, { nav, home: homeOf, tutor: tutorName(d.tutor), done: () => { const x = draft(); x.step = "date"; saveDraft(x); nav("#/new/date"); } }); };
-    const stepView = { files: viewFiles, tutor: viewTutor, ask, date: viewDate, source: viewSource, notify: viewNotify, account: () => viewAccount(parts[2]) }[step];
+    const ask = () => { const i = Math.max(1, Math.min(3, Number(parts[2]) || 1)); viewAsk(i, { nav, home: homeOf, tutor: tutorName(d.tutor), art: d.tutor && d.tutor !== "penny" ? tutorArt(d.tutor, "", "happy") : "", done: () => { const x = draft(); x.step = "date"; saveDraft(x); nav("#/new/date"); } }); };
+    const stepView = { files: viewFiles, tutor: viewTutor, ask, date: viewDate, source: viewSource, school: viewSchool, notify: viewNotify, account: () => viewAccount(parts[2]) }[step];
     return stepView ? stepView() : nav("#/");
   }
   if (parts[0] === "s") return courseRoute(parts.slice(1), nav, render);
@@ -1802,6 +1905,35 @@ if (first) addEventListener("hashchange", render);
 if (first) addEventListener("pageshow", e => { if (e.persisted) render(); });
 // A friend code (from the link, or still waiting from an earlier visit) goes on a signed-in account before the first screen,
 // so that screen already shows the plan. At most 4 s: a slow pc-api never keeps the app from opening.
+// The start screen (#boot, app.css) stays until the view holds a real page, not a skeleton, then fades (at most 6 s).
+if (first) {
+  const boot = document.getElementById("boot"), v = document.getElementById("view");
+  if (boot && v) {
+    let gone = false, hold = 0;
+    // The opening (Marek, 2026-12-05: "make it fun", no violet): the iPhone app starts on the launch screen's picture,
+    // Penny alone on the app's own background. Penny crouches and hops; as she lands, four friends from the map pop out
+    // beside her; then the picture grows a little and fades into the page. About 1.3 s, held even if the page is ready
+    // sooner (top apps keep this under 2 s). Not with reduced motion: then the page simply fades in.
+    if (document.documentElement.classList.contains("native") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const pals = [["fox", -1, 1], ["frog", -1, 0], ["pig", 1, 0], ["penguin", 1, 1]];
+      $(".bz", boot)?.insertAdjacentHTML("afterbegin", pals.map(([k, side, far], i) => `<i class="bf${far ? " far" : ""}${side > 0 ? " r" : ""}" style="--s:${side};--i:${i}">${zooScene(k)}</i>`).join(""));
+      $$(".bf svg", boot).forEach((z, i) => zooPlay(z, i * 900));
+      boot.classList.add("go");
+      hold = performance.now() + 1300;
+    }
+    const off = () => {
+      if (gone) return; gone = true; mo.disconnect();
+      setTimeout(() => requestAnimationFrame(() => { boot.classList.add("out"); setTimeout(() => { $$(".bf svg", boot).forEach(zooStop); boot.remove(); }, 400); }), Math.max(0, hold - performance.now()));
+    };
+    const real = () => v.firstElementChild && !v.querySelector(":scope > .skel, :scope > .boot");
+    const mo = new MutationObserver(() => { if (real()) off(); });
+    mo.observe(v, { childList: true });
+    setTimeout(off, 6000);
+  }
+}
+// The app always opens on a course's home, never inside a round: a WKWebView reload kept #/s/<slug>/review and drew
+// a quiz question for a second before the page moved on (Marek's recording, 2026-12-05). Duolingo opens on home too.
+if (first) { const m = location.hash.match(/^#\/s\/([^/]+)\/(lesson|test|gold|endless|review)(\/|$)/); if (m) history.replaceState(null, "", location.pathname + location.search + "#/s/" + m[1]); }
 if (first) {
   applyTheme();
   initNative(); // iPhone app only: status bar, keyboard, tab-bar haptics
