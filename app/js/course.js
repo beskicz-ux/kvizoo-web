@@ -1924,9 +1924,11 @@ function rdHow(r) {
   const ls = openLessons();
   if (r >= 100 || !ls.length || !ls.every(lessonDone)) return "";
   const weak = ls.filter(l => l.items.length && !S.lessons["gold:" + l.id]).sort((a, b) => lessonWorth(a) - lessonWorth(b))[0];
-  const go = mistakeIds().length ? [`#/s/${SLUG}/review/mistakes`, t("pracMistakes")] : weak ? [`#/s/${SLUG}/gold/${encodeURIComponent(weak.id)}`, `${t("goldGo")}: ${weak.title}`] : [`#/s/${SLUG}/review/mix`, t("taskMix")];
+  const go = mistakeIds().length ? [`#/s/${SLUG}/review/mistakes`, HUB.cards, t("pracMistakes"), ""] : weak ? [`#/s/${SLUG}/gold/${encodeURIComponent(weak.id)}`, HUB.target, t("goldGo"), weak.title] : [`#/s/${SLUG}/review/mix`, HUB.bolt, t("taskMix"), ""];
   // with no mistakes left (a retry clears them) the line names only gold, not "fix your mistakes" (Anna, 2026-12-06)
-  return `<div class="rd-how"><p>${esc(t(mistakeIds().length ? "rdHow" : "rdHowGold"))}</p><a class="btn-p" id="rdGo" href="${go[0]}">${esc(go[1])}</a></div>`;
+  // a calm row like the rest of the page, not a big accent button (Marek, 2026-12-06: "the purple button feels odd"):
+  // what to do in bold, the level under it in grey, a chevron
+  return `<div class="rd-how"><p>${esc(t(mistakeIds().length ? "rdHow" : "rdHowGold"))}</p><div class="sgrp"><a class="srow dp-row rd-go" id="rdGo" href="${go[0]}"><i class="rd-ic">${go[1]}</i><div><b>${esc(go[2])}</b>${go[3] ? `<small>${esc(go[3])}</small>` : ""}</div>${CHEV}</a></div></div>`;
 }
 // Where readiness goes without practice (Marek, 2026-12-06: "a graph of how readiness goes down if you don't study … a smooth
 // drop-off, straighter the more the student practised"). readiness(at) for every day from now to the exam (2 weeks when there
@@ -2042,7 +2044,8 @@ function wireMonth() {
 }
 // The grade the student is aiming for, as a readiness percent (Marek, 2026-12-03: "people want some percentage of readiness",
 // not a daily minutes goal). Kept on the device and in the synced progress; reminders come more often while below it.
-// Marek, 2026-12-06: a slider from 70 to 100 % in steps of 5 (it was four buttons), with no note under it.
+// Marek, 2026-12-06: a slider from 70 to 100 % in steps of 5 (it was four buttons), with no note under it. Later the same
+// day: the thumb moves freely under the finger and glides to the nearest 5 % when let go; the number shows that 5 % all along.
 const TG_MIN = 70, TG_MAX = 100, TG_STEP = 5;
 const target = () => +S.target || +store.get("target." + SLUG, 0) || 80;
 // the word under the number: the band it falls in (75 → "Pass", 85 → "Good", 95 → "Great", 100 → "Top")
@@ -2055,13 +2058,32 @@ function targetSheet(after = viewExam) {
   const cur = Math.max(TG_MIN, Math.min(TG_MAX, Math.round(target() / TG_STEP) * TG_STEP));
   const s = sheet(`<h2 class="sh-h" id="tgH">${esc(t("tgTitle"))}</h2>
     <div class="tg-sl"><b id="tgN">${cur} %</b><small id="tgW">${esc(tgWord(cur))}</small>
-    <input type="range" id="tgR" min="${TG_MIN}" max="${TG_MAX}" step="${TG_STEP}" value="${cur}" aria-labelledby="tgH" aria-valuetext="${cur} %"></div>
+    <input type="range" id="tgR" min="${TG_MIN}" max="${TG_MAX}" step="any" value="${cur}" aria-labelledby="tgH" aria-valuetext="${cur} %"></div>
     <button class="btn-p" id="tgOk">${esc(t("done"))}</button>`);
-  const r = $("#tgR"), paint = () => { const g = +r.value; $("#tgN").textContent = `${g} %`; $("#tgW").textContent = tgWord(g); r.setAttribute("aria-valuetext", `${g} %`); r.style.setProperty("--p", (g - TG_MIN) / (TG_MAX - TG_MIN)); };
+  const r = $("#tgR"), snap = v => Math.max(TG_MIN, Math.min(TG_MAX, Math.round(v / TG_STEP) * TG_STEP));
+  let shown = cur, glide = 0;
+  const paint = () => {
+    const g = snap(+r.value); r.style.setProperty("--p", (+r.value - TG_MIN) / (TG_MAX - TG_MIN));
+    if (g !== shown) { shown = g; $("#tgN").textContent = `${g} %`; $("#tgW").textContent = tgWord(g); r.setAttribute("aria-valuetext", `${g} %`); haptic("select"); }
+  };
+  // let go: ease the thumb to the nearest 5 % (~220 ms, ease-out)
+  const settle = () => {
+    cancelAnimationFrame(glide);
+    const from = +r.value, to = snap(from), t0 = performance.now();
+    if (Math.abs(to - from) < .01) { r.value = to; return paint(); }
+    const step = now => { const k = Math.min(1, (now - t0) / 220), e = 1 - Math.pow(1 - k, 3); r.value = from + (to - from) * e; paint(); if (k < 1) glide = requestAnimationFrame(step); };
+    glide = requestAnimationFrame(step);
+  };
   paint();
-  r.oninput = () => { paint(); haptic("select"); };
+  r.oninput = () => { cancelAnimationFrame(glide); paint(); };
+  r.addEventListener("change", settle); r.addEventListener("pointerup", settle); r.addEventListener("touchend", settle);
+  // keys move a whole 5 % (with step="any" the browser would nudge it by a hair)
+  r.onkeydown = e => {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault(); r.value = e.key === "Home" ? TG_MIN : e.key === "End" ? TG_MAX : snap(snap(+r.value) + d * TG_STEP); paint();
+  };
   $("#tgOk").onclick = () => {
-    const g = +r.value;
+    const g = snap(+r.value);
     // targetAt: the newest pick wins across devices (merge.js), whatever either device answered since
     if (g !== target() || S.target == null) { S.target = g; S.targetAt = Date.now(); store.set("target." + SLUG, g); save(); SYNC.push(); appRemindPlan(remindPlan()); }
     s.close(); after();

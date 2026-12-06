@@ -2752,7 +2752,7 @@ body:has(.pl){background:radial-gradient(120% 55% at 50% 0%, #7a5cff 0%, transpa
 
 /* Where readiness goes without practice (2026-12-06): one smooth line in the readiness colour over a soft fill, a recessive grid,
    today's dot and the end value. A finger or pointer on it shows that day (.fc-tip). */
-.fc{position:relative; padding:10px 8px 4px}
+.fc{position:relative; padding:10px 8px 4px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none} /* a long press drew the iOS Copy/Look Up menu */
 .fc svg{display:block; width:100%; height:auto; touch-action:pan-y; cursor:crosshair; overflow:visible}
 .fc-g{stroke:var(--line); stroke-width:1}
 .fc-t{fill:var(--muted); font-size:11px; font-weight:500}
@@ -2763,3 +2763,8 @@ body:has(.pl){background:radial-gradient(120% 55% at 50% 0%, #7a5cff 0%, transpa
 .fc-x{stroke:var(--muted); stroke-width:1; stroke-dasharray:3 3}
 .fc-tip{position:absolute; top:4px; padding:4px 9px; border-radius:9px; background:var(--text); color:var(--surface); font-size:12px; font-weight:600; white-space:nowrap; pointer-events:none; font-variant-numeric:tabular-nums}
 .fc-note{margin-top:8px}
+.rd-how .sgrp{margin:0}
+.rd-go{text-decoration:none; color:var(--text)}
+.rd-ic{flex:none; display:grid; place-items:center; width:36px; height:36px; margin-inline-end:0; border-radius:11px; background:color-mix(in srgb, var(--brain) 16%, transparent); color:var(--brain)}
+.rd-ic svg{width:20px; height:20px}
+.rd-go:active{background:color-mix(in srgb, var(--text) 6%, transparent)}
