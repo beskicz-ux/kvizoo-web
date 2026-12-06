@@ -789,7 +789,9 @@ function viewMap() {
   // "Jump here" (Plus and Max, Marek 2026-12-06) on every chapter still ahead: its first level not done and past where the
   // student is. Without a plan it carries a small Plus tag and explains Plus instead.
   const far = Math.max(cur, list.reduce((a, n, i) => n.done ? i : a, -1));
-  const jumpable = ui => { const f = byCh[ui][0]; return ui > 0 && f?.kind === "lesson" && !f.done && list.indexOf(f) > far && (hasPlan() || sells()); };
+  // Without a plan the button sells Plus. Only a course of levels has a Plus page: a course built in full sends #/plus on to
+  // its store, and once that course is paid the store goes straight back to the map, so there the button did nothing (flow check 2026-12-06).
+  const jumpable = ui => { const f = byCh[ui][0]; return ui > 0 && f?.kind === "lesson" && !f.done && list.indexOf(f) > far && (hasPlan() || (sells() && (!!C.meta?.levels || !ACCESS.paid))); };
   let out = "", y = TOPPAD, k = 0, curPt = -1, curY = 0;
   const pts = [], chTop = [], zn = []; // zn: every level as [x, y, radius kept clear of the zoo]
   const me = curTutor(), cast = zooCast(me, units.length);
