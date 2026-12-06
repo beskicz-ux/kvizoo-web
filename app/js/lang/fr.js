@@ -888,5 +888,12 @@ export default {
  "welMax": "Tu as Max maintenant",
  "welSub": "Énergie illimitée",
  "welGo": "Continuer",
- "erriap_late": "Apple a reçu ton paiement. Ton forfait s'active, cela peut prendre une minute. Inutile de payer à nouveau."
+ "erriap_late": "Apple a reçu ton paiement. Ton forfait s'active, cela peut prendre une minute. Inutile de payer à nouveau.",
+ "mapJump": "Sauter ici",
+ "jumpAsk": "Tu connais déjà les chapitres {r} ? Avec Plus, passe directement à celui dont tu as besoin.",
+ "jumpAsk1": "Tu connais déjà le chapitre {r} ? Avec Plus, passe directement à celui dont tu as besoin.",
+ "jumpTry": "Essayer Plus",
+ "jumpRow": "Passe à n'importe quel chapitre",
+ "rdSkip": "Chapitres {r} pas encore travaillés",
+ "rdSkip1": "Chapitre {r} pas encore travaillé"
 };

@@ -870,5 +870,12 @@ export default {
  "welMax": "你现在是 Max 了",
  "welSub": "无限能量",
  "welGo": "继续",
- "erriap_late": "Apple 已收到你的付款。你的方案正在开通，可能需要一分钟。无需再次付款。"
+ "erriap_late": "Apple 已收到你的付款。你的方案正在开通，可能需要一分钟。无需再次付款。",
+ "mapJump": "跳到这里",
+ "jumpAsk": "第 {r} 章已经会了？有了 Plus，直接跳到你需要的那一章。",
+ "jumpAsk1": "第 {r} 章已经会了？有了 Plus，直接跳到你需要的那一章。",
+ "jumpTry": "试试 Plus",
+ "jumpRow": "跳到任意章节",
+ "rdSkip": "第 {r} 章还没练习",
+ "rdSkip1": "第 {r} 章还没练习"
 };

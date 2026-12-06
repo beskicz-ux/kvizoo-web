@@ -888,5 +888,12 @@ export default {
  "welMax": "Ya tienes Max",
  "welSub": "Energía ilimitada",
  "welGo": "Continuar",
- "erriap_late": "Apple ha recibido tu pago. Tu plan se está activando, puede tardar un minuto. No vuelvas a pagar."
+ "erriap_late": "Apple ha recibido tu pago. Tu plan se está activando, puede tardar un minuto. No vuelvas a pagar.",
+ "mapJump": "Saltar aquí",
+ "jumpAsk": "¿Ya sabes los capítulos {r}? Con Plus, salta directo al que necesitas.",
+ "jumpAsk1": "¿Ya sabes el capítulo {r}? Con Plus, salta directo al que necesitas.",
+ "jumpTry": "Probar Plus",
+ "jumpRow": "Salta a cualquier capítulo",
+ "rdSkip": "Capítulos {r} aún sin practicar",
+ "rdSkip1": "Capítulo {r} aún sin practicar"
 };

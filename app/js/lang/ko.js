@@ -870,5 +870,12 @@ export default {
  "welMax": "이제 Max예요",
  "welSub": "무제한 에너지",
  "welGo": "계속",
- "erriap_late": "Apple 결제가 완료됐어요. 플랜을 켜는 중이며 1분 정도 걸릴 수 있어요. 다시 결제하지 마세요."
+ "erriap_late": "Apple 결제가 완료됐어요. 플랜을 켜는 중이며 1분 정도 걸릴 수 있어요. 다시 결제하지 마세요.",
+ "mapJump": "여기로 건너뛰기",
+ "jumpAsk": "{r}장은 이미 알아? Plus로 필요한 챕터로 바로 건너뛰어.",
+ "jumpAsk1": "{r}장은 이미 알아? Plus로 필요한 챕터로 바로 건너뛰어.",
+ "jumpTry": "Plus 체험하기",
+ "jumpRow": "원하는 챕터로 건너뛰기",
+ "rdSkip": "{r}장은 아직 연습하지 않았어요",
+ "rdSkip1": "{r}장은 아직 연습하지 않았어요"
 };

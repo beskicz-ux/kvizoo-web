@@ -50,6 +50,9 @@ let APP_PLAN = false, APP_IAP = false;
 // Since 2026-12-05 the app always points to the store (Marek couldn't find Plus/Max); the store page itself says when the
 // App Store can't sell right now.
 const sells = () => true;
+// Plus or Max running (pc-api access.plan, 2026-12-06). Until the server sends it, a missing plan means none: the map then
+// keeps today's order, and "Jump here" offers Plus.
+const hasPlan = () => ACCESS.plan === "plus" || ACCESS.plan === "max";
 let TAPPED = null; // the locked lesson the student tapped, so the store can name it
 let FMT = null; // this course's question types (pc_orders.formats via pc-api course), Settings → Question types
 let C = null, SLUG = null, STUDENT = null, S = defaults(), ITEM = {}, LESSON = {}, TOKEN = null;
@@ -730,7 +733,7 @@ function nodes(cut = null) {
   const out = [];
   C.units.forEach((u, ui) => {
     if (!onMap(cut, ui, 0)) return;
-    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonDone(l), gold: l.items.length > 0 && !!S.lessons["gold:" + l.id], /* only a won gold round (90 %+); a lost one used to count via every(solid), since its retries make every item "solid" (Anna, 2026-12-02) */ locked: !!l.locked, pending: !!l.pending }));
+    u.lessons.forEach((l, k) => onMap(cut, ui, k) && out.push({ kind: "lesson", ui, l, k, done: lessonDone(l), gold: l.items.length > 0 && !!S.lessons["gold:" + l.id], /* only a won gold round (90 %+); a lost one used to count via every(solid), since its retries make every item "solid" (Anna, 2026-12-02) */ locked: !!l.locked, pending: !!l.pending, jump: k === 0 && hasPlan() && !l.locked }));
     const items = u.lessons.flatMap(l => l.items);
     if (items.length && onMap(cut, ui, u.lessons.length)) { const r = S.lessons["test:" + (u.id || ui)]; out.push({ kind: "test", ui, done: !!r, gold: !!r && r.best >= .9, locked: u.lessons.some(l => l.locked), pending: u.lessons.some(l => l.pending) }); }
   });
@@ -745,6 +748,7 @@ function nodes(cut = null) {
 const MAPMAX = 590; // widest the map gets; wider screens get the side panel instead of empty map
 // Top-down like a book: chapter divider, its levels, the next chapter, and the exam goal at the end.
 const TOPPAD = 54, EXAMH = 380, DIVH = 56; // DIVH: the "— next chapter —" line between chapters plus the gap under it
+const JUMPH = 36; // the "Jump here" pill under a chapter's line, and the air under it (on top of DIVH)
 // Desktop (side panel showing) packs the nodes tighter with a gentler zig-zag; phones keep the roomier map.
 // the short name under a level: the course's own short title if it has one, else the topic half of "Topic: detail"
 const mapName = l => {
@@ -782,6 +786,10 @@ function viewMap() {
   const mw = $("#mw"), W = Math.min(MAPMAX, mw.clientWidth || 375), CX = W / 2, sc = Math.min(1.15, W / 375), sw = SWX || Math.min(1.7, W / 375);
   mw.dataset.w = W;
   const byCh = units.map((u, ui) => list.filter(n => n.ui === ui));
+  // "Jump here" (Plus and Max, Marek 2026-12-06) on every chapter still ahead: its first level not done and past where the
+  // student is. Without a plan it carries a small Plus tag and explains Plus instead.
+  const far = Math.max(cur, list.reduce((a, n, i) => n.done ? i : a, -1));
+  const jumpable = ui => { const f = byCh[ui][0]; return ui > 0 && f?.kind === "lesson" && !f.done && list.indexOf(f) > far && (hasPlan() || sells()); };
   let out = "", y = TOPPAD, k = 0, curPt = -1, curY = 0;
   const pts = [], chTop = [], zn = []; // zn: every level as [x, y, radius kept clear of the zoo]
   const me = curTutor(), cast = zooCast(me, units.length);
@@ -790,6 +798,11 @@ function viewMap() {
     // Like Duolingo (Marek, 2026-12-03): one chapter banner pinned on top shows the chapter in view; in the map a
     // chapter only starts with a thin "— title —" line (none before the first, the banner already names it).
     if (ui > 0) { out += `<div class="udiv" style="top:${y}px"><span>${esc(u.title)}</span></div>`; y += DIVH; }
+    if (jumpable(ui)) {
+      out += `<div class="ujump" style="top:${y - 6}px"><button type="button" data-jump="${ui}">${JUMP_IC}<span>${t("mapJump")}</span>${hasPlan() ? "" : `<em>Plus</em>`}</button></div>`;
+      zn.push([CX, y + 11, 84]); // the zoo keeps clear of it like of a level
+      y += JUMPH;
+    }
     let lj = 0; const nLessons = byCh[ui].filter(n => n.kind !== "test").length;
     byCh[ui].forEach((n, j) => {
       if (n.cur && j === 0 && ui > 0) y += 36; // room for the "Start" bubble under the chapter line
@@ -817,7 +830,7 @@ function viewMap() {
     // The map zoo (Marek, 2026-12-03, replaces the single tutor beside "Start"): one animal per chapter, on the spot of its
     // chapter furthest from every level, its props and moves included ("they shouldn't touch the levels"). The tutor
     // comes back every third chapter. A chapter not open yet shows a grey silhouette, like Duolingo's.
-    const spot = zooSpot(cast[ui], zn.filter(p => p[1] > top - 160 && p[1] < y + 160), W, top + (ui > 0 ? DIVH : 0), y + 12);
+    const spot = zooSpot(cast[ui], zn.filter(p => p[1] > top - 160 && p[1] < y + 160), W, top + (ui > 0 ? DIVH : 0) + (jumpable(ui) ? JUMPH : 0), y + 12);
     if (spot) {
       const open = byCh[ui].some(n => !n.locked && !n.next);
       out += `<div class="zp${open ? "" : " ghost"}${cast[ui] === me ? " mine" : ""}" style="left:${spot.x}px;top:${spot.y}px;width:${spot.w}px">${zooScene(cast[ui], "", Math.floor(ui / 3))}</div>`;
@@ -884,11 +897,47 @@ function viewMap() {
     if (st === "gold") return mapPop(mw, b, "", true); // a bubble under the level like Duolingo's Legendary, not a sheet over the page (Marek, 2026-12-03)
     mapPop(mw, b);
   });
+  $$("[data-jump]", mw).forEach(b => b.onclick = () => jumpTo(+b.dataset.jump, mw));
   mapPopClose();
   document.addEventListener("pointerdown", MAPPOP_OFF = e => { if (!e.target.closest(".npop, .n .c, .exam .c")) $(".npop")?.remove(); }, true);
   requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(false); });
   if (locked && ACCESS.building) watchRest();
   if (C.meta?.levels) { const c = list[cur]; if (c?.kind === "lesson" && c.l.pending) levelOpen(c.l.id); watchLevels(); enLoad(); }
+}
+// Jump to a chapter (Plus and Max, decision 2026-12-06): open its first level. The chapters skipped stay unfinished and
+// count 0 % toward readiness. A course built in full (every course while PC_LEVELS is off) just opens that lesson; a level
+// not written yet is asked for (the server builds chapter starts ahead for plans, so this is rare).
+const JUMP_IC = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l5 5-5 5M13 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function jumpTo(ui, mw) {
+  haptic("select");
+  if (!hasPlan()) return jumpSheet(ui);
+  const l = C.units[ui]?.lessons[0];
+  if (!l) return;
+  if (l.pending) { levelOpen(l.id); watchLevels(); const b = $(`[data-lesson="${CSS.escape(l.id)}"]`, mw); return b && mapPop(mw, b, t("levelBuilding")); }
+  if (enEmpty()) return enOut();
+  ctx.nav(`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`);
+}
+// "1–3", "1, 3, 5–6": chapter numbers as short runs
+function chRange(ns) {
+  const out = [];
+  for (const n of ns) { const r = out.at(-1); if (r && r[1] === n - 1) r[1] = n; else out.push([n, n]); }
+  return out.map(([a, b]) => a === b ? String(a) : `${a}\u2060–\u2060${b}`).join(", "); // word joiners: "1–3" never breaks over two lines
+}
+// Without a plan: what the jump is, with the real chapters it skips, and Plus.
+function jumpSheet(ui) {
+  if (!(ui > 0)) return ctx.nav("#/plus");
+  const s = sheet(`<div class="en-sh jump-sh"><i class="jump-ic">${JUMP_IC}</i><h2 class="sh-h">${esc(t(ui > 1 ? "jumpAsk" : "jumpAsk1", { r: chRange([...Array(ui)].map((_, i) => i + 1)) }))}</h2><button class="btn-p" id="jumpPlus" type="button">${t("jumpTry")}</button></div>`);
+  $("#jumpPlus", s.el).onclick = () => { s.close(); ctx.nav("#/plus"); };
+}
+// Chapters before the furthest finished level with nothing practised in them (skipped by a jump, say): the readiness page
+// names them, so a low number doesn't read as a bug.
+function skippedChapters() {
+  const { list } = nodes(mapCut());
+  let last = -1; list.forEach((n, i) => { if (n.done) last = i; });
+  if (last < 0) return [];
+  const out = [];
+  for (let ui = 0; ui < list[last].ui; ui++) if (!list.some(n => n.ui === ui && n.done) && chapterReady(ui) === 0) out.push(ui + 1);
+  return out;
 }
 // The zoo moves only while it is on screen (zoo.js poses each animal every frame; off screen that would still cost
 // battery on an iPhone), and stands still under Reduce Motion. A grey one (chapter not open yet) never moves (Marek, 2026-12-03).
@@ -1164,7 +1213,8 @@ function enGate() {
 function levelOpen(id) {
   const no = levelNoOf(id);
   if (!C?.meta?.levels || !no) return;
-  api("level_open", { session: TOKEN, level: no }).catch(() => {});
+  // a chapter start ahead of the student needs a plan (pc-api 403 jump_needs_plan): say what Plus gives
+  api("level_open", { session: TOKEN, level: no }).catch(e => { if (e?.code === "jump_needs_plan") jumpSheet(C.units.findIndex(u => u.lessons.some(l => l.id === id))); });
 }
 // Levels within reach: the one the map is on and the next three. Waits at most 10 min a visit.
 function watchLevels(first = true) {
@@ -1845,7 +1895,7 @@ const chapRows = pct => C.units.map((u, ui) => {
 // v5 (2026-12-02, from Marek's Duolingo screenshots): built like Duolingo's streak page. A full-width coloured top (the header
 // takes the colour too) with a big outlined white number and its label on the left, the art in a soft ring on the right,
 // and a dark callout card under it. Then the button and the details.
-const dpTop = (num, label, sub, art, call) => `<section class="dpx"><div class="dph"><div class="dph-t">${num}<span>${label}</span>${sub ? `<p>${sub}</p>` : ""}</div><div class="dph-art">${art}</div></div>
+const dpTop = (num, label, sub, art, call, note = "") => `<section class="dpx"><div class="dph"><div class="dph-t">${num}<span>${label}</span>${sub ? `<p>${sub}</p>` : ""}${note ? `<small class="dph-skip">${note}</small>` : ""}</div><div class="dph-art">${art}</div></div>
   <div class="dp-call">${call}</div></section>`;
 // milestones like Duolingo's streak goal: four brains filled to 25 / 50 / 75 / 100 %, a bar fills between them up to now
 const milestones = r => `<div class="sgrp dp-ms"><div class="ms-track"><i style="--f:${Math.max(0, Math.min(1, (r - 25) / 75)).toFixed(3)}"></i></div>
@@ -1867,8 +1917,9 @@ function viewReady() {
   const stale = started.filter(l => age(l) >= 4).sort((a, b) => lessonPct(b) * age(b) - lessonPct(a) * age(a))[0];
   const why = !started.length ? esc(t("rdWhyNone")) : stale ? esc(t("rdWhyFade", { name: "\u0001", days: daysTxt(Math.floor(age(stale))) })).replace("\u0001", `<b>${esc(stale.title)}</b>`)
     : done < ls.length ? esc(t("rdWhyLevels", { x: done, y: ls.length })) : esc(t("rdWhyFresh"));
+  const sk = skippedChapters(), skip = sk.length ? esc(t(sk.length > 1 ? "rdSkip" : "rdSkip1", { r: chRange(sk) })) : "";
   view().innerHTML = `<div class="set dp tint tint-ready${r >= 100 ? " tint-gold" : ""}">${dpHead(t("readinessTitle"))}
-    ${dpTop(`<b class="dph-n${r >= 100 ? " w3" : ""}" data-to="${r}">0%</b>`, t("rdLabel"), esc(t("tgSub", { g: target() })), brainIcon(r, 116, true), `${brainIcon(r, 40)}<p>${why}</p>`)}
+    ${dpTop(`<b class="dph-n${r >= 100 ? " w3" : ""}" data-to="${r}">0%</b>`, t("rdLabel"), esc(t("tgSub", { g: target() })), brainIcon(r, 116, true), `${brainIcon(r, 40)}<p>${why}</p>`, skip)}
     ${rdHow(r)}
     ${r >= 100 ? "" : `<h2 class="grp">${t("rdGoals")}</h2>${milestones(r)}`}
     <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${chapRows(chapterReady)}</div>

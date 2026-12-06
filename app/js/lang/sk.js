@@ -897,5 +897,12 @@ export default {
  "welMax": "Teraz máš Max",
  "welSub": "Neobmedzená energia",
  "welGo": "Pokračovať",
- "erriap_late": "Platba cez Apple prešla. Plán sa práve zapína, chvíľu to môže trvať. Znova neplať."
+ "erriap_late": "Platba cez Apple prešla. Plán sa práve zapína, chvíľu to môže trvať. Znova neplať.",
+ "mapJump": "Skočiť sem",
+ "jumpAsk": "Kapitoly {r} už vieš? S Plus skočíš rovno na tú, ktorú potrebuješ.",
+ "jumpAsk1": "Kapitolu {r} už vieš? S Plus skočíš rovno na tú, ktorú potrebuješ.",
+ "jumpTry": "Vyskúšať Plus",
+ "jumpRow": "Skoč na ktorúkoľvek kapitolu",
+ "rdSkip": "Kapitoly {r} zatiaľ neprecvičené",
+ "rdSkip1": "Kapitola {r} zatiaľ neprecvičená"
 };

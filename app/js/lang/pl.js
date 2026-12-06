@@ -897,5 +897,12 @@ export default {
  "welMax": "Masz teraz Max",
  "welSub": "Nieograniczona energia",
  "welGo": "Dalej",
- "erriap_late": "Apple przyjął płatność. Twój plan właśnie się włącza, to może potrwać minutę. Nie płać ponownie."
+ "erriap_late": "Apple przyjął płatność. Twój plan właśnie się włącza, to może potrwać minutę. Nie płać ponownie.",
+ "mapJump": "Przeskocz tutaj",
+ "jumpAsk": "Znasz już rozdziały {r}? Z Plus przeskoczysz od razu do tego, którego potrzebujesz.",
+ "jumpAsk1": "Znasz już rozdział {r}? Z Plus przeskoczysz od razu do tego, którego potrzebujesz.",
+ "jumpTry": "Wypróbuj Plus",
+ "jumpRow": "Przeskocz do dowolnego rozdziału",
+ "rdSkip": "Rozdziały {r} jeszcze nieprzećwiczone",
+ "rdSkip1": "Rozdział {r} jeszcze nieprzećwiczony"
 };

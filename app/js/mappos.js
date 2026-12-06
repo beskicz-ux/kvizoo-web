@@ -10,6 +10,10 @@
 // two days) had skipped chapter 3's last two lessons and its test on 2 Dec; the moment she finished the last test of
 // chapter 8 the map scrolled back to chapter 3, drew the rest of it locked and read "1 of 4 done", so it looked as if
 // the app had thrown her back into a chapter she had already finished.
+//
+// Jump to any chapter (Plus and Max, Marek 2026-12-06): the caller marks each chapter's first level `jump` when the student
+// has a plan. It is drawn open, never "next". Nothing else changes: once a jumped-to level is finished, every level before
+// it is behind it (open, never locked) and the Start moves to the level after it.
 export function mapPosition(list) {
   let last = -1;
   list.forEach((n, i) => { if (n.done) last = i; });
@@ -18,7 +22,7 @@ export function mapPosition(list) {
   list.forEach((n, i) => {
     n.cur = i === cur && !n.locked && !n.pending;
     n.behind = i < last && !n.done;
-    n.next = cur >= 0 && i > cur && i > last && !n.done;
+    n.next = cur >= 0 && i > cur && i > last && !n.done && !n.jump;
   });
   return { cur, last, focus: ahead >= 0 ? ahead : last >= 0 ? -1 : cur };
 }

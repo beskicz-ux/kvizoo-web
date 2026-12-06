@@ -879,5 +879,12 @@ export default {
  "welMax": "Artık Max'sın",
  "welSub": "Sınırsız enerji",
  "welGo": "Devam",
- "erriap_late": "Apple ödemeni aldı. Planın etkinleşiyor, bu bir dakika sürebilir. Tekrar ödeme yapma."
+ "erriap_late": "Apple ödemeni aldı. Planın etkinleşiyor, bu bir dakika sürebilir. Tekrar ödeme yapma.",
+ "mapJump": "Buraya atla",
+ "jumpAsk": "{r}. bölümleri zaten biliyor musun? Plus ile ihtiyacın olana doğrudan atla.",
+ "jumpAsk1": "{r}. bölümü zaten biliyor musun? Plus ile ihtiyacın olana doğrudan atla.",
+ "jumpTry": "Plus'ı dene",
+ "jumpRow": "İstediğin bölüme atla",
+ "rdSkip": "{r}. bölümler henüz çalışılmadı",
+ "rdSkip1": "{r}. bölüm henüz çalışılmadı"
 };

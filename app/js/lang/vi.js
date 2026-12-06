@@ -870,5 +870,12 @@ export default {
  "welMax": "Bạn đã có Max",
  "welSub": "Năng lượng không giới hạn",
  "welGo": "Tiếp tục",
- "erriap_late": "Apple đã nhận thanh toán. Gói của bạn đang được bật, có thể mất một phút. Không cần trả lại."
+ "erriap_late": "Apple đã nhận thanh toán. Gói của bạn đang được bật, có thể mất một phút. Không cần trả lại.",
+ "mapJump": "Nhảy tới đây",
+ "jumpAsk": "Đã nắm chương {r} rồi? Với Plus, nhảy thẳng tới chương bạn cần.",
+ "jumpAsk1": "Đã nắm chương {r} rồi? Với Plus, nhảy thẳng tới chương bạn cần.",
+ "jumpTry": "Dùng thử Plus",
+ "jumpRow": "Nhảy tới bất kỳ chương nào",
+ "rdSkip": "Chương {r} chưa luyện",
+ "rdSkip1": "Chương {r} chưa luyện"
 };

@@ -870,5 +870,12 @@ export default {
  "welMax": "Kamu sekarang Max",
  "welSub": "Energi tanpa batas",
  "welGo": "Lanjut",
- "erriap_late": "Apple sudah menerima pembayaranmu. Paketmu sedang diaktifkan, bisa makan waktu satu menit. Tidak perlu bayar lagi."
+ "erriap_late": "Apple sudah menerima pembayaranmu. Paketmu sedang diaktifkan, bisa makan waktu satu menit. Tidak perlu bayar lagi.",
+ "mapJump": "Lompat ke sini",
+ "jumpAsk": "Sudah paham bab {r}? Dengan Plus, langsung lompat ke bab yang kamu perlukan.",
+ "jumpAsk1": "Sudah paham bab {r}? Dengan Plus, langsung lompat ke bab yang kamu perlukan.",
+ "jumpTry": "Coba Plus",
+ "jumpRow": "Lompat ke bab mana pun",
+ "rdSkip": "Bab {r} belum dilatih",
+ "rdSkip1": "Bab {r} belum dilatih"
 };

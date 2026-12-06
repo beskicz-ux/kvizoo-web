@@ -1400,7 +1400,7 @@ async function viewPlus() {
   const row = (name, free, plus, i) => `<tr style="--i:${i}"><th scope="row">${esc(name)}</th><td>${free}</td><td class="pl-p"><span>${plus}</span></td></tr>`;
   const yes = `<span class="pl-y" aria-label="✓">${ic.check}</span>`, no = `<span class="pl-no" aria-label="–">–</span>`;
   const table = `<table class="pl-cmp"><thead><tr><td></td><th scope="col">${t("plusFree")}</th><th scope="col" class="pl-p"><span>Plus</span></th></tr></thead><tbody>
-    ${row(t("plusRowLearn"), yes, yes, 0)}${row(t("plusB1"), no, yes, 1)}</tbody></table>`;
+    ${row(t("plusRowLearn"), yes, yes, 0)}${row(t("plusB1"), no, yes, 1)}${row(t("jumpRow"), no, yes, 2)}</tbody></table>`;
   const exam = info.exam && info.left > 0;
   const steps = [
     { hero: orb, h: t("plusB1"), sub: t("plusB1s") },

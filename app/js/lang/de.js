@@ -879,5 +879,12 @@ export default {
  "welMax": "Du hast jetzt Max",
  "welSub": "Unbegrenzte Energie",
  "welGo": "Weiter",
- "erriap_late": "Apple hat deine Zahlung erhalten. Dein Plan wird gerade aktiviert, das kann eine Minute dauern. Bitte nicht noch einmal zahlen."
+ "erriap_late": "Apple hat deine Zahlung erhalten. Dein Plan wird gerade aktiviert, das kann eine Minute dauern. Bitte nicht noch einmal zahlen.",
+ "mapJump": "Hierher springen",
+ "jumpAsk": "Kapitel {r} kannst du schon? Mit Plus springst du direkt zu dem, das du brauchst.",
+ "jumpAsk1": "Kapitel {r} kannst du schon? Mit Plus springst du direkt zu dem, das du brauchst.",
+ "jumpTry": "Plus testen",
+ "jumpRow": "Zu jedem Kapitel springen",
+ "rdSkip": "Kapitel {r} noch nicht geübt",
+ "rdSkip1": "Kapitel {r} noch nicht geübt"
 };
