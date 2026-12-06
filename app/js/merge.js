@@ -19,8 +19,10 @@ export function mergeState(a, b) {
     return { ...n, f: !!f, n: Math.max(x.n || 0, y.n || 0) };
   });
   // A level's (or test's) best result stays the best either device reached; the rest comes from the newest play.
+  // A level's count of spaced reviews ("rv:", readiness fades slower the more there are) keeps the higher count.
   by("lessons", (x, y) => {
     const n = (x.ts || 0) >= (y.ts || 0) ? x : y;
+    if ("n" in x || "n" in y) return { n: Math.max(x.n || 0, y.n || 0), ts: Math.max(x.ts || 0, y.ts || 0) };
     return "best" in x || "best" in y ? { ...n, best: Math.max(x.best || 0, y.best || 0) } : n;
   });
   by("xp", (x, y) => Math.max(x || 0, y || 0));

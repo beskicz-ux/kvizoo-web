@@ -70,7 +70,7 @@ export function widgetSync({ slug, title, examDate, lessons, firstDay }) {
   (SAY[lang()] || SAY.en).forEach((lines, i) => lines.forEach((line, j) => { txt["say." + MOODS[i] + (j ? "." + j : "")] = line; }));
   // Milestone (Duolingo's streak-milestone meteor, our spin): readiness reached a higher band than ever before, so the
   // widget shows Penny falling through the atmosphere in shades for the rest of that day. {n} in a line = days away.
-  const now = Date.now(), r = lessons.length ? Math.round(lessons.reduce((a, [p, last]) => a + p * (last ? Math.pow(.5, Math.max(0, now - last) / 6048e5) : 0), 0) / lessons.length * 100) : 0;
+  const now = Date.now(), r = lessons.length ? Math.round(lessons.reduce((a, [p, last, half = 7]) => a + p * (last ? Math.pow(.5, Math.max(0, now - last) / (half * 864e5)) : 0), 0) / lessons.length * 100) : 0;
   const band = r >= 85 ? 3 : r >= 70 ? 2 : r >= 40 ? 1 : 0, bk = "widget.band." + slug, prev = store.get(bk, null);
   const mile = prev && band > prev.b ? today() : prev?.mile || "";
   store.set(bk, { b: Math.max(band, prev?.b ?? band), mile });

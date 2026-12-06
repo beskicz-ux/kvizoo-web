@@ -14,6 +14,7 @@ import { formatsHtml, bindFormats, cleanFormats, allOn } from "./formats.js";
 import { cardTest } from "./cardtest.js";
 import { asFormat } from "./asformat.js";
 import { mapPosition } from "./mappos.js";
+import { halfDays, countReview, fadeAt, LEGACY } from "./decay.js";
 import { skeleton, mix, chapterColour, TAB_ICONS, PRAC_ICONS, brainIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, LEVEL_ICONS, MAP_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme, yearWheel } from "./ui.js";
 import { phaseOf, iconFor, barTarget, phaseStart, stageText } from "./build.js";
 import { calHtml, bindCal, planHtml, carouselHtml, bindCarousel, startNewSubject } from "./app.js";
@@ -101,6 +102,7 @@ function grade(id, g) {
     if (left != null) s.ivl = Math.min(s.ivl, Math.max(1, Math.floor(Math.max(1, left) / 2)));
     s.due = sod + s.ivl * DAY;
   }
+  if (g >= 2) reviewed(ITEM[id]?._l); // a card recalled (not "again") is a review for readiness, as a right answer is
   s.last = now; S.cards[id] = s; save();
   return s;
 }
@@ -129,16 +131,23 @@ function keepDone() {
 }
 // f: the first try of the latest round that asked it (Marek, 2026-12-05). Retries make "ok" true in the end, so readiness
 // counts "f": a level played at 50 % on first tries is half ready, not done-and-ready.
-function record(it, ok, first) { const o = S.q[it.id]; S.q[it.id] = { ok, f: first ? ok : o?.f ?? ok, last: Date.now(), n: (o?.n || 0) + 1 }; save(); }
+function record(it, ok, first) { if (ok) reviewed(it._l); const o = S.q[it.id]; S.q[it.id] = { ok, f: first ? ok : o?.f ?? ok, last: Date.now(), n: (o?.n || 0) + 1 }; save(); }
 const allLessons = () => C.units.flatMap(u => u.lessons);
 const openLessons = () => allLessons().filter(l => !l.locked);
 const lockedCount = () => allLessons().length - openLessons().length;
 // Practised anything today (local calendar day): the readiness % is muted until then (.todo).
 const studiedToday = () => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return allLessons().some(l => lastReview(l) >= d0.getTime()); };
 const lastReview = l => Math.max(0, ...l.items.map(it => Math.max(S.cards[it.id]?.last || 0, S.q[it.id]?.last || 0)), S.lessons[l.id]?.ts || 0);
-// The iPhone widget (widget.js): raw [mastered share, last review] per lesson, so it can redo readiness() itself.
+// Readiness fades by spaced repetition (decay.js): the more separate occasions a level was practised on, the slower.
+// "rv:<level>" in S.lessons = { n, ts }: that count, and when the occasion counted last began.
+const reviews = l => S.lessons["rv:" + l.id]?.n || (lastReview(l) ? LEGACY : 0);
+const halfLife = l => halfDays(reviews(l));
+const fade = (l, now) => fadeAt(lastReview(l), reviews(l), now);
+// a right answer or a recalled card: called before the answer is stored, so lastReview is still the one before it
+function reviewed(lid) { const l = LESSON[lid]; if (l) S.lessons["rv:" + lid] = countReview(S.lessons["rv:" + lid], lastReview(l), Date.now()); }
+// The iPhone widget (widget.js): raw [mastered share, last review, half-life in days] per lesson, so it can redo readiness() itself.
 let widgetOpenOn = false;
-const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, title: C.meta.title, examDate: examDate(), lessons: allLessons().map(l => [Math.round(lessonWorth(l) * 1000) / 1000, lastReview(l)]), firstDay: Object.keys(S.done).sort()[0] || null });
+const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, title: C.meta.title, examDate: examDate(), lessons: allLessons().map(l => [Math.round(lessonWorth(l) * 1000) / 1000, lastReview(l), halfLife(l)]), firstDay: Object.keys(S.done).sort()[0] || null });
   if (!widgetOpenOn) { widgetOpenOn = true; widgetOnOpen(() => { ctx?.nav(`#/s/${SLUG}/settings`); setTimeout(() => dateSheet(), 400); }, () => ctx?.nav(nextTask()[0])); } };
 // Readiness: the average over every topic of how much is mastered; a topic's score halves for each 7 days since it was last reviewed.
 // One level's readiness, 0-100: how much of it is mastered, halving for each 7 days since it was last practised.
@@ -149,7 +158,7 @@ const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, title: C.met
 const qScore = q => q ? ((q.f ?? q.ok) ? 1 : 0) : 0;
 const itemScore = it => S.q[it.id] && (S.q[it.id].last || 0) >= (S.cards[it.id]?.last || 0) ? qScore(S.q[it.id]) : ((S.cards[it.id]?.reps || 0) >= 1 ? 1 : 0);
 const lessonWorth = l => (l.items.length ? l.items.reduce((a, it) => a + itemScore(it), 0) / l.items.length : (S.lessons[l.id] ? 1 : 0)) * (S.lessons["gold:" + l.id] ? 1 : .9);
-const lessonReady = l => { const last = lastReview(l); return Math.round(lessonWorth(l) * (last ? Math.pow(.5, Math.max(0, Date.now() - last) / (7 * DAY)) : 0) * 100); };
+const lessonReady = l => Math.round(lessonWorth(l) * fade(l, Date.now()) * 100);
 const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? Math.round(ls.reduce((a, l) => a + lessonReady(l), 0) / ls.length) : 0; };
 // Map buttons are squished ellipses on a lip: [face width, face height, lip]. Keep in step with .n .c / .exam .c in app.css.
 const NODE = { n: [72, 58, 8], cur: [72, 58, 8], test: [72, 58, 8], exam: [72, 58, 8] }; // every level and the exam the same size, like Anna's
@@ -174,7 +183,7 @@ const levelRing = (parts, [fw, fh, lip]) => {
 };
 function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
-  return Math.round(ls.reduce((a, l) => { const last = lastReview(l); return a + lessonWorth(l) * (last ? Math.pow(.5, Math.max(0, now - last) / (7 * DAY)) : 0); }, 0) / ls.length * 100);
+  return Math.round(ls.reduce((a, l) => a + lessonWorth(l) * fade(l, now), 0) / ls.length * 100);
 }
 
 function srcText(s) {
@@ -1738,6 +1747,7 @@ function finish(st) {
   const l = st.lesson;
   const firstOfDay = !!l && !lessonFinishedOn(S, today()); // asked before this lesson's own record is written
   const pct = st.firstN ? Math.round(st.firstRight / st.firstN * 100) : st.answered ? Math.round(st.right / st.answered * 100) : 100;
+  if (l && !l.items.length) reviewed(l.id);
   if (l) S.lessons[l.id] = { ts: Date.now(), best: Math.max(S.lessons[l.id]?.best || 0, lessonPct(l)) };
   if (st.test != null) { const k = "test:" + st.test; S.lessons[k] = { ts: Date.now(), best: Math.max(S.lessons[k]?.best || 0, pct / 100) }; }
   const won = st.gold && pct >= GOLD_AT;
