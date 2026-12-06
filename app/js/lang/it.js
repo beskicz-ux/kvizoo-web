@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Sblocca tutto il corso",
  "unlockSub": "La prima lezione era gratis. Un piano sblocca ogni lezione dalle tue slide, e il tuo progresso resta.",
  "unlockDone": "Sbloccato! Stiamo scrivendo il resto del tuo corso.",
- "unlockCard": "Sblocca tutto il corso",
- "unlockCardSub": "Lezioni bloccate: %",
  "lockedLesson": "bloccata",
  "restBuilding": "Scriviamo il resto del tuo corso",
  "mapMore": "+ {x} nel corso completo",

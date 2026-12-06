@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Desbloquea el curso completo",
  "unlockSub": "La primera lección era gratis. Un plan desbloquea todas las lecciones de tus diapositivas y conservas tu progreso.",
  "unlockDone": "¡Desbloqueado! Estamos escribiendo el resto de tu curso.",
- "unlockCard": "Desbloquear el curso completo",
- "unlockCardSub": "Lecciones bloqueadas: %",
  "lockedLesson": "bloqueada",
  "restBuilding": "Escribiendo el resto de tu curso",
  "mapMore": "+ {x} en el curso completo",

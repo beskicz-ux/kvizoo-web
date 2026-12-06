@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "전체 코스 잠금 해제",
  "unlockSub": "첫 레슨은 무료였어요. 플랜을 쓰면 슬라이드의 모든 레슨이 열리고, 진행 상황도 그대로 남아요.",
  "unlockDone": "잠금 해제됐어요! 나머지 코스를 쓰는 중이에요.",
- "unlockCard": "전체 코스 잠금 해제",
- "unlockCardSub": "잠긴 레슨: %",
  "lockedLesson": "잠김",
  "restBuilding": "나머지 코스를 쓰는 중",
  "mapMore": "+ {x} (전체 코스)",

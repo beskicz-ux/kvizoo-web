@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Odblokuj cały kurs",
  "unlockSub": "Pierwsza lekcja była darmowa. Plan odblokowuje każdą lekcję z twoich slajdów, a twój postęp zostaje.",
  "unlockDone": "Odblokowano! Piszemy resztę Twojego kursu.",
- "unlockCard": "Odblokuj cały kurs",
- "unlockCardSub": "Zablokowane lekcje: %",
  "lockedLesson": "zablokowana",
  "restBuilding": "Piszemy resztę Twojego kursu",
  "mapMore": "+ {x} w pełnym kursie",

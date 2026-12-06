@@ -1047,7 +1047,7 @@ function sidePanel(locked, page = "map") {
 }
 // The unlock card's own padlock (Marek, 2026-11-17: no coin, it read as a second button). The shackle is its own
 // group so the card can lift it open on hover.
-function unlockCard(locked) {
+function unlockCard(locked) { // never an "Unlock the whole course" banner, on any account (Marek, 2026-12-06)
   if (!locked) return "";
   // The "Unlock the whole course" banner is gone (Marek, 2026-12-06: "an old banner, not relevant any more"). Locked
   // lessons still lead to the store when tapped; only the rest-being-written and failed notes of a bought course stay.

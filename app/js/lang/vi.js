@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Mở khóa toàn bộ khóa học",
  "unlockSub": "Bài học đầu tiên miễn phí. Một gói mở khóa mọi bài học từ slide của bạn, và tiến độ của bạn được giữ nguyên.",
  "unlockDone": "Đã mở khóa! Đang viết phần còn lại của khóa học.",
- "unlockCard": "Mở khóa toàn bộ khóa học",
- "unlockCardSub": "Bài học bị khóa: %",
  "lockedLesson": "đã khóa",
  "restBuilding": "Đang viết phần còn lại của khóa học",
  "mapMore": "+ {x} trong khóa học đầy đủ",

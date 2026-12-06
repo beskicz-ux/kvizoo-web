@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Odomkni celý kurz",
  "unlockSub": "Prvá lekcia bola zadarmo. Plán odomkne každú lekciu z tvojich slajdov a tvoj postup ostane.",
  "unlockDone": "Odomknuté! Píšeme zvyšok kurzu.",
- "unlockCard": "Odomknúť celý kurz",
- "unlockCardSub": "Zamknuté lekcie: %",
  "lockedLesson": "zamknuté",
  "restBuilding": "Píšeme zvyšok kurzu",
  "mapMore": "+ {x} v plnom kurze",

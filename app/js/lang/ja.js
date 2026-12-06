@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "コース全体を解放",
  "unlockSub": "最初のレッスンは無料でした。プランに入ると、スライドのすべてのレッスンが開き、進捗もそのまま残ります。",
  "unlockDone": "解放しました！残りのコースを作成中です。",
- "unlockCard": "コース全体を解放",
- "unlockCardSub": "ロック中のレッスン：%",
  "lockedLesson": "ロック中",
  "restBuilding": "残りのコースを作成中",
  "mapMore": "+ {x}（フルコース）",

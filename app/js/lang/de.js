@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Den ganzen Kurs freischalten",
  "unlockSub": "Die erste Lektion war gratis. Ein Tarif schaltet jede Lektion aus deinen Folien frei, und dein Fortschritt bleibt erhalten.",
  "unlockDone": "Freigeschaltet! Wir schreiben den Rest deines Kurses.",
- "unlockCard": "Den ganzen Kurs freischalten",
- "unlockCardSub": "Gesperrte Lektionen: %",
  "lockedLesson": "gesperrt",
  "restBuilding": "Wir schreiben den Rest deines Kurses",
  "mapMore": "+ {x} im vollen Kurs",

@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Buka seluruh kursus",
  "unlockSub": "Pelajaran pertama gratis. Paket membuka setiap pelajaran dari slide-mu, dan progresmu tetap tersimpan.",
  "unlockDone": "Terbuka! Sisa kursusmu sedang ditulis.",
- "unlockCard": "Buka seluruh kursus",
- "unlockCardSub": "Pelajaran terkunci: %",
  "lockedLesson": "terkunci",
  "restBuilding": "Menulis sisa kursusmu",
  "mapMore": "+ {x} di kursus lengkap",

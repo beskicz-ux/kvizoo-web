@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Tüm kursun kilidini aç",
  "unlockSub": "İlk ders ücretsizdi. Bir plan, slaytlarından her dersi açar ve ilerlemen korunur.",
  "unlockDone": "Kilit açıldı! Kursun geri kalanı yazılıyor.",
- "unlockCard": "Tüm kursun kilidini aç",
- "unlockCardSub": "Kilitli dersler: %",
  "lockedLesson": "kilitli",
  "restBuilding": "Kursun geri kalanı yazılıyor",
  "mapMore": "+ {x} tam kursta",

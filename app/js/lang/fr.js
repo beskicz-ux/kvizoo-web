@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "Débloquer tout le cours",
  "unlockSub": "La première leçon était gratuite. Une formule débloque chaque leçon de tes diapos, et tu gardes ta progression.",
  "unlockDone": "Débloqué ! Rédaction du reste de ton cours.",
- "unlockCard": "Débloquer tout le cours",
- "unlockCardSub": "Leçons verrouillées : %",
  "lockedLesson": "verrouillée",
  "restBuilding": "Rédaction du reste de ton cours",
  "mapMore": "+ {x} dans le cours complet",

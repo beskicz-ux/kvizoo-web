@@ -122,8 +122,6 @@ export default {
  "unlockTitle": "解锁整门课程",
  "unlockSub": "第一课是免费的。订阅方案会解锁你幻灯片里的每一课，你的进度也会保留。",
  "unlockDone": "已解锁！正在编写课程的其余部分。",
- "unlockCard": "解锁整门课程",
- "unlockCardSub": "未解锁的课程：%",
  "lockedLesson": "已锁定",
  "restBuilding": "正在编写课程的其余部分",
  "mapMore": "+ {x}（完整课程）",
