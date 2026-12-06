@@ -26,6 +26,12 @@ export function mergeState(a, b) {
   by("xp", (x, y) => Math.max(x || 0, y || 0));
   by("seen", (x, y) => x || y);
   by("done", (x, y) => { const o = { ...x }; for (const k in y) o[k] = typeof y[k] === "number" ? Math.max(o[k] || 0, y[k]) : (o[k] || y[k]); return o; });
+  // The readiness goal goes by when it was picked (targetAt), not by the copy's saved time, which every answer moves: a
+  // goal of 100 set on the tablet went back to 80 when the phone, holding the old 80, answered a question later (Anna,
+  // 2026-12-06). A goal with a time beats one without; two without keep the higher, so no goal set before this drops.
+  const ta = a.targetAt || 0, tb = b.targetAt || 0, ga = a.target, gb = b.target;
+  const tg = ga == null ? "b" : gb == null ? "a" : ta !== tb ? (ta > tb ? "a" : "b") : (+ga >= +gb ? "a" : "b");
+  if (ga != null || gb != null) { out.target = tg === "a" ? ga : gb; out.targetAt = tg === "a" ? ta || undefined : tb || undefined; if (!out.targetAt) delete out.targetAt; }
   out.saved = Math.max(a.saved || 0, b.saved || 0);
   return out;
 }

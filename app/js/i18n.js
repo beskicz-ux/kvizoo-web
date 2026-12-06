@@ -51,8 +51,47 @@ export const studyTime = ms => { const m = Math.round(ms / 60000), h = Math.floo
 // Dates in the UI language: "pá 15. ledna".
 const parseD = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 // The weekday in full: Czech "ne 20. prosince" reads as "not 20 December".
-export const fmtDay = iso => { try { return parseD(iso).toLocaleDateString(lang(), { weekday: "long", day: "numeric", month: "long" }); } catch (e) { return iso; } };
-export const fmtDateLong = iso => { try { return parseD(iso).toLocaleDateString(lang(), { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } };
+// English dates in day-month order ("Wednesday 16 December", "16 Dec"), as Marek writes them (2026-12-06).
+const dloc = () => lang() === "en" ? "en-GB" : lang();
+export const fmtDay = iso => { try { return parseD(iso).toLocaleDateString(dloc(), { weekday: "long", day: "numeric", month: "long" }); } catch (e) { return iso; } };
+export const fmtDateLong = iso => { try { return parseD(iso).toLocaleDateString(dloc(), { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } };
+// The short date for where the full one doesn't fit (Marek, 2026-12-06): "16 Dec", "16. pro", "3 Mar 2028"; the year only when
+// the date is not within the coming year. Czech and Slovak would give "16. 12.", so they get the month's short name.
+export const fmtDayShort = iso => {
+  try {
+    const d = parseD(iso), now = new Date(), ahead = (d - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5;
+    const year = d.getFullYear() !== now.getFullYear() && !(ahead >= -60 && ahead < 365);
+    const parts = new Intl.DateTimeFormat(dloc(), { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) }).formatToParts(d);
+    if (!/^\d+$/.test(parts.find(p => p.type === "month")?.value || "")) return parts.map(p => p.value).join("");
+    const m = d.toLocaleDateString(lang(), { month: "short" }).replace(".", "");
+    return `${d.getDate()}. ${m}${year ? " " + d.getFullYear() : ""}`;
+  } catch (e) { return iso; }
+};
+// The full date ("středa 16. prosince") as HTML that turns into the short one when its box cuts it off: fitDates() below checks
+// every one after the page changes.
+const escA = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const dayFit = iso => `<span class="dfit" data-short="${escA(fmtDayShort(iso))}">${escA(fmtDay(iso))}</span>`;
+// Cut off: its own box clips it (an ellipsis), or it reaches past the box it sits in, the nearest box that clips, or the screen.
+export const cutOff = el => {
+  if (!el.isConnected || !el.offsetWidth) return false;
+  const r = el.getBoundingClientRect(), out = q => r.right > q.right + 1 || r.left < q.left - 1;
+  if (r.right > innerWidth + 1 || r.left < -1) return true;
+  const p = el.parentElement;
+  if (p && (p.scrollWidth > p.clientWidth + 1 || out(p.getBoundingClientRect()))) return true;
+  for (let a = p?.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== "visible") return out(a.getBoundingClientRect());
+  return false;
+};
+export function fitDates(root = document) {
+  for (const el of root.querySelectorAll(".dfit:not(.dshort)")) if (cutOff(el)) { el.textContent = el.dataset.short; el.classList.add("dshort"); }
+}
+if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+  let q = 0;
+  const later = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fitDates(); }); };
+  new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener("resize", later);
+  document.fonts?.ready.then(later);
+  addEventListener("animationend", later, true); addEventListener("transitionend", later, true); // sheets slide in
+}
 export const fmtShortMonth = d => { try { return d.toLocaleDateString(lang(), { month: "short" }).replace(".", ""); } catch (e) { return ""; } };
 
 D.cs = {
@@ -118,9 +157,6 @@ D.cs = {
     waitReady: "Kurz je hotový!",
     waitReadySub: "Můžeš začít.",
     waitStart: "Začít kurz",
-    waitFailed: "Něco se zadrhlo",
-    waitFailedSub: "Dostali jsme o tom zprávu a opravíme to. Napiš nám, nebo to zkus znovu s jinými soubory.",
-    waitFailedNew: "Zkusit to znovu", waitFailedOut: "Odhlásit se",
     waitS1: "Soubory přijaté",
     waitS2: "Čtení slidů",
     waitS3: "Stavba lekcí",
@@ -205,6 +241,7 @@ D.cs = {
     saveTitle: "Ulož si pokrok",
     saveSub: "Účet zdarma podrží tvoji lekci i plán, na jakémkoli zařízení.",
     saveGo: "Uložit pokrok",
+    saveEmail: "Pokračovat s e-mailem",
     saveTo: "Uložit na {email}",
     saveHave: "{email} už má účet. Zadej jeho heslo a lekce zůstane.",
     loginCode: "Přihlásit se kódem z e-mailu",
@@ -239,7 +276,7 @@ D.cs = {
     mapMoreGo: "Odemkni s Plus nebo Max",
     restBuildingSub: "Zabere to pár minut. Lekce se objeví samy.",
     restReady: "Celý kurz je hotový!",
-    restFailed: "Zbytek kurzu se nepovedl. Podíváme se na to.",
+    restFailed: "Zbytek kurzu ještě chystáme. Objeví se tady sám.",
     privTitle: "Ochrana osobních údajů",
     privVersion: "Verze 2026-11-18.",
     privH1: "Co ukládáme",
@@ -280,9 +317,9 @@ D.cs = {
     termsH1: "Co kupuješ",
     termsP1: "Předplatné online kurzů, které z tvých nahraných materiálů sestaví umělá inteligence: lekce, kartičky, kvízy a plán učení do dne testu. Kurzy jsou jen pro tvou osobní potřebu. První lekce každého předmětu je zdarma na vyzkoušení a každý účet má jednou 100 slidů zdarma na celé kurzy.",
     termsH2: "Cena a platba",
-    termsP2: "Plus stojí {pro} měsíčně nebo 999 Kč ročně, Max {max} měsíčně nebo 2 490 Kč ročně, ceny jsou konečné. Platí se předem kartou, Apple Pay nebo Google Pay přes Stripe a předplatné se samo obnovuje každý měsíc nebo rok, dokud ho nezrušíš. Roční Plus má 7 dní zdarma na vyzkoušení (jednou na účet, nejvýš 100 slidů); když ho do té doby nezrušíš, zaplatíš rok. Zrušíš ho kdykoli v Nastavení a platí do konce zaplaceného období. Přechod na Max nebo na roční platbu doplatíš poměrnou částkou hned; přechod z Max na Plus platí od dalšího období.",
+    termsP2: "Plus stojí {pro} měsíčně nebo 1 290 Kč ročně, Max {max} měsíčně nebo 2 490 Kč ročně, ceny jsou konečné. Platí se předem kartou, Apple Pay nebo Google Pay přes Stripe a předplatné se samo obnovuje každý měsíc nebo rok, dokud ho nezrušíš. Roční Plus má 7 dní zdarma na vyzkoušení (jednou na účet, nejvýš 100 slidů); když ho do té doby nezrušíš, zaplatíš rok. Zrušíš ho kdykoli v Nastavení a platí do konce zaplaceného období. Přechod na Max nebo na roční platbu doplatíš poměrnou částkou hned; přechod z Max na Plus platí od dalšího období.",
     termsH3: "Dodání",
-    termsP3: "Každý plán má počet slidů na nové kurzy: Plus 300 měsíčně nebo 1 500 na rok, Max 600 měsíčně nebo 4 000 na rok. Roční slidy využiješ kdykoli během roku. Nevyčerpané slidy se do dalšího období nepřevádí a každý kurz se počítá aspoň jako 20 slidů. Aby služba zůstala férová, má každý účet limit na výpočetní náklady umělé inteligence; když ho vyčerpáš, nové kurzy se začnou stavět v dalším období. Po odemčení se zbytek kurzu obvykle postaví do několika minut, nejpozději do 24 hodin. Kurzy otevřené předplatným máš, dokud předplatné běží.",
+    termsP3: "Každý plán má počet slidů na nové kurzy: Plus 300 měsíčně, Max 600 měsíčně, při měsíční i roční platbě. Při roční platbě se slidy obnovují každý měsíc. Nevyčerpané slidy se do dalšího období nepřevádí a každý kurz se počítá aspoň jako 20 slidů. Aby služba zůstala férová, má každý účet limit na výpočetní náklady umělé inteligence; když ho vyčerpáš, nové kurzy se začnou stavět v dalším období. Po odemčení se zbytek kurzu obvykle postaví do několika minut, nejpozději do 24 hodin. Kurzy otevřené předplatným máš, dokud předplatné běží.",
     termsH4: "Odstoupení od smlouvy",
     termsP4: "Kurz je digitální obsah dodávaný online. Před platbou souhlasíš se zahájením dodání ihned a bereš na vědomí, že tím ztrácíš právo odstoupit od smlouvy do 14 dnů (§ 1837 písm. l) občanského zákoníku). Když se kurz nepodaří postavit, vrátíme ti platbu za daný měsíc.",
     termsH5: "Chyby a reklamace",
@@ -325,9 +362,11 @@ D.cs = {
     fillQ: "Doplň chybějící slovo",
     fillPh: "Napiš odpověď",
     closeOk: "Uznáno. Přesně:",
+    fillClose: "Skoro! Přesně je to {a}",
     judging: "Kontroluju…",
     matchQ: "Spoj dvojice",
     showAns: "Ukázat odpověď",
+    tryMe: "Vyzkoušej mě",
     cardNew: "nová",
     cardRepeat: "opakování",
     newTip: "Nové",
@@ -462,7 +501,7 @@ D.cs = {
     stTrialTodaySub: "7 dní zdarma, až 100 slidů",
     stTrialToday: "Dnes",
     stMonthSub: "{n} slidů měsíčně",
-    stYearSub: "{price} za rok · {n} slidů",
+    stYearSub: "{price} za rok · {n} slidů měsíčně",
     stMonthly: "Měsíčně",
     stYearly: "Ročně",
     stPopular: "Nejoblíbenější",
@@ -484,6 +523,19 @@ D.cs = {
     friendPh: "Kamarádský kód",
     friendGo: "Použít",
     friendSaved: "Kamarádský kód je uložený. Platí, až si založíš účet.",
+    invH: "Pošli tenhle kurz spolužákovi",
+    invSub: "Pokud mu může pomoct taky",
+    invShare: "Poslat odkaz",
+    invLater: "Teď ne",
+    invMenu: "Sdílet kurz",
+    invText: "Učím se s tímhle kurzem v Kvizoo ({course}). Zkus to taky:",
+    invCopied: "Odkaz je zkopírovaný",
+    invFromH: "Kurz od spolužáka",
+    invFromSub: "Stejné otázky, tvůj vlastní postup.",
+    invStart: "Začít",
+    invNo: "Ne, díky",
+    invOwn: "Tohle je tvůj vlastní kurz.",
+    errinvite_bad: "Tenhle odkaz nefunguje. Popros o nový.",
     friendBad: "Tenhle kód nefunguje. Zkontroluj ho, nebo nám napiš.",
     friendFull: "Tenhle kód už někdo použil. Napiš nám a vyřešíme to.",
     friendHave: "Tvůj účet už plán má, takže se kód nepoužil.",
@@ -593,6 +645,7 @@ D.cs = {
     setDate: "Datum testu",
     setGoal: "Denní cíl",
     inARow: "v řadě", doneOf: "{x} z {y} hotovo", todayDone: "Dnešek máš!", todayNot: "Dnes se ještě uč.",
+    rdHow: "Připravenost roste se správnými odpověďmi napoprvé: oprav chyby, pak dej úrovně na zlato.",
     rdWhyFade: "{name}: {days} bez opakování.", rdWhyLevels: "Hotovo {x} z {y} úrovní.", rdWhyFresh: "Všechno, co umíš, máš čerstvé.", rdWhyNone: "Dokonči první úroveň a mozek se začne plnit.", exDays: "Dny učení", exTime: "Čas učení", rdLabel: "připravenost na test", rdGoals: "Milníky", rdChLine: "{x}/{y} naučeno", rdNotStarted: "Zatím nezačato", exDay0: "Test je dnes. Hodně štěstí!", exToday: "Dnes {a} z {b}", exGoalDone: "Denní cíl splněn", exStreak: "Série", exLast7: "Posledních 7 dní",
     setTutor: "Lektor",
     setRemind: "Připomínky",
@@ -668,6 +721,16 @@ D.cs = {
     notifyNote: "Jedna zpráva denně v {time}, jen když ten den ještě nemáš hotovo. Po zkoušce přestanu.",
     notifyOn: "Připomínky zapnuté, ozvu se v {time}.",
     pushBody: "Dnešní lekce na tebe čeká. Stačí pár minut.",
+    fc_empty: "Soubor je prázdný – nahraj ho znovu, nebo vyber jiný.",
+    fc_type: "Tenhle typ souboru neumíme přečíst – ulož ho jako PDF a nahraj znovu.",
+    fc_fake: "Soubor se nedá otevřít – ulož ho znovu jako PDF.",
+    fc_locked: "Soubor je zamčený heslem – nahraj verzi bez hesla.",
+    fc_scan: "Tohle PDF je jen obrázek – přečteme ho i tak, ale verze s textem bude přesnější.",
+    fc_short: "Na kurz je toho zatím málo – přidej další slidy nebo zápisky.",
+    buildSoon: "Hotovo za chvilku",
+    waitPrep: "Ještě to chystáme",
+    waitPrepSub: "Dáváme mu poslední úpravy. Objeví se tady, jakmile bude hotový – nemusíš nic dělat.",
+    pushReady: "Tvůj kurz je hotový. Můžeš začít první lekci.",
     mapStart: "Začít",
     mapLesson: "Lekce {x} z {y}",
     mapGo: "Začít lekci",
@@ -676,7 +739,6 @@ D.cs = {
     legExam: "Zkouška",
     tgRow: "Cílová připravenost",
     tgTitle: "Na kolik chceš být připravený?",
-    tgNote: "Dokud budeš pod cílem, připomeneme se častěji.",
     tgSub: "Tvůj cíl: {g} %",
     tgCall: "Připravenost {r} %. Cíl je {g} %.",
     tgMet: "Cíl {g} % splněn.",
@@ -691,6 +753,8 @@ D.cs = {
     pushNoSupport: "Tenhle prohlížeč připomínky neumí. Na iPhonu si Kvizoo nejdřív přidej na plochu (Sdílet → Přidat na plochu).",
     pushDenied: "Oznámení jsou v prohlížeči zablokovaná. Povol je v nastavení stránky (ikona vedle adresy).",
     remindOffDone: "Připomínky vypnuté.", remindStop: "Vypnout připomínky",
+    // energy and Plus benefits (levels on demand step 2, 2026-12-06)
+    enTitle: "Energie", enOf: "{n} z {max}", enNext: "Další +1", enFullIn: "Plná", enIn: "za {t}", enMin: "{m} min", enHm: "{h} h {m} min", enFullNow: "Máš plnou energii.", enPlusRow: "Neomezeně s Plus", enPlusSub: "Uč se bez čekání", enUnlimited: "Neomezená energie", enUnlimitedSub: "S tvým plánem se energie nikdy nevyčerpá.", enOutTitle: "Došla ti energie", enOutSub: "Další +1 {t}.", enOutLose: "Když lekci ukončíš, její postup se neuloží.", enQuit: "Ukončit lekci", enLater: "Počkám", plusSub: "Plus ti dá neomezenou energii. Uč se bez čekání.", plusB1: "Neomezená energie", plusB1s: "Celé levely za sebou, kdykoli chceš.", plusFree: "Zdarma", plusFreeLine: "30 energie, +1 za 30 minut.", plusRowLearn: "Lekce a procvičování", plusCmpH: "Projdi celý kurz svým tempem", plusCmpExam: "Do zkoušky {d}. Projdi celý kurz svým tempem", quitTitle: "Lekci máš hotovou z {p} %", quitKeep: "Pokračovat v lekci", plusSkip: "Přeskočit", enPractice: "Procvičuj zdarma", enPracticeSub: "Opakování toho, co už umíš, energii nestojí.", welPlus: "Teď máš Plus", welMax: "Teď máš Max", welSub: "Neomezená energie", welGo: "Pokračovat", erriap_late: "Platba u Applu prošla. Plán se právě zapíná, chvilku to může trvat. Znovu neplať.",
     soon: "Brzy",
     setVoice: "Hlasový doučovatel",
     setLook: "Vzhled",
@@ -720,6 +784,29 @@ D.cs = {
     schoolSearch: "Hledat školu",
     school_ss: "Střední škola",
     school_other: "Jiná škola",
+    fmtQ: "Jak se ti nejlíp učí?",
+    fmt_mc: "ABCD",
+    fmt_tf: "Ano/ne",
+    fmt_fill: "Doplň",
+    fmt_match: "Přiřazování",
+    fmt_flashcard: "Kartičky",
+    fmtMin: "Aspoň jeden typ musí zůstat zapnutý.",
+    setFormats: "Typy otázek",
+    fmtAll: "Všechny",
+    fmtSome: "{n} z 5",
+    dateLessons: "{lessons} do zkoušky → {k} denně",
+    dateCounting: "Počítám lekce…",
+    trustH: "Co se děje s tvými podklady",
+    trust1: "Kurz píše Claude od Anthropicu",
+    trust1s: "Z tvých podkladů udělá lekce a otázky.",
+    trust2: "Žádná AI se z tvých souborů neučí",
+    trust2s: "Anthropic data poslaná přes API k tréninku nepoužívá.",
+    trust3: "Kurz je jen tvůj",
+    trust3s: "Není veřejný a nikdo z ostatních uživatelů ho nevidí.",
+    trust4: "Smazání v Nastavení",
+    trust4s: "Smaž účet a zmizí s ním podklady i kurz.",
+    trustGo: "Rozumím",
+    errbad_formats: "Vyber aspoň jeden typ otázek.",
     iapPending: "Čeká se na schválení. Plán začne, jakmile ho někdo schválí.",
     iapManage: "Spravovat předplatné",
     iapAppleNote: "Účtuje Apple. Změnit nebo zrušit ho můžeš v Nastavení > Apple ID > Předplatné.",
@@ -821,9 +908,6 @@ D.en = {
     waitReady: "Your course is ready!",
     waitReadySub: "You can start now.",
     waitStart: "Start the course",
-    waitFailed: "Something got stuck",
-    waitFailedSub: "We got an alert and will fix it. Write to us, or try again with other files.",
-    waitFailedNew: "Try again", waitFailedOut: "Sign out",
     waitS1: "Files received",
     waitS2: "Reading slides",
     waitS3: "Building lessons",
@@ -908,6 +992,7 @@ D.en = {
     saveTitle: "Save your progress",
     saveSub: "A free account keeps your lesson and your plan, on any device.",
     saveGo: "Save my progress",
+    saveEmail: "Continue with email",
     saveTo: "Save to {email}",
     saveHave: "{email} already has an account. Type its password to keep this lesson.",
     loginCode: "Sign in with an email code",
@@ -942,7 +1027,7 @@ D.en = {
     mapMoreGo: "Unlock with Plus or Max",
     restBuildingSub: "It takes a few minutes. The lessons will appear by themselves.",
     restReady: "Your whole course is ready!",
-    restFailed: "The rest of the course didn't build. We will take a look.",
+    restFailed: "We're still preparing the rest of the course. It will show up here by itself.",
     privTitle: "Privacy",
     privVersion: "Version 2026-11-18.",
     privH1: "What we store",
@@ -983,9 +1068,9 @@ D.en = {
     termsH1: "What you buy",
     termsP1: "A subscription to online courses that AI builds from the materials you upload: lessons, flashcards, quizzes and a study plan up to your test. The courses are for your personal use only. The first lesson of every subject is free to try, and every account gets 100 free slides once for whole courses.",
     termsH2: "Price and payment",
-    termsP2: "Plus costs {pro} a month or 999 Kč a year, and Max {max} a month or 2,490 Kč a year; these are final prices. You pay up front by card, Apple Pay or Google Pay through Stripe, and the subscription renews every month or year until you cancel. Yearly Plus has a 7-day free trial (once per account, up to 100 slides); if you don't cancel by then, you pay for the year. Cancel anytime in Settings; it runs to the end of the paid period. Moving to Max or to yearly billing charges the prorated difference now; moving from Max to Plus starts with the next period.",
+    termsP2: "Plus costs {pro} a month or 1,290 Kč a year, and Max {max} a month or 2,490 Kč a year; these are final prices. You pay up front by card, Apple Pay or Google Pay through Stripe, and the subscription renews every month or year until you cancel. Yearly Plus has a 7-day free trial (once per account, up to 100 slides); if you don't cancel by then, you pay for the year. Cancel anytime in Settings; it runs to the end of the paid period. Moving to Max or to yearly billing charges the prorated difference now; moving from Max to Plus starts with the next period.",
     termsH3: "Delivery",
-    termsP3: "Each plan has a number of slides for new courses: Plus 300 a month or 1,500 a year, Max 600 a month or 4,000 a year. Yearly slides can be used any time during the year. Unused slides don't carry over, and every course counts as at least 20 slides. To keep the service fair, every account has a limit on AI computing costs; once it is reached, new courses start building in the next period. After unlocking, the rest of a course is usually built within minutes, within 24 hours at the latest. Courses opened with the subscription stay open while it runs.",
+    termsP3: "Each plan has a number of slides for new courses: Plus 300 a month, Max 600 a month, on monthly and yearly billing alike. On yearly billing the slides renew every month. Unused slides don't carry over, and every course counts as at least 20 slides. To keep the service fair, every account has a limit on AI computing costs; once it is reached, new courses start building in the next period. After unlocking, the rest of a course is usually built within minutes, within 24 hours at the latest. Courses opened with the subscription stay open while it runs.",
     termsH4: "Withdrawal",
     termsP4: "The course is digital content delivered online. Before paying, you agree to delivery starting right away and acknowledge that this ends your right to withdraw within 14 days (Czech Civil Code § 1837(l)). If a course can't be built, we refund that month's payment.",
     termsH5: "Mistakes and complaints",
@@ -1028,9 +1113,11 @@ D.en = {
     fillQ: "Fill in the missing word",
     fillPh: "Type your answer",
     closeOk: "Accepted. Exact word:",
+    fillClose: "Close one — the exact answer is {a}",
     judging: "Checking…",
     matchQ: "Match the pairs",
     showAns: "Show answer",
+    tryMe: "Test me",
     cardNew: "new",
     cardRepeat: "repeat",
     newTip: "New",
@@ -1165,7 +1252,7 @@ D.en = {
     stTrialTodaySub: "7 days free, up to 100 slides",
     stTrialToday: "Today",
     stMonthSub: "{n} slides a month",
-    stYearSub: "{price} a year · {n} slides",
+    stYearSub: "{price} a year · {n} slides a month",
     stMonthly: "Monthly",
     stYearly: "Yearly",
     stPopular: "Most popular",
@@ -1187,6 +1274,19 @@ D.en = {
     friendPh: "Friend code",
     friendGo: "Use",
     friendSaved: "Friend code saved. It applies when you make your account.",
+    invH: "Send this course to a classmate",
+    invSub: "If it could help them too",
+    invShare: "Send the link",
+    invLater: "Not now",
+    invMenu: "Share course",
+    invText: "I'm studying with this Kvizoo course ({course}). Try it too:",
+    invCopied: "Link copied",
+    invFromH: "A course from a classmate",
+    invFromSub: "The same questions, your own progress.",
+    invStart: "Start",
+    invNo: "No, thanks",
+    invOwn: "This is your own course.",
+    errinvite_bad: "This link doesn't work. Ask for a new one.",
     friendBad: "This code doesn't work. Check it, or write to us.",
     friendFull: "This code has already been used. Write to us and we'll sort it out.",
     friendHave: "Your account already has a plan, so the code wasn't used.",
@@ -1296,6 +1396,7 @@ D.en = {
     setDate: "Test date",
     setGoal: "Daily goal",
     inARow: "in a row", doneOf: "{x} of {y} done", todayDone: "Today is done!", todayNot: "Study a little today.",
+    rdHow: "Readiness rises with answers right first time: fix your mistakes, then take levels to gold.",
     rdWhyFade: "{name}: {days} without review.", rdWhyLevels: "{x} of {y} levels done.", rdWhyFresh: "Everything you've learned is fresh.", rdWhyNone: "Finish your first level and the brain starts to fill.", exDays: "Days studied", exTime: "Time studied", rdLabel: "ready for the test", rdGoals: "Milestones", rdChLine: "{x}/{y} learned", rdNotStarted: "Not started yet", exDay0: "Exam today. Good luck!", exToday: "Today {a} of {b}", exGoalDone: "Daily goal done", exStreak: "Study streak", exLast7: "Last 7 days",
     setTutor: "Tutor",
     setRemind: "Reminders",
@@ -1371,6 +1472,16 @@ D.en = {
     notifyNote: "One message a day at {time}, only if you haven't studied yet that day. I stop after the exam.",
     notifyOn: "Reminders on. See you at {time}.",
     pushBody: "Today's lesson is waiting. A few minutes is enough.",
+    fc_empty: "This file is empty – upload it again, or pick another one.",
+    fc_type: "We can't read this kind of file – save it as a PDF and upload it again.",
+    fc_fake: "This file won't open – save it again as a PDF.",
+    fc_locked: "This file is locked with a password – upload a version without one.",
+    fc_scan: "This PDF is only pictures – we'll read it anyway, but a version with text will be more accurate.",
+    fc_short: "There isn't enough here for a course yet – add more slides or notes.",
+    buildSoon: "Ready in a moment",
+    waitPrep: "Still getting it ready",
+    waitPrepSub: "We're putting the finishing touches on it. It will show up here as soon as it's done – nothing for you to do.",
+    pushReady: "Your course is ready. You can start the first lesson.",
     mapStart: "Start",
     mapLesson: "Lesson {x} of {y}",
     mapGo: "Start lesson",
@@ -1379,7 +1490,6 @@ D.en = {
     legExam: "Exam",
     tgRow: "Target readiness",
     tgTitle: "How ready do you want to be?",
-    tgNote: "While you're below your target, we remind you more often.",
     tgSub: "Your goal: {g} %",
     tgCall: "{r} % ready. Your goal is {g} %.",
     tgMet: "You reached your goal of {g} %.",
@@ -1394,6 +1504,8 @@ D.en = {
     pushNoSupport: "This browser can't do reminders. On an iPhone, add Kvizoo to your home screen first (Share → Add to Home Screen).",
     pushDenied: "Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address).",
     remindOffDone: "Reminders off.", remindStop: "Turn off reminders",
+    // energy and Plus benefits (levels on demand step 2, 2026-12-06)
+    enTitle: "Energy", enOf: "{n} of {max}", enNext: "Next +1", enFullIn: "Full", enIn: "in {t}", enMin: "{m} min", enHm: "{h} h {m} min", enFullNow: "Your energy is full.", enPlusRow: "Unlimited with Plus", enPlusSub: "Study without waiting", enUnlimited: "Unlimited energy", enUnlimitedSub: "With your plan, energy never runs out.", enOutTitle: "You're out of energy", enOutSub: "Next +1 {t}.", enOutLose: "If you quit, this lesson's progress isn't saved.", enQuit: "Quit lesson", enLater: "I'll wait", plusSub: "Plus gives you unlimited energy. Learn without waiting.", plusB1: "Unlimited energy", plusB1s: "Whole levels in a row, whenever you want.", plusFree: "Free", plusFreeLine: "30 energy, +1 every 30 minutes.", plusRowLearn: "Lessons and practice", plusCmpH: "Go through the whole course at your pace", plusCmpExam: "{d} to your exam. Go through the whole course at your pace", quitTitle: "You're {p} % through this lesson", quitKeep: "Keep learning", plusSkip: "Skip", enPractice: "Practise for free", enPracticeSub: "Reviewing what you've learnt uses no energy.", welPlus: "You're Plus now", welMax: "You're Max now", welSub: "Unlimited energy", welGo: "Continue", erriap_late: "Apple took your payment. Your plan is switching on, which can take a minute. No need to pay again.",
     soon: "Soon",
     setVoice: "Voice tutor",
     setLook: "Appearance",
@@ -1423,6 +1535,29 @@ D.en = {
     schoolSearch: "Search for your school",
     school_ss: "High school",
     school_other: "Another school",
+    fmtQ: "How do you like to learn?",
+    fmt_mc: "Multiple choice",
+    fmt_tf: "True/false",
+    fmt_fill: "Fill in",
+    fmt_match: "Matching",
+    fmt_flashcard: "Flashcards",
+    fmtMin: "Keep at least one type on.",
+    setFormats: "Question types",
+    fmtAll: "All",
+    fmtSome: "{n} of 5",
+    dateLessons: "{lessons} to the exam → {k} a day",
+    dateCounting: "Counting lessons…",
+    trustH: "What happens to your files",
+    trust1: "Claude by Anthropic writes your course",
+    trust1s: "It turns your files into lessons and questions.",
+    trust2: "No AI trains on your files",
+    trust2s: "Anthropic doesn't train on data sent through its API.",
+    trust3: "Your course is yours alone",
+    trust3s: "It isn't public, and no other user can see it.",
+    trust4: "Delete it in Settings",
+    trust4s: "Delete your account and your files and course go with it.",
+    trustGo: "Got it",
+    errbad_formats: "Pick at least one question type.",
     iapPending: "Waiting for approval. The plan starts once it's approved.",
     iapManage: "Manage subscription",
     iapAppleNote: "Billed by Apple. Change or cancel it in Settings > Apple ID > Subscriptions.",

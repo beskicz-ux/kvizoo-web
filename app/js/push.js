@@ -29,6 +29,7 @@ export function saveText(tutorName) {
       rq.onsuccess = () => {
         const tx = rq.result.transaction("kv", "readwrite");
         tx.objectStore("kv").put({ title: tutorName || t("brand"), body: t("pushBody"), lang: lang() }, "text");
+        tx.objectStore("kv").put({ title: tutorName || t("brand"), body: t("pushReady"), lang: lang() }, "ready"); // the course-ready push (sw.js)
         tx.oncomplete = () => { rq.result.close(); res(true); }; tx.onerror = () => res(false);
       };
       rq.onerror = () => res(false);

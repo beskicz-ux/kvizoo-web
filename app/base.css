@@ -70,7 +70,7 @@ b,strong{font-weight:800}
 .stat-chip.streak{color:var(--hare)} .stat-chip.streak.lit{color:var(--orange)} .stat-chip.cards{color:var(--purple)} .stat-chip.exam{color:var(--red)}
 .stat-chip.open{background:var(--fill); border-color:var(--line)}
 @media (hover:hover){ .stat-chip:hover{background:var(--fill)} }
-.stat-chip:active{background:var(--fill)}
+.stat-chip:is(:active,.tap){background:var(--fill)}
 .back{display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:0 var(--s2) 0 0; border:0; background:none; color:var(--wolf); font-weight:800; font-size:15px; text-transform:uppercase; letter-spacing:.05em}
 .back svg{width:22px; height:22px}
 
@@ -81,7 +81,7 @@ b,strong{font-weight:800}
 .nav a span{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
 .nav a.on{background:var(--blue-soft); border-color:#84d8ff}
 @media (prefers-color-scheme:dark){ .nav a.on{border-color:var(--blue-lip)} }
-.nav a:active svg{transform:scale(.9)}
+.nav a:is(:active,.tap) svg{transform:scale(.9)}
 body.focus .nav{display:none}
 
 /* =====================================================================
@@ -92,7 +92,7 @@ body.focus .nav{display:none}
   border:0; border-radius:var(--r); background:var(--c); color:var(--t); box-shadow:0 4px 0 var(--lip);
   font-weight:800; font-size:15px; letter-spacing:.06em; text-transform:uppercase; text-align:center; line-height:1.15;
   transition:transform .08s, box-shadow .08s, filter .15s}
-.btn:active{transform:translateY(4px); box-shadow:0 0 0 var(--lip)}
+.btn:is(:active,.tap){transform:translateY(4px); box-shadow:0 0 0 var(--lip)}
 @media (hover:hover){ .btn:hover{filter:brightness(1.05)} }
 .btn svg{width:20px; height:20px; flex:none}
 .btn.block{width:100%} .btn.big{min-height:54px; font-size:16px}
@@ -110,7 +110,7 @@ body.focus .nav{display:none}
 .link{display:inline-flex; align-items:center; min-height:44px; border:0; background:none; padding:0; color:var(--blue-ink); font-weight:800}
 .icon-btn{width:44px; height:44px; border-radius:var(--r-sm); border:2px solid var(--line); background:var(--bg); color:var(--wolf); display:grid; place-items:center; box-shadow:0 2px 0 var(--line)}
 .icon-btn svg{width:20px; height:20px}
-.icon-btn:active{transform:translateY(2px); box-shadow:none}
+.icon-btn:is(:active,.tap){transform:translateY(2px); box-shadow:none}
 
 /* =====================================================================
    4 · CARDS, LISTS
@@ -125,12 +125,12 @@ body.focus .nav{display:none}
 .sec-title h2{font-size:21px}
 .hit{display:flex; flex-direction:column; gap:2px; padding:var(--s4); border:2px solid var(--line); border-radius:var(--r); background:var(--card); box-shadow:0 2px 0 var(--line); margin-bottom:var(--s3); color:var(--ink)}
 .hit b{color:var(--ink-strong)} .hit span{font-size:15px; color:var(--wolf)}
-.hit:active{transform:translateY(2px); box-shadow:none}
+.hit:is(:active,.tap){transform:translateY(2px); box-shadow:none}
 
 /* the practice hub list: a card per activity, picture on the right */
 .tiles{display:flex; flex-direction:column; gap:var(--s3)}
 .tile{display:flex; align-items:center; gap:var(--s4); min-height:88px; padding:var(--s3) var(--s4); border:2px solid var(--line); border-radius:var(--r); background:var(--card); box-shadow:0 4px 0 var(--line); color:var(--ink)}
-.tile:active{transform:translateY(4px); box-shadow:none}
+.tile:is(:active,.tap){transform:translateY(4px); box-shadow:none}
 .tile .t{flex:1; min-width:0}
 .tile b{display:block; font-size:19px; color:var(--ink-strong); line-height:1.2}
 .tile span{display:block; font-size:15px; color:var(--wolf)}
@@ -163,7 +163,7 @@ body.focus .nav{display:none}
 .unit-head b{display:block; font-size:20px; line-height:1.2}
 .unit-head .gb{display:flex; align-items:center; gap:8px; flex:none; min-height:48px; padding:0 14px; border:2px solid rgba(255,255,255,.4); border-radius:var(--r-sm); color:#fff; font-weight:800; font-size:14px; text-transform:uppercase; letter-spacing:.06em; box-shadow:0 3px 0 rgba(0,0,0,.12)}
 .unit-head .gb svg{width:24px; height:24px}
-.unit-head .gb:active{transform:translateY(3px); box-shadow:none}
+.unit-head .gb:is(:active,.tap){transform:translateY(3px); box-shadow:none}
 @media (max-width:420px){ .unit-head .gb span{display:none} .unit-head .gb{padding:0 12px} }
 .unit.u1{--uc:var(--green); --ul:var(--green-lip)} .unit.u2{--uc:#ce82ff; --ul:#a568cc} .unit.u3{--uc:#00cd9c; --ul:#00a47d}
 .unit.u4{--uc:#ff9600; --ul:#e58700} .unit.u5{--uc:#1cb0f6; --ul:#1899d6} .unit.u6{--uc:#ff4b4b; --ul:#ea2b2b}
@@ -173,7 +173,7 @@ body.focus .nav{display:none}
 .pnode{position:relative; transform:translateX(var(--dx, 0)); display:flex; flex-direction:column; align-items:center}
 .pnode > button{position:relative; width:80px; height:72px; border-radius:50%; border:0; color:#fff; box-shadow:0 8px 0 var(--ul); display:grid; place-items:center; transition:transform .08s, box-shadow .08s;
   background:linear-gradient(118deg, transparent 0 34%, rgba(255,255,255,.26) 34% 50%, transparent 50%), radial-gradient(120% 90% at 50% 15%, rgba(255,255,255,.18), transparent 60%), var(--uc)}
-.pnode > button:active{transform:translateY(8px); box-shadow:0 0 0 var(--ul)}
+.pnode > button:is(:active,.tap){transform:translateY(8px); box-shadow:0 0 0 var(--ul)}
 .pnode > button > svg{width:36px; height:36px; filter:drop-shadow(0 2px 0 rgba(0,0,0,.12))}
 .pnode > button b{font-size:20px; font-weight:900}
 .pnode.fresh > button{background:linear-gradient(118deg, transparent 0 34%, rgba(255,255,255,.35) 34% 50%, transparent 50%), var(--line); box-shadow:0 8px 0 #c4c4c4; color:var(--hare)}
@@ -321,7 +321,7 @@ body.focus .nav{display:none}
 .opts{display:flex; flex-direction:column; gap:var(--s3)}
 .opt{display:flex; gap:var(--s3); align-items:center; width:100%; min-height:58px; padding:var(--s3) var(--s4); text-align:left;
   border:2px solid var(--line); border-radius:var(--r); background:var(--bg); color:var(--ink-strong); box-shadow:0 4px 0 var(--line); font-size:17px; font-weight:700; line-height:1.35; transition:transform .08s, box-shadow .08s}
-.opt:active{transform:translateY(4px); box-shadow:none}
+.opt:is(:active,.tap){transform:translateY(4px); box-shadow:none}
 .opt .k{flex:none; width:32px; height:32px; border-radius:10px; border:2px solid var(--line); display:grid; place-items:center; font-size:15px; font-weight:800; color:var(--hare)}
 .opt.sel,.opt.picked{background:var(--blue-soft); border-color:#84d8ff; box-shadow:0 4px 0 #84d8ff; color:var(--blue-ink)}
 .opt.sel .k,.opt.picked .k{border-color:#84d8ff; color:var(--blue-ink)}
@@ -344,13 +344,16 @@ body.focus .nav{display:none}
 .feedback{position:fixed; left:0; right:0; bottom:0; z-index:40; padding:var(--s4) max(var(--gutter), env(safe-area-inset-left)) calc(var(--s4) + env(safe-area-inset-bottom)); animation:up .14s var(--ease)}
 .feedback .in{max-width:640px; margin:0 auto}
 .feedback.good{background:var(--green-soft)} .feedback.badf{background:var(--red-soft)}
-.feedback h3{display:flex; align-items:center; gap:var(--s3); font-size:22px}
-.feedback h3 .ok-ico{width:44px; height:44px; border-radius:50%; background:#fff; display:grid; place-items:center; flex:none}
-.feedback h3 .ok-ico svg{width:26px; height:26px}
+/* Like Duolingo's verdict bar (Marek, 2026-12-06: the big circle sat on the button): a small icon inline with the title, the
+   answer and the why under it, then the button with the same --s4 of air above it in every bar (right, wrong, close). */
+.feedback h3{display:flex; align-items:center; gap:var(--s2); font-size:20px; line-height:1.25}
+.feedback h3 .ok-ico{width:30px; height:30px; border-radius:50%; background:#fff; display:grid; place-items:center; flex:none}
+.feedback h3 .ok-ico svg{width:18px; height:18px}
+.feedback .in > .row{margin-top:var(--s4)}
 .feedback.good h3{color:var(--green-ink)} .feedback.badf h3{color:var(--red-ink)}
 .feedback.good .ok-ico{color:var(--green)} .feedback.badf .ok-ico{color:var(--red)}
 .feedback .ans{font-weight:800; color:var(--red-ink); margin-top:var(--s2)}
-.feedback .md{font-size:15px; color:var(--ink-strong); max-height:30vh; overflow:auto; margin:var(--s2) 0 var(--s4)}
+.feedback .md{font-size:15px; color:var(--ink-strong); max-height:30vh; overflow:auto; margin:var(--s2) 0 0}
 .feedback .btn.ok{--c:var(--green); --lip:var(--green-lip)} .feedback .btn.bad{--c:var(--red); --lip:var(--red-lip)}
 @keyframes up{from{transform:translateY(100%)}}
 
@@ -492,7 +495,7 @@ body.locked .nav{display:none}
 .lock #pinHint{min-height:1.45em; color:var(--red-ink); font-weight:800}
 .pad{display:grid; grid-template-columns:repeat(3, 76px); gap:var(--s3); margin-top:var(--s2)}
 .pad button{width:76px; height:68px; border-radius:var(--r); border:2px solid var(--line); background:var(--bg); color:var(--ink-strong); font-size:26px; font-weight:800; box-shadow:0 4px 0 var(--line)}
-.pad button:active{transform:translateY(4px); box-shadow:none}
+.pad button:is(:active,.tap){transform:translateY(4px); box-shadow:none}
 .pad button[data-del]{border:0; box-shadow:none; color:var(--wolf); font-size:22px}
 
 /* =====================================================================
@@ -503,7 +506,7 @@ body.locked .nav{display:none}
 .tutor-hero h2{font-size:22px}
 .tutor-status{font-size:14px; color:var(--wolf); min-height:1.3em; font-weight:700}
 .voice-btn{width:88px; height:88px; margin-top:var(--s2); border-radius:50%; border:0; background:var(--blue); color:#fff; display:grid; place-items:center; box-shadow:0 6px 0 var(--blue-lip)}
-.voice-btn:active{transform:translateY(6px); box-shadow:none}
+.voice-btn:is(:active,.tap){transform:translateY(6px); box-shadow:none}
 .voice-btn svg{width:36px; height:36px}
 .voice-btn.live{background:var(--red); box-shadow:0 6px 0 var(--red-lip); animation:pulse 1.4s infinite}
 .tutor-hero.compact{flex-direction:row; flex-wrap:wrap; justify-content:center; gap:var(--s3)}
@@ -539,7 +542,7 @@ body.tutor .app{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .send.ready{background:var(--green); border-color:var(--green-lip); color:#fff}
 .voice-mini{color:var(--blue)}
 .voice-mini.live{background:var(--red); border-color:var(--red-lip); color:#fff; animation:pulse 1.4s infinite}
-.send:active,.voice-mini:active,.attach:active{transform:scale(.92)}
+.send:is(:active,.tap),.voice-mini:is(:active,.tap),.attach:is(:active,.tap){transform:scale(.92)}
 .att-preview{display:flex; align-items:center; gap:var(--s3); padding:var(--s2); border-radius:var(--r-sm); border:2px solid var(--line); background:var(--fill)}
 .att-preview img{width:52px; height:52px; object-fit:cover; border-radius:10px; flex:none}
 .att-preview .att-ico{width:52px; height:52px; border-radius:10px; display:grid; place-items:center; background:var(--bg); flex:none}
@@ -558,7 +561,7 @@ body.tutor .app{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .fab{position:fixed; right:max(var(--gutter), env(safe-area-inset-right)); bottom:calc(110px + env(safe-area-inset-bottom)); z-index:26; width:60px; height:60px; padding:0; border-radius:50%; border:2px solid var(--line); background:var(--bg); box-shadow:0 4px 0 var(--line); display:grid; place-items:center}
 .fab .ham{width:44px; height:44px}
 .fab span{display:none}
-.fab:active{transform:translateY(4px); box-shadow:none}
+.fab:is(:active,.tap){transform:translateY(4px); box-shadow:none}
 .drawer-bg{position:fixed; inset:0; z-index:58; background:rgba(0,0,0,.45); animation:fadein .2s ease}
 @keyframes fadein{from{opacity:0}}
 .drawer{position:fixed; z-index:60; left:0; right:0; bottom:0; height:min(88vh, 780px); display:flex; flex-direction:column; background:var(--bg); border-radius:20px 20px 0 0; padding-bottom:env(safe-area-inset-bottom); animation:up .26s var(--ease)}
@@ -728,13 +731,13 @@ details.card summary::-webkit-details-marker{display:none}
 .to-bottom{position:fixed; left:50%; bottom:calc(var(--tbar-h, 92px) + 14px + env(safe-area-inset-bottom)); z-index:21; width:48px; height:48px; margin-left:-24px; border-radius:50%; border:2px solid var(--line); background:var(--bg); color:var(--blue-ink); box-shadow:0 4px 0 var(--line), 0 6px 16px rgba(0,0,0,.12); display:grid; place-items:center; opacity:0; transform:translateY(10px) scale(.9); pointer-events:none; transition:opacity .18s, transform .18s}
 .to-bottom svg{width:24px; height:24px}
 .to-bottom.show{opacity:1; transform:none; pointer-events:auto}
-.to-bottom:active{transform:translateY(3px); box-shadow:0 1px 0 var(--line)}
+.to-bottom:is(:active,.tap){transform:translateY(3px); box-shadow:0 1px 0 var(--line)}
 @media (min-width:1000px){ .to-bottom{left:calc(50% + 48px)} }
 @media (min-width:1100px){ .to-bottom{left:calc(50% + 120px)} }
 .topbar .icon-btn{width:48px; height:48px} .topbar .icon-btn svg{width:28px; height:28px}
 
 /* zamčené/nezačaté lekce: čistě šedé, bez lesku */
-.pnode.fresh > button,.pnode.fresh > button:active{background:var(--line)!important}
+.pnode.fresh > button,.pnode.fresh > button:is(:active,.tap){background:var(--line)!important}
 .pnode.cur .label{margin-top:14px}
 /* aktuální lekce: jiskry */
 .pnode .zap{position:absolute; left:50%; top:-19px; width:120px; height:110px; margin-left:-60px; pointer-events:none; z-index:1; animation:zapspin 3.2s linear infinite}

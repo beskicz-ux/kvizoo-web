@@ -149,9 +149,16 @@ const at = (rx, s) => `${ground(rx)}<g transform="translate(0 6)">${s}</g>`;
 const star = (d = 9) => `M0-${d}l${d * .27} ${d * .73}L${d} 0l-${d * .73} ${d * .27}L0 ${d}l-${d * .27}-${d * .73}L-${d} 0l${d * .73}-${d * .27}z`;
 const wings = `<ellipse class="zwing" cx="-3" cy="-5" rx="4" ry="2.6" fill="#fff" opacity=".85"/><ellipse class="zwing" cx="3" cy="-5" rx="4" ry="2.6" fill="#fff" opacity=".85"/>`;
 
+const PBOOK = `<g transform="translate(82 159) scale(1.47)"><rect x="-22" y="-10" width="44" height="26" rx="4" class="zp1d"/><rect x="-19" y="-8" width="19" height="21" rx="2" fill="#fff"/><rect x="0" y="-8" width="19" height="21" rx="2" fill="#F1EEFF"/><path d="M-15-3h11M-15 2h11M-15 7h7M4-3h11M4 2h11" stroke="#C9C2F2" stroke-width="1.8" stroke-linecap="round"/><g class="zpage"><rect x="0" y="-8" width="19" height="21" rx="2" fill="#fff"/><path d="M4-3h11M4 2h11M4 7h7" stroke="#C9C2F2" stroke-width="1.8" stroke-linecap="round"/></g></g>`;
 const DRAW = {
-  penny: () => at(40, pennyRig({ body: `<g transform="translate(82 159) scale(1.47)"><rect x="-22" y="-10" width="44" height="26" rx="4" class="zp1d"/><rect x="-19" y="-8" width="19" height="21" rx="2" fill="#fff"/><rect x="0" y="-8" width="19" height="21" rx="2" fill="#F1EEFF"/><path d="M-15-3h11M-15 2h11M-15 7h7M4-3h11M4 2h11" stroke="#C9C2F2" stroke-width="1.8" stroke-linecap="round"/><g class="zpage"><rect x="0" y="-8" width="19" height="21" rx="2" fill="#fff"/><path d="M4-3h11M4 2h11M4 7h7" stroke="#C9C2F2" stroke-width="1.8" stroke-linecap="round"/></g></g>` })
+  penny: () => at(40, pennyRig({ body: PBOOK })
     + `<g transform="translate(160 40)"><g class="zidea" opacity="0"><path d="${star(13)}" style="fill:var(--ch6)"/><path d="${star(5)}" transform="translate(16 -12)" fill="#fff"/></g></g>`),
+  // Penny's two app moments (Marek, 2026-12-06): building the course (she reads, each page turned sends a card onto the
+  // pile beside her) and lesson done (a spinning jump with both paws up, confetti, a happy dance). Same rig as the map.
+  pennyBuild: () => at(40, pennyRig({ inR: `<path d="M131 151L162 84" stroke="color-mix(in srgb, var(--ch2) 70%, #3a1a08)" stroke-width="7" stroke-linecap="round"/><g transform="translate(162 84) rotate(-66.2)"><rect x="-9" y="-18" width="18" height="36" rx="4" fill="#5B6472"/><rect x="-9" y="-18" width="6" height="36" rx="3" fill="#8A93A3"/></g>` })
+    + [0, 1, 2].map(i => `<g class="zblk" opacity="0"><rect x="-13" y="-6.5" width="26" height="13" rx="3" style="fill:var(--ch${[1, 4, 3][i]})"/><rect x="-13" y="-6.5" width="26" height="4" rx="2" fill="#fff" opacity=".25"/><circle cx="-6" cy="-8" r="2.6" style="fill:var(--ch${[1, 4, 3][i]})"/><circle cx="6" cy="-8" r="2.6" style="fill:var(--ch${[1, 4, 3][i]})"/></g>`).join("")
+    + `<g class="zspk" opacity="0"><path d="${star(7)}" style="fill:var(--ch2)"/><path d="${star(3.5)}" transform="translate(9 -7)" fill="#fff"/></g>`),
+  pennyDone: () => `<g class="zcfs">${Array.from({ length: 24 }, (_, i) => `<rect class="zcf" x="-3.5" y="-2.2" width="7" height="4.4" rx="1.2" opacity="0" style="fill:var(--ch${[1, 2, 3, 4, 5][i % 5]})"/>`).join("")}</g>` + at(40, pennyRig({})),
   // Penny's other scenes (the map shows a different one each time she comes back): a paper plane, bubbles, a flower
   pennyPlane: () => at(40, pennyRig({ inR: `<g class="zhp"><g transform="translate(158 128) rotate(-24) scale(2.2)"><path d="M10 0L-9-7l4 7z" fill="color-mix(in srgb, var(--ch4) 22%, #fff)"/><path d="M10 0L-9 7l4-7z" fill="color-mix(in srgb, var(--ch4) 55%, #fff)"/><path d="M9 0H-5" stroke="var(--ch4)" stroke-width="1"/></g></g>` }) + `<g class="zplane" opacity="0"><g transform="scale(1.35)"><path d="M10 0L-9-7l4 7z" fill="color-mix(in srgb, var(--ch4) 22%, #fff)"/><path d="M10 0L-9 7l4-7z" fill="color-mix(in srgb, var(--ch4) 55%, #fff)"/><path d="M9 0H-5" stroke="var(--ch4)" stroke-width="1"/></g></g>`),
   pennyBubbles: () => at(40, pennyRig({ inR: `<path d="M134 150L148 118" stroke="#E8E4F8" stroke-width="4.5" stroke-linecap="round"/><circle cx="151" cy="108" r="10" fill="#fff" fill-opacity=".25" stroke="var(--ch5)" stroke-width="4.5"/><circle class="zrng" cx="151" cy="108" r=".5" opacity="0"/>` })
@@ -333,6 +340,9 @@ const PLANE = [[122, 112], [156, 92], [176, 58], [150, 28], [100, 22], [54, 38],
 // Penny's bubbles: from the wand's ring (BS), each drifts its own way; the third ends on her nose, the big one goes up
 const BS = [117, 95], BUB = [[40, -76, 6], [62, -48, 4.5], [-17, 9, 5], [24, -88, 0]];
 const bubAt = (v, i) => { const q = Math.min(1, v("b" + i)); return [BS[0] + BUB[i][0] * q + (i === 2 ? 34 * Math.sin(Math.PI * q) : 3 * Math.sin(q * 8 + i)), BS[1] + BUB[i][1] * q - (i === 2 ? 14 * Math.sin(Math.PI * q) : 0)]; };
+// Penny's building tower: blocks drop in on her right and stack up
+const blkAt = (i, d) => [158, 160 - 13 * (i + .5) - 120 * (1 - d)];
+const BLOW = [-64, -45, -27]; // the hammer's swing that lands on block 0, 1, 2
 const pennyCap = (R, v) => tr(R.q(".zcap"), `translate(0 ${f(v("cy"))}) rotate(${f(v("cr"))} 100 32)`);
 const ACT = {
   // Penny reads (her eyes run along the lines), turns a page with her paw, hears something (ears twitch, looks left,
@@ -362,6 +372,62 @@ const ACT = {
       tr(R.q(".zcap"), `translate(0 ${f(v("cy"))}) rotate(${f(v("cr"))} 100 32)`);
       const s = v("id"), st = R.q(".zidea"); tr(st, `scale(${f(Math.max(0, s))}) rotate(${f(-30 + s * 30 + 8 * Math.sin(t * 5))})`); op(st, s > .02 ? 1 : 0);
       const pg = v("pg"), p = R.q(".zpage"); tr(p, `scale(${f(1 - 2 * pg)} 1)`); op(p, pg < .97 ? 1 : 0);
+    },
+  },
+  // Building the course: a block drops in beside Penny (her eyes catch it), she winds up her hammer and knocks it into
+  // place, twice, sparks; three blocks make a little tower; she raises the hammer, proud; the tower clears, again.
+  pennyBuild: {
+    ...S(6.8, ({ to, hop, blink }) => {
+      const block = (t, i) => {
+        to(t, .45, { ["d" + i]: 1 }, "b"); to(t - .1, .2, { trk: 1, yaw: 16 }); to(t + .2, .08, { ear: -10 }, "o"); to(t + .28, .2, { ear: 0 });
+        [0, .42].forEach(o => {
+          const w = t + .5 + o;
+          to(w, .2, { ar: 10, lean: -3, sq: .04, lid: .35 }, "o"); to(w + .2, .09, { ar: BLOW[i], lean: 4, sq: -.03 }, "i");
+          to(w + .29, 0, { sb: i }); to(w + .29, .04, { sp: 1 }, "o"); to(w + .33, .14, { sp: 0 });
+          to(w + .29, .05, { ["k" + i]: 1 }, "o"); to(w + .34, .12, { ["k" + i]: 0 });
+        });
+        to(t + 1.3, .3, { ar: 0, lean: 0, sq: 0, lid: 0 }); to(t + 1.3, .3, { trk: 0, yaw: 0 });
+      };
+      block(.2, 0); blink(1.8); block(1.9, 1); block(3.6, 2);
+      to(5.25, 0, { hap: 1, bl: 1 }); to(5.2, .2, { ar: 16 }, "o"); hop(5.45, 10, .34); to(5.95, .3, { ar: 0 });
+      to(5.9, .4, { fd: 1 }); to(6.3, 0, { d0: 0, d1: 0, d2: 0, fd: 0 });
+      to(6.3, 0, { hap: 0 }); to(6.3, .3, { bl: 0 });
+    }),
+    g: geo("penny"),
+    tgt(v) { for (let i = 2; i >= 0; i--) { const d = v("d" + i); if (d > 0) return blkAt(i, d); } return null; },
+    fx(R, v) {
+      pennyCap(R, v);
+      R.qa(".zblk").forEach((e, i) => { const d = v("d" + i), k = v("k" + i), [x, y] = blkAt(i, d); tr(e, `translate(${f(x)} ${f(y + 6.5 * .18 * k)}) scale(${f(1 + .1 * k)} ${f(1 - .18 * k)})`); op(e, d > 0 ? 1 - v("fd") : 0); });
+      const sp = v("sp"), sb = Math.round(v("sb")), [sx, sy] = blkAt(sb, 1);
+      tr(R.q(".zspk"), `translate(${f(sx - 4)} ${f(sy - 9)}) scale(${f(.4 + .9 * sp)}) rotate(${f(sp * 40)})`); op(R.q(".zspk"), sp);
+    },
+  },
+  // Lesson done: "oh!", a crouch, a spinning jump with both paws up (her cap flies), confetti; lands beaming, a happy
+  // dance tapping her feet and waving, a second little jump with one paw pumped, a blink, again.
+  pennyDone: {
+    ...S(5, ({ to, hop, blink, osc }) => {
+      to(.05, .12, { wide: 1, mo: 1 }, "o");
+      to(.3, .2, { al: 130, ar: 130 }, "o"); hop(.55, 30, .7);
+      to(.55, .3, { cy: -34, cr: -22 }, "o"); to(.85, .35, { cy: 0, cr: 0 }, "i"); to(1.2, .07, { cy: 2.5 }, "o"); to(1.27, .14, { cy: 0 });
+      to(.95, 3.3, { cf: 1 }, "l"); to(4.25, 0, { cf: 0 });
+      to(1.2, 0, { wide: 0, mo: 0, hap: 1, bl: 1 }); to(1.25, .3, { al: 0, ar: 0 });
+      osc("roll", 1.45, 1.1, 7, 2); osc("yaw", 1.45, 1.1, 22, 2); osc("al", 1.45, 1.1, 25, 2);
+      [0, 1, 2, 3].forEach(j => { const n = j % 2 ? "fr" : "fl"; to(1.47 + j * .27, .1, { [n]: 4 }, "o"); to(1.57 + j * .27, .12, { [n]: 0 }, "i"); });
+      to(2.75, .15, { ar: 120 }, "o"); hop(2.95, 14, .4); to(3.4, .3, { ar: 0 }); to(2.95, .2, { mo: 1 }, "o"); to(3.4, .2, { mo: 0 });
+      to(3.75, .5, { roll: 4, lean: 3 }); to(4.25, .5, { roll: 0, lean: 0 });
+      to(4.5, 0, { hap: 0 }); to(4.5, .3, { bl: 0 }); blink(4.7);
+    }),
+    g: geo("penny"),
+    fx(R, v) {
+      pennyCap(R, v);
+      const c = v("cf");
+      R.qa(".zcf").forEach((e, i) => {
+        // confetti rains from the top across the whole scene, as celebration screens do: each piece starts a little later,
+        // sways side to side and flutters (it flips as it turns, so its width swings through zero)
+        const h = n => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+        const q = cl((c * 3.3 - h(1) * 1.1) / (1.9 + .5 * h(3)), 0, 1), x0 = 8 + h(2) * 184, x = x0 + 9 * Math.sin(q * 7 + i), y = -10 + 196 * q;
+        tr(e, `translate(${f(x)} ${f(y)}) rotate(${f(i * 53 + q * (i % 2 ? 260 : -260))}) scale(${f(Math.cos(q * 16 + i))} 1)`); op(e, q > 0 && q < 1 ? cl((1 - q) * 6, 0, 1) : 0);
+      });
     },
   },
   // Penny throws a paper plane: looks it over, breathes on it, aims, throws; it loops round the scene (her eyes follow
@@ -807,6 +873,54 @@ const ACT = {
   },
 };
 
+// Out of energy (Marek, 2026-12-06: "right in the first second, tired, falls to the ground, then just stays there
+// sleeping", in the feel of Duolingo's sleeping Duo), the same for every tutor: heavy eyes, a sway, the legs give out and
+// it slumps down heavy onto the ground, head tipped, a soft bounce; the eyes close into sleeping curves (and get a little
+// smaller, so the face doesn't look too big on the lying body) and it breathes slowly, z z z. The fall plays once
+// (0..hold), then only hold..dur loops: it never gets up again.
+export const TIRED = ["penny", "bear", "fox", "cat", "pig", "frog", "panda"];
+const ZZZ = `<g class="zzz" opacity="0" style="color:var(--muted)">${`<path d="M0 0h7l-7 8h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`.repeat(3)}</g>`;
+function tired(K) {
+  const G = geo(K), pen = K === "penny";
+  return {
+    hold: 1.45, g: G,
+    ...S(4.45, ({ to }) => {
+      // a quick wide yawn first, so it reads as tired (not fainted)
+      to(0, .14, { mo: 1, lid: 1, sq: -.08, pitch: -8, yaw: 10 }, "o"); to(.3, .12, { mo: 0, sq: 0, pitch: 4, lid: .7, ly: 2 }, "i");
+      to(.3, .2, { yaw: 16 }); to(.36, .16, { roll: 7, lean: -5 }); to(.52, .12, { roll: -4, lean: 4 });
+      // the slump: down onto the ground, the feet tuck under, the head tips over, the ears flop, Penny's cap slips
+      to(.6, .2, { sq: .22, y: 2, ftg: 1, tip: -8, roll: -6, lean: 0, pitch: 16, al: -12, ar: -42, lid: .9 }, "i");
+      to(.8, .1, { sq: .12, y: 0 }, "o"); to(.9, .16, { sq: .2, y: 2 }, "i"); to(1.06, .14, { sq: .18 });
+      to(.7, .5, { drp: 1 }, "b"); to(.8, .3, { cap: 1 }, "b");
+      to(.92, .25, { slp: 1, lid: 0 }); to(1.1, .35, { zz: 1 });
+      // asleep: holds, slow deep breaths with a little nod
+      const rest = { lid: 0, yaw: 16, pitch: 16, ly: 2, roll: -6, lean: 0, sq: .18, y: 2, ftg: 1, tip: -8, al: -12, ar: -42, slp: 1, zz: 1, drp: 1, cap: 1 };
+      to(1.45, 0, rest);
+      to(1.45, .75, { sq: .22, pitch: 19 }); to(2.2, .75, { sq: .15, pitch: 14 }); to(2.95, .75, { sq: .22, pitch: 19 }); to(3.7, .75, { sq: .18, pitch: 16 });
+      to(4.45, 0, rest);
+    }),
+    fx(R, v, t, c) {
+      // sleeping eyes: the happy arc turned over (a soft closed curve) in place of the open eye, a little smaller
+      const sl = cl(v("slp"), 0, 1), es = 1 - .22 * sl;
+      if (sl > .01) R.eyes.forEach((e, i) => {
+        const [ex, ey] = G.eyes[i], ay = K === "frog" ? ey + 13 : ey;
+        op(e.o, 1 - sl); op(e.h, sl); const fy = ey + (pen ? 4 : 1); tr(e.h, `translate(0 ${fy}) scale(1 -.8) translate(0 ${-fy})`); if (K === "panda") e.h.setAttribute("stroke", "#fff"); // on her black patches
+        e.g.setAttribute("transform", `${e.g.getAttribute("transform")} translate(${ex} ${ay}) scale(${f(es)}) translate(${-ex} ${-ay})`);
+      });
+      // the frog's eyes sit in bumps: they shrink with them
+      if (K === "frog") R.qa(".zfc > .zb").forEach(e => { const x = +e.getAttribute("cx"), y = +e.getAttribute("cy"); tr(e, `translate(${x} ${y + 13}) scale(${f(es)}) translate(${-x} ${-y - 13})`); }); // shrink towards the body, so they stay on it
+      R.ft.forEach(e => op(e, 1 - cl(v("ftg"), 0, 1))); // the feet tuck under
+      // the ears flop down and out, each round its own base
+      const dr = v("drp"); if (dr) for (const { e, u } of R.er) { const px = G.cx + u * (pen ? .7 : .62), py = G.ey + (pen ? 8 : 4); e.setAttribute("transform", `${e.getAttribute("transform")} rotate(${f(Math.sign(u) * (pen ? 12 : 26) * dr)} ${px} ${py})`); }
+      if (pen) tr(R.q(".zcap"), `translate(${f(-4 * v("cap"))} ${f(-2 * v("cap"))}) rotate(${f(-13 * v("cap"))} 100 40)`); // Penny's cap slips crooked (never over her eyes)
+      if (K === "frog") { const md = frogMouth(cl(v("mo"), 0, 1)); R.qa(".zfm").forEach(e => e.setAttribute("d", md)); }
+      const z = v("zz"), zg = R.q(".zzz"); op(zg, z);
+      [...zg.children].forEach((e, i) => { const p = (t * .67 + i / 3) % 1; tr(e, `translate(${f(c.X + 138 + 16 * p + 5 * Math.sin(p * 6))} ${f(c.Y + (pen ? 70 : 84) - 46 * p)}) scale(${f(.7 + .9 * p)})`); op(e, Math.sin(Math.PI * p)); });
+    },
+  };
+}
+for (const K of TIRED) { ACT[K + "Tired"] = tired(K); DRAW[K + "Tired"] = () => at(K === "penny" ? 40 : 42, (K === "penny" ? pennyRig({}) : pal(K)) + ZZZ); }
+
 // What each scene can cover while it plays (props and moves included), in its 200 x 180 box: [x0, y0, x1, y1]. The
 // map keeps this clear of every level. Measured from the poses: every part, every 0.05 s of the story (2026-12-04; the panda's bamboo counted only inside its clip; Penny's box covers all four of her scenes).
 const BOX = {
@@ -840,7 +954,8 @@ export const zooColour = (i, tutor) => `var(--ch${ZOO[zooCast(tutor, i + 1)[i]].
 const PENNY = ["penny", "pennyPlane", "pennyBubbles", "pennyPlant"];
 export const zooScene = (k, cls = "", n = 0) => {
   const d = k === "penny" ? PENNY[((n % PENNY.length) + PENNY.length) % PENNY.length] : k;
-  return `<svg class="zoo z-${d}${d !== k ? ` z-${k}` : ""} ${cls}" viewBox="0 0 200 180" aria-hidden="true" focusable="false">${(DRAW[d] || DRAW.penny)()}</svg>`;
+  const base = d.endsWith("Tired") ? ` z-${d.slice(0, -5)}` : ""; // the tutor's own colours
+  return `<svg class="zoo z-${d}${d !== k ? ` z-${k}` : ""}${base} ${cls}" viewBox="0 0 200 180" aria-hidden="true" focusable="false">${(DRAW[d] || DRAW.penny)()}</svg>`;
 };
 
 // Playing: one frame loop for every animal on screen. course.js starts an animal when it scrolls into view and stops it
@@ -849,21 +964,25 @@ export const zooScene = (k, cls = "", n = 0) => {
 const LIVE = new Map(), T0 = typeof performance !== "undefined" ? performance.now() : 0;
 let RAF = 0;
 const kind = svg => [...svg.classList].find(c => c.startsWith("z-") && ACT[c.slice(2)])?.slice(2);
-export function zooPose(svg, s) { const k = kind(svg); if (k) pose(svg, ACT[k], ((s % ACT[k].dur) + ACT[k].dur) % ACT[k].dur); }
+export function zooPose(svg, s) { const k = kind(svg); if (k) pose(svg, ACT[k], ACT[k].hold != null ? zooT(ACT[k], Math.max(0, s)) : ((s % ACT[k].dur) + ACT[k].dur) % ACT[k].dur); }
 export const zooDur = k => ACT[k]?.dur || 8;
 export function zooPlay(svg, phase = 0) {
   const k = svg && kind(svg);
   if (!k || LIVE.has(svg)) return;
-  LIVE.set(svg, { A: ACT[k], ph: phase });
+  // an act with a hold (the tired tutor) starts from its beginning the first time it plays, and only then: scrolled
+  // away and back, it is still asleep
+  LIVE.set(svg, { A: ACT[k], ph: ACT[k].hold != null ? (svg._t0 ??= T0 - performance.now()) : phase });
   if (!RAF) RAF = requestAnimationFrame(tick);
 }
 export function zooStop(svg) { LIVE.delete(svg); }
+// time in the act: loops, or for an act with a hold, its start once and then hold..dur round and round
+const zooT = (A, s) => A.hold != null && s > A.hold ? A.hold + (s - A.hold) % (A.dur - A.hold) : s % A.dur;
 function tick(now) {
   RAF = 0;
   for (const [svg, o] of LIVE) {
     if (!svg.isConnected) { LIVE.delete(svg); continue; }
     const ms = typeof globalThis.__zooT === "number" ? globalThis.__zooT : now - T0 + o.ph;
-    pose(svg, o.A, (ms / 1000) % o.A.dur);
+    pose(svg, o.A, zooT(o.A, ms / 1000));
   }
   if (LIVE.size) RAF = requestAnimationFrame(tick);
 }

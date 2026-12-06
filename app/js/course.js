@@ -1,19 +1,25 @@
 // The course itself: the map, notes, review, the profile with settings, the lesson players and sync.
-import { $, $$, view, esc, store, api, today, addDays, shuffle, pick, norm, fillMatch, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
+import { $, $$, view, esc, store, api, markBusy, today, addDays, shuffle, pick, norm, fillMatch, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
 import { levelFinished } from "./native.js";
-import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, studyTime, courseLang } from "./i18n.js";
+import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, dayFit, studyTime, courseLang } from "./i18n.js";
 import { ham, teacher } from "./art.js";
-import { zooCast, zooScene, zooBox, zooPlay, zooStop } from "./zoo.js";
+import { zooCast, zooScene, zooBox, zooPlay, zooStop, zooPose, TIRED } from "./zoo.js";
 import { mergeState, defaults, aheadOf } from "./merge.js";
 import { daysBetween } from "./forecast.js";
 import { viewVoice } from "./voice.js";
 import { widgetSync, widgetOnOpen, widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
 import { slideRef } from "./slides.js";
+import { formatsHtml, bindFormats, cleanFormats, allOn } from "./formats.js";
+import { cardTest } from "./cardtest.js";
+import { asFormat } from "./asformat.js";
+import { mapPosition } from "./mappos.js";
 import { skeleton, mix, chapterColour, TAB_ICONS, PRAC_ICONS, brainIcon, calIcon, doneIcon, timeIcon, GEAR, CHEV_DOWN, CHEV, CLOSE, NOTES_ICON, setIcon, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, LEVEL_ICONS, MAP_ICONS, TICK, levelIcon, langSheet, langName, sheet, applyTheme, yearWheel } from "./ui.js";
 import { phaseOf, iconFor, barTarget, phaseStart, stageText } from "./build.js";
 import { calHtml, bindCal, planHtml, carouselHtml, bindCarousel, startNewSubject } from "./app.js";
 import { iapAvailable, iapRestore, iapListen } from "./iap.js";
+import { inviteDue, lessonFinishedOn, shareLink, INVITE_SEEN } from "./invite.js";
+import { ENERGY, costOf, spend, energyView } from "./energy.js";
 import { pushSupported, pushState, askPush, current, sendSub, turnOff, saveText, remindTime, remindHour, isApp, appRemindSupported, appRemindState, appRemindOnNow, appRemindPlan, appRemindOn, appRemindOff } from "./push.js";
 
 const DAY = 86400000;
@@ -45,15 +51,17 @@ let APP_PLAN = false, APP_IAP = false;
 // App Store can't sell right now.
 const sells = () => true;
 let TAPPED = null; // the locked lesson the student tapped, so the store can name it
+let FMT = null; // this course's question types (pc_orders.formats via pc-api course), Settings → Question types
 let C = null, SLUG = null, STUDENT = null, S = defaults(), ITEM = {}, LESSON = {}, TOKEN = null;
 const lsKey = () => "progress." + SLUG;
 export function resetCourse() { C = null; SLUG = null; clearTimeout(restTimer); clearInterval(restTick); clearTimeout(levelTimer); }
 const SYNC = {
   timer: null, state: "ok",
   later() { clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1500); this.state = "saving"; },
-  async pull() {
+  // got: a progress_load already on its way (loadCourse starts it beside the course, one round trip instead of two)
+  async pull(got) {
     try {
-      const r = await api("progress_load", { session: TOKEN }), ahead = aheadOf(S, r.data);
+      const r = await (got || api("progress_load", { session: TOKEN })), ahead = aheadOf(S, r.data);
       S = mergeState(S, r.data); store.set(lsKey(), S); this.state = "ok";
       if (ahead) await this.push(); // this device has answers the server never got: send them now, not at the next answer
     } catch (e) { this.state = "offline"; }
@@ -93,10 +101,22 @@ function grade(id, g) {
   s.last = now; S.cards[id] = s; save();
   return s;
 }
-const mastered = it => it.type === "flashcard" ? (S.cards[it.id]?.reps || 0) >= 1 : !!S.q[it.id]?.ok;
+// A flashcard can also be answered as a test (cardtest.js, 2026-12-05): then it has a question's record too, and either one counts.
+// Any item can be played as a card or a question (cardtest.js; asformat.js for the student's question types): either record counts.
+const mastered = it => (S.cards[it.id]?.reps || 0) >= 1 || !!S.q[it.id]?.ok;
 const dueIds = () => Object.keys(S.cards).filter(id => ITEM[id] && S.cards[id].due <= Date.now());
 const mistakeIds = () => Object.keys(S.q).filter(id => ITEM[id] && !S.q[id].ok);
-const lessonPct = l => l.items.length ? l.items.filter(mastered).length / l.items.length : (S.lessons[l.id] ? 1 : 0);
+// The items a lesson can show in the student's question types (asformat.js); an item none of them can show doesn't hold the
+// level back (2026-12-06). If none can, all of them count, as the player then shows them as they are.
+const fmtOpt = l => ({ cardTest: cardTestOf, yes: t("tfT"), no: t("tfF"), pool: l.items });
+const SHOWN = new Map(); // lesson id + types → its showable items (the map asks often; a course's items don't change once loaded)
+const showable = l => {
+  if (!FMT?.length || allOn(FMT)) return l.items;
+  const k = l.id + "|" + FMT.join() + "|" + l.items.length;
+  if (!SHOWN.has(k)) { const a = l.items.filter(it => FMT.includes(asFormat(it, FMT, fmtOpt(l)).type)); SHOWN.set(k, a.length ? a : l.items); }
+  return SHOWN.get(k);
+};
+const lessonPct = l => { const a = showable(l); return a.length ? a.filter(mastered).length / a.length : (S.lessons[l.id] ? 1 : 0); };
 // A finished level stays finished (Marek, 2026-12-03): later mistakes and time away lower readiness, never the map.
 const lessonDone = l => lessonPct(l) >= 1 || !!S.lessons["done:" + l.id] || !!S.lessons["gold:" + l.id];
 function keepDone() {
@@ -122,7 +142,9 @@ const pushWidget = () => { if (!C) return; widgetSync({ slug: SLUG, title: C.met
 // What a level is worth to readiness (Marek, 2026-12-05): the share of its questions right on the first try of their latest
 // round (exam rounds count too, so a slip there lowers it), up to 90 % for a finished level and 100 % once it is gold.
 // 100 % on every level = 90 % ready; every level gold = 100 %.
-const itemScore = it => it.type === "flashcard" ? ((S.cards[it.id]?.reps || 0) >= 1 ? 1 : 0) : S.q[it.id] ? ((S.q[it.id].f ?? S.q[it.id].ok) ? 1 : 0) : 0;
+// A flashcard counts by whichever came last: its test (first try, as a question) or its self-rating.
+const qScore = q => q ? ((q.f ?? q.ok) ? 1 : 0) : 0;
+const itemScore = it => S.q[it.id] && (S.q[it.id].last || 0) >= (S.cards[it.id]?.last || 0) ? qScore(S.q[it.id]) : ((S.cards[it.id]?.reps || 0) >= 1 ? 1 : 0);
 const lessonWorth = l => (l.items.length ? l.items.reduce((a, it) => a + itemScore(it), 0) / l.items.length : (S.lessons[l.id] ? 1 : 0)) * (S.lessons["gold:" + l.id] ? 1 : .9);
 const lessonReady = l => { const last = lastReview(l); return Math.round(lessonWorth(l) * (last ? Math.pow(.5, Math.max(0, Date.now() - last) / (7 * DAY)) : 0) * 100); };
 const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? Math.round(ls.reduce((a, l) => a + lessonReady(l), 0) / ls.length) : 0; };
@@ -259,7 +281,8 @@ export async function storeInfo(slug) {
   return { tutor: curTutor(), exam: examDate(), left: daysToExam(), done: free.filter(lessonDone).length, free: free.length,
     locked: ls.length - free.length, tapped: tap,
     units: C.units.map((u, ci) => ({ ci, title: u.title, n: u.lessons.filter(l => l.locked).length, titles: u.lessons.filter(l => l.locked).map(l => l.title) })).filter(u => u.n),
-    pages: coursePages(ls) + (C.meta?.morePages || 0) }; // with the slides a free start has not read yet
+    pages: coursePages(ls) + (C.meta?.morePages || 0), // with the slides a free start has not read yet
+    levels: !!C.meta?.levels, todo: ls.filter(l => !lessonDone(l)).length }; // a course of levels: the benefits screen comes before prices
 }
 // Slide pages the whole course covers, from each lesson's page ranges (locked stubs carry them too). 0 if the course has none.
 function coursePages(ls) {
@@ -290,21 +313,26 @@ async function loadCourse(slug) {
   if (sess.slug !== slug) throw Object.assign(new Error("no_session"), { status: 401 });
   TOKEN = sess.token;
   if (C && SLUG === slug) return;
-  const [r, voice, st] = await Promise.all([api("course", { session: TOKEN }), api("voice_status", { session: TOKEN }).catch(() => null), isApp() ? api("status", { session: TOKEN }).catch(() => null) : null]);
+  // Everything that only needs the session goes out at once (2026-12-06: the course, then the progress, then StoreKit one
+  // after another took ~1.4 s at pc-api's median speed; now it is the course and its file, ~0.8 s).
+  const prog = api("progress_load", { session: TOKEN }); prog.catch(() => { });
+  const [r, voice, st, iap] = await Promise.all([api("course", { session: TOKEN }), api("voice_status", { session: TOKEN }).catch(() => null),
+    isApp() ? api("status", { session: TOKEN }).catch(() => null) : null, isApp() ? iapAvailable().catch(() => false) : false]);
   APP_PLAN = !!st?.pro?.active;
-  APP_IAP = isApp() && await iapAvailable();
-  if (APP_IAP) iapListen(() => TOKEN, pro => { if (pro?.active && !ACCESS.paid) resetCourse(); });
+  APP_IAP = isApp() && iap;
+  if (APP_IAP) iapListen(() => TOKEN, pro => { planWelcome(pro); if (pro?.active && !ACCESS.paid) resetCourse(); });
+  if (st?.pro) setTimeout(() => planWelcome(st.pro)); // after this load's own screen is on
   const cr = await fetch(r.url);
   if (!cr.ok) throw new Error("server");
-  C = await cr.json(); SLUG = slug; STUDENT = r.student; ACCESS = r.access || { paid: true, building: false, status: "ready" };
+  C = await cr.json(); SLUG = slug; STUDENT = r.student; FMT = cleanFormats(r.formats); ACCESS = r.access || { paid: true, building: false, status: "ready" };
   for (const l of allLessons()) l.items ||= [];
   if (voice) C.meta.voice = voice.enabled;
   if (isApp()) C.meta.voice = false; // no voice tutor in the iPhone app (dropped 2026-11-11; no microphone permission there)
-  ITEM = {}; LESSON = {};
+  ITEM = {}; LESSON = {}; CARDTESTS.clear();
   for (const l of allLessons()) { LESSON[l.id] = l; for (const it of l.items) { it._l = l.id; ITEM[it.id] = it; } }
   TAGS = lessonTags();
   S = Object.assign(defaults(), store.get(lsKey(), {}));
-  await SYNC.pull();
+  await SYNC.pull(prog);
   appRemindPlan(remindPlan());
 }
 export async function courseRoute(parts, nav, render) {
@@ -320,12 +348,13 @@ export async function courseRoute(parts, nav, render) {
     return;
   }
   ctx = { nav, render, slug };
+  if (enOn() && EN_TOKEN !== TOKEN && ["lesson", "test", "gold", "endless"].includes(sub)) await enLoad(); // a round opened by its address
   pushWidget();
   const ghost = sheetMove(sub);
   setTabs(slug, sub);
   // A guest is asked to save the course on every course page they open (the first one at once), not inside a round.
   if (isGuest() && !["lesson", "test", "gold", "review", "endless"].includes(sub)) setTimeout(() => { if (!document.querySelector(".session-top")) guestAsk(); }, 400);
-  if (!sub) return viewMap();
+  if (!sub) { viewMap(); return inviteAfter(); }
   if (sub === "notes") return viewNotes(arg);
   if (sub === "practice") return viewPractice();
   if (sub === "progress") return viewProfile();
@@ -406,10 +435,12 @@ function setTabs(slug, sub) {
 function moreMenu(anchor, hover) {
   const old = $(".more-pop"); if (old) { old.remove(); return; }
   const items = `<a class="mm-row" href="#/s/${SLUG}/settings" data-m="set"><b>${t("settings")}</b></a>
+    ${isGuest() ? "" : `<button class="mm-row" data-m="share"><b>${t("invMenu")}</b></button>`}
     <button class="mm-row" data-m="contact"><b>${t("footContact")}</b></button>
     <button class="mm-row" data-m="out"><b>${t("setLogout")}</b></button>`;
   const wire = (root, close) => {
     root.querySelector('[data-m="set"]').addEventListener("click", () => close());
+    const share = root.querySelector('[data-m="share"]'); if (share) share.onclick = () => { close(); inviteSheet("menu"); };
     root.querySelector('[data-m="contact"]').onclick = () => { close(); contactUs(); };
     root.querySelector('[data-m="out"]').onclick = () => { close(); logOut(); };
   };
@@ -431,6 +462,38 @@ function moreMenu(anchor, hover) {
 // Contact us and the one-time question after the first finished lesson: a short message that reaches Marek through pc-api
 // (it becomes an alert the cloud worker shows, and GitHub emails him). No mail app needed, no address in the page (2026-11-13).
 function contactUs() { feedbackForm("contact"); }
+// "Send this course to a classmate" (2026-12-05): one calm sheet. via "day2": once, after the first lesson of the second
+// study day (web/js/invite.js inviteDue), when Continue has brought the student back to the map; via "menu": the More
+// menu's "Share course", any time. The friend gets their own copy of the course (pc-api invite_join), never these files.
+let INVITE_NEXT = false;
+function inviteAfter() {
+  if (!INVITE_NEXT) return;
+  INVITE_NEXT = false;
+  const at = location.hash, t0 = Date.now();
+  // after anything else the map opens with (a sheet of its own) has been closed; given up if the student moved on
+  const wait = () => { if (location.hash !== at) return; if ($("#sh") || $(".more-pop")) return Date.now() - t0 < 20000 && setTimeout(wait, 600); inviteSheet("day2"); };
+  setTimeout(wait, 700);
+}
+async function inviteSheet(via) {
+  let r;
+  try { r = await api("invite", { session: TOKEN, event: "shown", via }); }
+  catch (e) { if (via === "menu") toast(errText(e.code)); return; } // the day-2 sheet comes again after a later lesson
+  if (via === "day2") { S.seen[INVITE_SEEN] = 1; save(); SYNC.push(); }
+  const s = sheet(`<div class="inv-ic" aria-hidden="true">${INV_ICON}</div><h2 class="sh-h">${t("invH")}</h2><p class="sh-p">${t("invSub")}</p>
+    <button class="btn-p" id="invGo">${t("invShare")}</button><button class="btn-t inv-no" id="invNo">${t("invLater")}</button>`);
+  const go = s.el.querySelector("#invGo");
+  go.onclick = async () => {
+    go.disabled = true;
+    const how = await shareLink({ url: r.url, title: t("invH"), text: t("invText", { course: C.meta.subject || C.meta.title }) });
+    go.disabled = false;
+    if (!how) return;
+    if (how === "copy") toast(t("invCopied"));
+    api("invite", { session: TOKEN, event: "shared", via: how }).catch(() => { });
+    s.close();
+  };
+  s.el.querySelector("#invNo").onclick = () => s.close();
+}
+const INV_ICON = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>`;
 // A page of its own (Marek, 2026-11-13): a message and an optional screenshot. "lesson" = the one-time question after a finished lesson.
 let FB_WHERE = "contact";
 function feedbackForm(where) { FB_WHERE = where; ctx.nav(`#/s/${SLUG}/contact`); }
@@ -484,7 +547,7 @@ function topbar() {
   const left = daysToExam(), r = readiness(), title = C.meta.subject || C.meta.title || "";
   return `<header class="tb"><button class="subj" title="${esc(title)}">${courseSq(SLUG, title || "P")}<b>${esc(shortSubj(title))}</b></button>
     <div class="mets"><a class="met ready${studiedToday() ? "" : " todo"}${r >= 100 ? " gold" : ""}" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "ready"}" aria-label="${t("readinessTitle")}: ${r} %">${brainIcon(r)}<span>${r}</span></a>
-    ${left == null ? "" : `<a class="met" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "exam"}" aria-label="${esc(daysTxt(Math.max(0, left)))} ${t("toExam")}">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${Math.max(0, left)}</span></a>`}</div></header>`;
+    ${enOn() ? enMet() : left == null ? "" : `<a class="met" href="#/s/${SLUG}/${HOVER.matches ? "progress" : "exam"}" aria-label="${esc(daysTxt(Math.max(0, left)))} ${t("toExam")}">${calIcon(new Date(examDate() + "T12:00").getDate())}<span>${Math.max(0, left)}</span></a>`}</div></header>`;
 }
 // The subject switcher: every course of the account, the current one ticked, and + New subject.
 // The account's list is fetched when the top bar is drawn and kept, so the sheet opens complete (no row popping in later);
@@ -512,7 +575,7 @@ function bindTopbar() {
   // With a mouse, the subject button, the readiness ring and the countdown each open a little card on hover (like
   // Duolingo's streak card). Clicking the ring or the countdown still opens Progress.
   if (HOVER.matches) $$(".tb").forEach(tb => {
-    const [ready, exam] = tb.querySelectorAll(".met");
+    const [ready, exam] = tb.querySelectorAll(".met:not(.en)");
     [[tb.querySelector(".subj"), "subj"], [ready, "ready"], [exam, "exam"]].forEach(([el, kind]) => {
       if (!el) return;
       el.onmouseenter = () => { clearTimeout(popT); popT = setTimeout(() => popOpen(el, kind), POP ? 0 : 90); };
@@ -521,6 +584,7 @@ function bindTopbar() {
     });
   });
   subjRows = rows;
+  $$(".met.en").forEach(b => b.onclick = enSheet);
 }
 let subjRows = () => "";
 // The subject rows work the same in the sheet (phone) and the drop-down (mouse): pick one to switch, + to start a new one.
@@ -541,8 +605,8 @@ function wireSubjects(root, close) {
     if (x.dataset.slug === SLUG) return close();
     x.disabled = true;
     try {
-      await SYNC.push();
-      const r = await api("switch_course", { session: TOKEN, slug: x.dataset.slug });
+      // this subject's progress is saved beside the switch, not before it (one round trip less)
+      const [, r] = await Promise.all([SYNC.push(), api("switch_course", { session: TOKEN, slug: x.dataset.slug })]);
       store.set("session", { token: r.session, slug: r.student.slug }); TOKEN = r.session; close(); resetCourse();
       ctx.nav(r.course ? "#/s/" + r.student.slug : "#/wait");
     } catch (e) { x.disabled = false; toast(errText(e.code)); }
@@ -585,7 +649,7 @@ function popHtml(kind) {
     return `<i class="dy${cls}" style="--i:${j}"><small>${esc(wd(d))}</small><span>${k === left ? FLAG : k === 0 && doneToday ? CHECK : ""}</span></i>`;
   }).join("");
   return `<div class="hc-top"><div class="cal" aria-hidden="true"><i class="tr-ring"></i><i class="tr-ring r2"></i><div class="tr-pg"><b data-to="${left}">${left}</b></div></div>
-      <div class="hc-t"><b>${esc(daysTxt(left))} ${t("toExam")}</b><p>${esc(fmtDay(ex))}</p></div></div>
+      <div class="hc-t"><b>${esc(daysTxt(left))} ${t("toExam")}</b><p>${dayFit(ex)}</p></div></div>
     <div class="road"><div class="dys" style="--n:${idx.length}">${stops}</div>
       <p>${doneToday ? t("todayDone") : t("todayNot")}${streak ? ` · <b>${esc(daysTxt(streak))}</b> ${t("inARow")}` : ""}</p></div>`;
 }
@@ -673,12 +737,10 @@ function nodes(cut = null) {
   // "You are here" is the first unfinished level after the furthest finished one, and a finished level is never drawn
   // locked. Anna (2026-12-02) opened lessons 3-5 from Today's tasks with lesson 2 half done: the map put her back on
   // lesson 2 and greyed every finished level after it, so it looked like the app had thrown her back to the start.
-  // An earlier level she skipped stays open (plain colour, no tutor) so she can still go back to it.
-  let last = -1; out.forEach((n, i) => { if (n.done) last = i; });
-  let cur = out.findIndex((n, i) => i > last && !n.done);
-  if (cur < 0) cur = out.findIndex(n => !n.done);
-  out.forEach((n, i) => { n.cur = i === cur && !n.locked && !n.pending; n.next = cur >= 0 && i > cur && !n.done; });
-  return { list: out, cur };
+  // An earlier level she skipped stays open (plain colour, no tutor) so she can still go back to it. Once she reaches
+  // the end, the map stays there instead of jumping back to a skipped level (Anna, 2026-12-06; mappos.js).
+  const { cur, focus } = mapPosition(out);
+  return { list: out, cur, focus };
 }
 const MAPMAX = 590; // widest the map gets; wider screens get the side panel instead of empty map
 // Top-down like a book: chapter divider, its levels, the next chapter, and the exam goal at the end.
@@ -701,14 +763,14 @@ const EXAM_FLAG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.
 function examLine() {
   const left = daysToExam();
   if (left == null) return "";
-  if (left < 0) return t("examPast");
-  if (left === 0) return t("examToday");
-  return `${fmtDay(examDate())} · ${left < 14 ? inDays(left) : inWeeks(Math.round(left / 7))}`;
+  if (left < 0) return esc(t("examPast"));
+  if (left === 0) return esc(t("examToday"));
+  return `${dayFit(examDate())} · ${esc(left < 14 ? inDays(left) : inWeeks(Math.round(left / 7)))}`; // HTML
 }
 // The first course page after the app opens builds itself (app.css "opening"); later visits just show it.
 let OPENING = true;
 function viewMap() {
-  const cut = mapCut(), { list, cur } = nodes(cut), locked = lockedCount();
+  const cut = mapCut(), { list, cur, focus } = nodes(cut), locked = lockedCount();
   const units = C.units.filter((u, ui) => onMap(cut, ui, 0));
   document.body.classList.add("map-page");
   TAPPED = null; // the store names the lesson tapped since the map was last shown
@@ -749,7 +811,7 @@ function viewMap() {
       const ps = (n.kind === "test" ? u.title : t("mapLesson", { x: ++lj, y: nLessons })) + (rp == null ? "" : ` · ${rp} %`) + (n.kind === "test" || !TAGS?.[n.l.id] ? "" : ` · ${TAGS[n.l.id]}`);
       out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}" data-pt="${esc(pt)}" data-ps="${esc(ps)}">
         ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.pending && !n.next ? "pending" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
-      if (n.cur) { curPt = pts.length - 1; curY = ny; }
+      if (k === focus) { curPt = pts.length - 1; curY = ny; } // where the map opens: the level ahead, or the exam once the end is reached
       y += STEPY + big; k++;
     });
     // The map zoo (Marek, 2026-12-03, replaces the single tutor beside "Start"): one animal per chapter, on the spot of its
@@ -777,7 +839,7 @@ function viewMap() {
   const endless = all && !lockedCount() && !allLessons().some(l => l.pending);
   // Grey until the last level before it is done, then purple; gold once every level on the map is gold (Marek, 2026-12-04).
   const allGold = endless && list.every(n => n.gold);
-  out += `<div class="exam ${near ? "near" : "far"}${endless ? " open" : ""}${allGold ? " gold" : ""}" style="top:${EXAMY}px;left:${CX}px" data-x="${CX}" data-y="${EXAMY}" data-pt="${esc(endless ? t("endlessTitle") : t("exam"))}" data-ps="${esc(t("endlessSub"))}"><div class="eb"><button class="c" data-endless data-state="${endless ? "open" : "next"}" aria-label="${esc(t("exam") + (endless ? " · " + t("endlessTitle") : ""))}">${EXAM_CUP}</button></div><b>${t("exam")}</b><small>${esc(examLine())}</small></div>`;
+  out += `<div class="exam ${near ? "near" : "far"}${endless ? " open" : ""}${allGold ? " gold" : ""}" style="top:${EXAMY}px;left:${CX}px" data-x="${CX}" data-y="${EXAMY}" data-pt="${esc(endless ? t("endlessTitle") : t("exam"))}" data-ps="${esc(t("endlessSub"))}"><div class="eb"><button class="c" data-endless data-state="${endless ? "open" : "next"}" aria-label="${esc(t("exam") + (endless ? " · " + t("endlessTitle") : ""))}">${EXAM_CUP}</button></div><b>${t("exam")}</b><small>${examLine()}</small></div>`;
   mw.style.height = total + "px"; mw.style.width = W + "px"; mw.innerHTML = out;
   watchZoo(mw);
   if (OPENING) {
@@ -810,10 +872,11 @@ function viewMap() {
     chTop.forEach(([top], i) => { if (top + 20 <= line) ui = i; });
     head(ui, tick);
   };
-  head(cur >= 0 ? list[cur].ui : units.length - 1);
+  head(focus >= 0 ? list[focus].ui : units.length - 1);
   window.onscroll = onScroll;
   $$("[data-lesson],[data-test],[data-endless]", mw).forEach(b => b.onclick = () => {
     const st = b.dataset.state;
+    if (enEmpty() && (st === "open" || st === "gold")) return enOut(); // at 0 a tap says so straight away, no card first
     if (b.dataset.endless != null) return mapPop(mw, b, st === "next" ? t("endlessLocked") : "");
     if (st === "paywall") { TAPPED = b.dataset.lesson ?? null; return ACCESS.paid ? toast(t(ACCESS.status === "failed" ? "restFailed" : "restBuilding")) : sells() ? ctx.nav("#/unlock") : toast(t("lockedApp")); }
     if (st === "pending") { if (b.dataset.lesson) levelOpen(b.dataset.lesson); watchLevels(); return mapPop(mw, b, t("levelBuilding")); } // levels built on demand: not written yet
@@ -825,7 +888,7 @@ function viewMap() {
   document.addEventListener("pointerdown", MAPPOP_OFF = e => { if (!e.target.closest(".npop, .n .c, .exam .c")) $(".npop")?.remove(); }, true);
   requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(false); });
   if (locked && ACCESS.building) watchRest();
-  if (C.meta?.levels) { const c = list[cur]; if (c?.kind === "lesson" && c.l.pending) levelOpen(c.l.id); watchLevels(); }
+  if (C.meta?.levels) { const c = list[cur]; if (c?.kind === "lesson" && c.l.pending) levelOpen(c.l.id); watchLevels(); enLoad(); }
 }
 // The zoo moves only while it is on screen (zoo.js poses each animal every frame; off screen that would still cost
 // battery on an iPhone), and stands still under Reduce Motion. A grey one (chapter not open yet) never moves (Marek, 2026-12-03).
@@ -896,16 +959,22 @@ function mapPop(mw, b, lockMsg, gold = false) {
   haptic("select");
   pop.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
+// Today's tasks: due cards, up to three unfinished levels, a mixed quiz. Next to the map from 1200px (sidePanel); on a phone
+// or a narrow tablet the Progress tab shows the same card, since the side panel isn't there (Anna, 2026-12-06: "on the
+// tablet there was a box with everything I should do today; I don't see it on the phone").
+function todayCard() {
+  const due = dueIds().length, seen = Object.keys(S.cards).length + Object.keys(S.q).length, tasks = [];
+  if (due) tasks.push([`#/s/${SLUG}/review/due`, HUB.cards, t("taskCards")]);
+  openLessons().filter(l => !lessonDone(l)).slice(0, 3).forEach(l => tasks.push([`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, HUB.book, t("taskLearn", { name: l.title })]));
+  if (seen) tasks.push([`#/s/${SLUG}/review/mix`, HUB.bolt, t("taskMix")]);
+  return tasks.length ? `<div class="sc"><div class="sc-h"><b>${t("todayTasks")}</b></div>${tasks.map(([href, icon, label]) => `<a class="task" href="${href}"><span class="ico">${icon}</span><b>${esc(label)}</b></a>`).join("")}</div>` : "";
+}
 // Free start: the card that sells the rest, or says the rest is being written.
 // Wide screens only (CSS hides it below 1200px): today's tasks, readiness, the tutor. No streak: readiness and the countdown replace it.
 function sidePanel(locked, page = "map") {
-  const r = readiness(), left = daysToExam(), due = dueIds().length, seen = Object.keys(S.cards).length + Object.keys(S.q).length;
+  const r = readiness(), left = daysToExam();
   const ls = openLessons(), done = ls.filter(lessonDone).length;
-  const tasks = [];
-  if (due) tasks.push([`#/s/${SLUG}/review/due`, HUB.cards, t("taskCards")]);
-  ls.filter(l => !lessonDone(l)).slice(0, 3).forEach(l => tasks.push([`#/s/${SLUG}/lesson/${encodeURIComponent(l.id)}`, HUB.book, t("taskLearn", { name: l.title })]));
-  if (seen) tasks.push([`#/s/${SLUG}/review/mix`, HUB.bolt, t("taskMix")]);
-  const taskCard = tasks.length ? `<div class="sc"><div class="sc-h"><b>${t("todayTasks")}</b></div>${tasks.map(([href, icon, label]) => `<a class="task" href="${href}"><span class="ico">${icon}</span><b>${esc(label)}</b></a>`).join("")}</div>` : "";
+  const taskCard = todayCard();
   const readyCard = `<a class="sc sc-ready${studiedToday() ? "" : " todo"}" href="#/s/${SLUG}/progress">${brainIcon(r, 64)}<div><b>${r} %</b><span>${t("readinessTitle")} · ${esc(t("doneOf", { x: done, y: ls.length }))}</span></div>${left == null ? "" : `<div class="sc-exam">${calIcon(new Date(examDate() + "T12:00").getDate())}<div><b>${esc(daysTxt(Math.max(0, left)))}</b><span>${t("toExam")}</span></div></div>`}</a>`;
   const cards = { map: [taskCard, readyCard], practice: [readyCard, taskCard], progress: [taskCard] }[page] || [taskCard, readyCard];
   return `<aside class="side"><div class="side-tb">${topbar()}</div>
@@ -914,10 +983,11 @@ function sidePanel(locked, page = "map") {
 }
 // The unlock card's own padlock (Marek, 2026-11-17: no coin, it read as a second button). The shackle is its own
 // group so the card can lift it open on hover.
-const UL_LOCK = `<svg viewBox="0 0 40 40" aria-hidden="true"><g class="ul-sh"><path d="M13 23v-9.5a7 7 0 0 1 14 0V23" fill="none" stroke="#FFE9A8" stroke-width="4.5" stroke-linecap="round"/></g><rect x="7" y="18.5" width="26" height="19" rx="6" fill="#E0A410"/><rect x="7" y="16.5" width="26" height="19" rx="6" fill="#FFC531"/><circle cx="20" cy="24.5" r="2.8" fill="#7A4F00"/><path d="M20 25.5V30" stroke="#7A4F00" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 function unlockCard(locked) {
   if (!locked) return "";
-  if (!ACCESS.paid) return !sells() ? "" : `<a class="pc-unlock" href="#/unlock"><i class="ul-bubs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i><i class="ul-ic">${UL_LOCK}</i><div><b>${t("unlockCard")}</b><span>${t("unlockCardSub").replace("%", locked)}</span></div><i class="ul-go">${CHEV}</i></a>`;
+  // The "Unlock the whole course" banner is gone (Marek, 2026-12-06: "an old banner, not relevant any more"). Locked
+  // lessons still lead to the store when tapped; only the rest-being-written and failed notes of a bought course stay.
+  if (!ACCESS.paid) return "";
   if (ACCESS.status === "failed") return `<div class="pc-unlock off" role="status"><div><b>${t("restFailed")}</b></div></div>`;
   return `<div class="pc-unlock pc-rest" role="status">${restInner()}</div>`;
 }
@@ -983,6 +1053,114 @@ function watchRest(first = true) {
 // the map asks every 4 s and reloads once one is there. Progress stays: level ids don't change.
 let levelTimer = 0, levelSince = 0;
 const levelNoOf = id => +(/^L(\d+)$/.exec(id || "")?.[1] || 0);
+
+/* ---------- energy (levels on demand step 2, Marek 2026-12-06; pc-api energy / energy_use, energy.js) ----------
+   A free student in a course made of levels has a tank of 25 kept on the server: every answer in a lesson, gold round,
+   chapter test or the exam round costs 2 (a missed one asked again: nothing), +1 every 30 minutes, tank of 30 (energy.js). Practice and the very
+   first lesson cost nothing. The app keeps a copy to draw the top bar and to stop a lesson at 0 without waiting for the
+   network; the server's answer always replaces it. Plus, Max, a paid course and every course not made of levels: unlimited
+   (and a course not made of levels keeps the exam countdown in the top bar: nothing changes while PC_LEVELS is off). */
+let EN = null, ENT = null, EN_TOKEN = null, enSeq = 0; // EN: the server's last view; ENT: the tank { energy, at } behind it
+const enOn = () => !!C?.meta?.levels;
+const enLimited = () => enOn() && EN_TOKEN === TOKEN && !!EN && !EN.unlimited;
+function enSet(v) {
+  EN = v; EN_TOKEN = TOKEN;
+  ENT = v && !v.unlimited ? { energy: v.energy, at: v.nextAt ? v.nextAt - ENERGY.refillMs : Date.now() } : null;
+  enPaint();
+}
+const enNow = () => ENT ? energyView(ENT) : EN;
+// The first lesson is free (it has no way out), but only in the account's first course: pc-api's firstFree (Marek, 2026-12-06).
+// A server from before it sends no flag: free as before.
+const enFirstFree = () => EN_TOKEN !== TOKEN || EN?.firstFree !== false;
+const noneDone = () => enFirstFree() && !Object.keys(S.lessons).some(k => !k.includes(":"));
+const enEmpty = () => enLimited() && enNow().energy <= 0 && !noneDone();
+async function enLoad() { if (!enOn()) return; try { enSet(await api("energy", { session: TOKEN })); } catch (e) { /* offline: the last copy stands */ } }
+// One answer: spent here at once, then on the server; only the latest reply counts (answers come faster than replies).
+function enUse(ok, run, retry = false) {
+  if (!ENT) return;
+  ENT = spend(ENT, costOf({ ok, run, retry })); enPaint();
+  const my = ++enSeq;
+  api("energy_use", { session: TOKEN, ok, run, retry }).then(v => { if (v && my === enSeq) enSet(v); }).catch(() => { });
+}
+// The bolt: rounder than Duolingo's, leaning into a soft drop, in the one accent colour.
+const BOLT = `<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.6 5.6 13a.9.9 0 0 0 .73 1.43h4.37l-1.36 6.2c-.2.92.98 1.45 1.53.69l7.6-10.4a.9.9 0 0 0-.73-1.43h-4.37l1.36-6.2c.2-.92-.98-1.45-1.53-.69Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+const enLabel = v => !v ? "" : v.unlimited ? "∞" : String(v.energy);
+function enMet() {
+  const v = enLimited() || EN?.unlimited ? enNow() : null;
+  return `<button class="met en${v && !v.unlimited && v.energy <= 0 ? " empty" : ""}" type="button" aria-label="${esc(t("enTitle"))}${v ? ": " + enLabel(v) : ""}">${BOLT}<span>${enLabel(v)}</span></button>`;
+}
+function enPaint() { const v0 = enNow(); $$(".ses-en b").forEach(b => { b.textContent = enLabel(v0); }); $$(".met.en").forEach(b => { const v = enNow(); b.querySelector("span").textContent = enLabel(v); b.classList.toggle("empty", !!v && !v.unlimited && v.energy <= 0); }); }
+// The tutor sleeps only in the out-of-energy sheet, never on the map (Marek, 2026-12-06).
+// The tutor asleep, for the out sheet: falls once, then sleeps; under Reduce Motion it is simply lying asleep.
+function enTiredArt() {
+  const me = curTutor();
+  return TIRED.includes(me) ? `<div class="en-art">${zooScene(me + "Tired")}</div>` : "";
+}
+function enTiredPlay(root) { const s = $(".en-art svg", root); if (s) calm() ? zooPose(s, 2) : zooPlay(s); }
+// "in 12 min", "in 6 h 30 min": rounded up to the minute
+function enIn(at) {
+  const m = Math.max(1, Math.ceil((at - Date.now()) / 60e3)), h = Math.floor(m / 60);
+  return t("enIn", { t: h ? t("enHm", { h, m: m % 60 }) : t("enMin", { m }) });
+}
+// The tank as one calm bar of 25, the energy left in the accent.
+const enGauge = v => `<div class="en-g" role="img" aria-label="${esc(t("enOf", { n: v.energy, max: v.cap }))}"><div class="en-gh">${BOLT}<b>${v.energy}</b><small>/ ${v.cap}</small></div><div class="en-bar"><i style="width:${Math.round(100 * v.energy / v.cap)}%"></i></div></div>`;
+// Tapping the bolt: how much is left, when the next +1 and a full tank come, and Unlimited with Plus.
+// Plus means no limit: the row shows the infinity loop the Plus page draws (Marek, 2026-12-06), not the bolt again.
+const INF = `<svg class="inf" viewBox="0 0 44 24" aria-hidden="true"><path d="M22 12C18 6 14 4 10.5 4a8 8 0 0 0 0 16C14 20 18 18 22 12s8-8 11.5-8a8 8 0 0 1 0 16C30 20 26 18 22 12z"/></svg>`;
+function enSheet() {
+  const v = enNow();
+  if (!v) return;
+  if (v.unlimited) return sheet(`<div class="en-sh"><div class="en-inf">${BOLT}<b>∞</b></div><h2 class="sh-h">${t("enUnlimited")}</h2><p class="en-sub">${t("enUnlimitedSub")}</p></div>`);
+  const s = sheet(`<div class="en-sh">${enGauge(v)}<h2 class="sh-h">${t("enTitle")}</h2>
+    ${v.nextAt ? `<div class="sgrp"><div class="srow static"><b>${t("enNext")}</b><span class="sv">${esc(enIn(v.nextAt))}</span></div><div class="srow static"><b>${t("enFullIn")}</b><span class="sv">${esc(enIn(v.fullAt))}</span></div></div>` : `<p class="en-sub">${t("enFullNow")}</p>`}
+    <button class="en-plus" id="enPlus" type="button"><i>${INF}</i><span><b>${t("enPlusRow")}</b><small>${t("enPlusSub")}</small></span>${CHEV}</button></div>`);
+  $("#enPlus", s.el).onclick = () => { s.close(); ctx.nav("#/plus"); };
+}
+// Step 3 hook (iOS only, NOT built): a rewarded ad's "+5" row goes here, and pc-api gets an energy_ad action (energy.js AD).
+const enAdRow = () => "";
+// Out of energy. On the map (st null): a lesson can't start until the next +1. In a lesson: the next question doesn't come;
+// Plus, or quit, and quitting loses this lesson's answers (they are only kept when the lesson ends, see answered).
+function enOut(st = null) {
+  const v = enNow();
+  let picked = false;
+  const quit = () => { if (st) { clearCheer(); st.buf = null; ctx.nav(st.back); } };
+  const s = sheet(`<div class="en-sh en-out">${enTiredArt() || enGauge(v)}<h2 class="sh-h">${t("enOutTitle")}</h2><p class="en-sub">${esc(t("enOutSub", { t: enIn(v.nextAt || Date.now()) }))}</p>
+    ${st ? `<p class="en-lose">${t("enOutLose")}</p>` : `<button class="en-plus en-free" id="enPrac" type="button"><i>${ic.check}</i><span><b>${t("enPractice")}</b><small>${t("enPracticeSub")}</small></span>${CHEV}</button>`}
+    <button class="btn-p" id="enPlus" type="button">${t("enPlusRow")}</button>${enAdRow()}
+    <button class="btn-t en-quit" id="enQuit" type="button">${t(st ? "enQuit" : "enLater")}</button></div>`, { onClose: () => { if (!picked) quit(); } });
+  $("#enPlus", s.el).onclick = () => { picked = true; s.close(); if (st) st.buf = null; ctx.nav("#/plus"); };
+  $("#enQuit", s.el).onclick = () => s.close();
+  enTiredPlay(s.el);
+  // the free way on (Practice costs no energy), before Plus: top apps put the free option in the limit sheet too
+  const pr = $("#enPrac", s.el); if (pr) pr.onclick = () => { picked = true; s.close(); ctx.nav(`#/s/${SLUG}/practice`); };
+}
+// Five right in a row: "+1" rises from the lesson's energy count (a small moment, not a full screen).
+function enPop() {
+  const el = $(".ses-en"); if (!el) return;
+  el.insertAdjacentHTML("beforeend", `<i class="en-pop" aria-hidden="true">+${ENERGY.comboGain}</i>`);
+  el.classList.add("got");
+  setTimeout(() => { const i = el.querySelector(".en-pop"); if (i) i.outerHTML = ""; el.classList.remove("got"); }, 1400);
+}
+// Quitting a round that costs energy loses its answers, so ask first, like Duolingo ("only 1 minute to go"): keep learning
+// is the big button, quitting the small red one. After quitting, the Plus benefits (once per 30 min, like the store).
+function quitAsk(st) {
+  const pct = Math.round(100 * (st.total - st.queue.length) / Math.max(1, st.total));
+  const s = sheet(`<div class="en-sh quit-sh">${tutorArt(curTutor(), "quit-art", "sad")}<h2 class="sh-h">${esc(t("quitTitle", { p: pct }))}</h2><p class="en-sub">${t("enOutLose")}</p>
+    <button class="btn-p" id="qKeep" type="button">${t("quitKeep")}</button><button class="btn-t quit-go" id="qGo" type="button">${t("enQuit")}</button></div>`);
+  $("#qKeep", s.el).onclick = () => s.close();
+  $("#qGo", s.el).onclick = () => {
+    s.close(); clearCheer(); st.buf = null; SYNC.push();
+    let seen = 0; try { seen = Number(sessionStorage.getItem("plusSeen")) || 0; } catch { }
+    ctx.nav(Date.now() - seen > 30 * 60e3 ? "#/plus" : st.back);
+  };
+}
+// Before a lesson, gold round, test or the exam round starts: at 0 the map stays and says so.
+function enGate() {
+  if (!enEmpty()) return false;
+  if (!location.hash.match(/^#\/s\/[^/]+$/)) ctx.nav("#/s/" + SLUG);
+  setTimeout(() => enOut(), 60);
+  return true;
+}
 function levelOpen(id) {
   const no = levelNoOf(id);
   if (!C?.meta?.levels || !no) return;
@@ -1050,8 +1228,9 @@ function startLesson(id) {
   if (l && !l.locked) levelOpen(id);
   if (l?.pending) { toast(t("levelBuilding")); return ctx.nav("#/s/" + SLUG); }
   if (!l || l.locked) return ctx.nav(l && !ACCESS.paid && sells() ? "#/unlock" : "#/s/" + SLUG);
-  const todo = l.items.filter(it => !mastered(it));
-  const pool = todo.length ? todo : l.items;
+  if (enGate()) return;
+  const can = showable(l), todo = can.filter(it => !mastered(it));
+  const pool = todo.length ? todo : can;
   const own = pool.slice(0, ROUND - 2), back = reviewPicks(l, 2);
   const items = [...own]; back.forEach((it, i) => items.splice(Math.min(items.length, 2 + i * 3), 0, it));
   runSession({ title: l.title, items, lesson: l, notes: notesFor(l, own), back: "#/s/" + SLUG });
@@ -1081,6 +1260,7 @@ function startTest(ui) {
   if (!u || u.lessons.some(l => l.locked || l.pending)) return ctx.nav("#/s/" + SLUG);
   const items = shuffle(u.lessons.flatMap(l => l.items)).slice(0, 12);
   if (!items.length) return ctx.nav("#/s/" + SLUG);
+  if (enGate()) return;
   runSession({ title: `${t("testTitle")}: ${u.title}`, items, test: u.id || ui, back: "#/s/" + SLUG });
 }
 // Gold (like Duolingo's Legendary): a finished level, every question once, no tips. 90 % on first tries turns it gold.
@@ -1088,12 +1268,14 @@ const GOLD_AT = 90;
 function startGold(id) {
   const l = LESSON[id];
   if (!l || l.locked || !l.items.length) return ctx.nav("#/s/" + SLUG);
+  if (enGate()) return;
   runSession({ title: l.title, items: shuffle(l.items), gold: l, back: "#/s/" + SLUG });
 }
 // The endless level at the end of the map: a round of questions drawn at random from the whole course.
 function startEndless() {
   const { list } = nodes(mapCut()), pool = openLessons().flatMap(l => l.items);
   if (!pool.length || !list.length || !list.every(n => n.done) || lockedCount() || allLessons().some(l => l.pending)) return ctx.nav("#/s/" + SLUG);
+  if (enGate()) return;
   runSession({ title: t("endlessTitle"), items: shuffle(pool).slice(0, ROUND), endless: true, back: "#/s/" + SLUG });
 }
 function startReview(kind) {
@@ -1103,30 +1285,55 @@ function startReview(kind) {
   runSession({ title: t("pracTitle"), items: shuffle(list).slice(0, ROUND * 2), back: `#/s/${SLUG}/practice` });
 }
 // A lesson while no lesson has been finished all the way yet (gold rounds, tests and practice don't count).
-const firstLesson = st => !!st.lesson && !Object.keys(S.lessons).some(k => !k.includes(":"));
+// Free and without an X only in the account's first course (enFirstFree); a later course's first lesson costs energy like any.
+const firstLesson = st => !!st.lesson && enFirstFree() && !Object.keys(S.lessons).some(k => !k.includes(":"));
 function sessionTop(st) {
   const done = st.total - st.queue.length;
   // The first lesson has no way out (Marek, 2026-12-02): it ends on the reward and the "Save your course" ask, not halfway.
   // There the bar takes the whole width (no empty slot where the X would be), Marek 2026-12-03.
   const x = firstLesson(st) ? "" : `<button class="x" id="quit" aria-label="${t("close")}">${ic.x}</button>`;
   // A head start (Marek, 2026-12-03): every round opens with the bar already 12 % full, so it feels quick to finish.
-  return `<div class="session-top${x ? "" : " nox"}">${x}<div class="bar"><i style="width:${12 + 88 * done / Math.max(1, st.total)}%"></i></div></div>`;
+  // A round that costs energy shows the tank at the right of the bar, like Duolingo's lesson, and the run of right answers on
+  // the bar from 3 on (×5 lights up with the full-screen streak). Marek's recordings, Dec 2026.
+  const en = st.en ? `<span class="ses-en" aria-label="${esc(t("enTitle"))}">${BOLT}<b>${enLabel(enNow())}</b></span>` : "";
+  // Like Duolingo's: during a run the whole bar takes the accent and "×4" rides above the end of the fill.
+  const w = 12 + 88 * done / Math.max(1, st.total), on = st.en && st.erun >= 3;
+  const combo = on ? `<em class="combo${st.erun % ENERGY.combo === 0 ? " hit" : ""}" style="left:${w}%">×${st.erun}</em>` : "";
+  return `<div class="session-top${x ? "" : " nox"}${en ? " has-en" : ""}">${x}<div class="bar${on ? " combo-on" : ""}"><i style="width:${w}%"></i>${combo}</div>${en}</div>`;
 }
 function runSession(cfg) {
   const st = { ...cfg, notes: cfg.notes || new Map(), queue: [...cfg.items], total: cfg.items.length, right: 0, answered: 0, ready0: readiness(),retried: new Map(), firstSeen: new Set(), firstN: 0, firstRight: 0, run: 0, miss: 0, started: Date.now(), tick: Date.now() };
+  // Energy: a lesson, gold round, test or the exam round costs it (not Practice, not the very first lesson). Its answers are
+  // kept only when it ends (buf), so quitting, by the X or at 0, loses that round's progress, as in Duolingo.
+  st.en = enLimited() && !!(cfg.lesson || cfg.test != null || cfg.gold || cfg.endless) && !firstLesson(st);
+  st.buf = st.en ? [] : null; st.erun = 0;
   slideLinks(cfg.items.map(it => slideRef(it.source))).catch(() => { }); // links ready before the first miss; the pictures load only when shown
   step(st);
 }
 function step(st) {
+  clearCheer();
   const now = Date.now(); doneToday().ms = (doneToday().ms || 0) + Math.min(120e3, now - st.tick); st.tick = now; // study time, capped per step
   window.onkeydown = null;
   window.scrollTo({ top: 0, behavior: "instant" });
   if (!st.queue.length) return finish(st);
+  if (st.en && enEmpty()) return enOut(st); // out of energy: the next question doesn't come
   const it = st.queue[0];
   st.fresh = !!st.lesson && !st.firstSeen.has(it.id) && !S.q[it.id] && !S.cards[it.id]; // the first time ever, in a lesson (not gold, tests or practice)
-  ({ flashcard: playCard, mc: playMc, tf: playTf, fill: playFill, match: playMatch })[it.type](st, it);
+  // Every round, chapter tests included, shows the item as one of the student's question types when it can be (asformat.js:
+  // no AI call, nothing rebuilt). Tests used to ask every type, but a one-lesson course is mostly its test (Marek, 2026-12-06:
+  // "the question type selector doesn't work"). A definition card is always a test (Anna, 2026-12-05).
+  const fmt = FMT, opt = { cardTest: cardTestOf, yes: t("tfT"), no: t("tfF"), pool: [...new Set([...(st.lesson?.items || []), ...st.items])] };
+  const play = asFormat(it, fmt, { ...opt, pick: Math.floor(Math.random() * 6) });
+  // An item that can't be shown in any picked type is left out of this round while the round has others that can (Marek,
+  // 2026-12-06: types he had unchecked still showed). A round with none it can show plays as it is, so it always ends.
+  const shown = x => !fmt?.length || fmt.includes(x.type);
+  if (!shown(play) && st.queue.some(x => x !== it && shown(asFormat(x, fmt, opt)))) {
+    st.queue.shift(); st.total = Math.max(1, st.total - 1);
+    return step(st);
+  }
+  ({ flashcard: playCard, mc: playMc, tf: playTf, fill: playFill, match: playMatch })[play.type](st, play);
   cheerSit();
-  const q = $("#quit"); if (q) q.onclick = () => { SYNC.push(); ctx.nav(st.back); };
+  const q = $("#quit"); if (q) q.onclick = () => { if (st.en && enLimited() && st.buf?.length) return quitAsk(st); SYNC.push(); ctx.nav(st.back); };
 }
 function dock(html) { return `<div class="dock" id="qdock"><div class="dock-in">${html}</div></div>`; }
 // A new idea arrives on the question it belongs to, like Duolingo's "new word": one line, the first time only.
@@ -1138,25 +1345,32 @@ function takeNote(st, it) {
   st.notes.delete(it.id); S.read[s.id] = Date.now(); save();
   return `<div class="pc-fnote"><p class="pc-fnote-h"><span class="pc-new">${t("newTip")}</span><b>${esc(s.title)}</b></p><div class="md">${md(s.body)}</div></div>`;
 }
-function answered(st, it, ok, { record: rec = true, answerHtml = "", verdict } = {}) {
+// close: a near miss in a typed gap (util.js fillMatch): right for progress, energy and the score, never retried, but the bar is a calm
+// yellow with the exact answer instead of green (Marek, 2026-12-06).
+function answered(st, it, ok, { record: rec = true, answerHtml = "", verdict, close = false } = {}) {
   const first = !st.firstSeen.has(it.id);
-  if (rec) record(it, ok, first);
+  const keep = () => { if (rec) record(it, ok, first); if (it._card) grade(it.id, ok ? 2 : 0); }; // a tested flashcard still comes back on the card schedule (due cards, practice)
+  if (st.buf) st.buf.push(keep); else keep();
+  if (st.en && enLimited()) {
+    st.erun = ok ? st.erun + 1 : 0; enUse(ok, st.erun, st.retried.has(it.id));
+    if (ok && ENERGY.comboGain && st.erun % ENERGY.combo === 0) enPop();
+  }
   st.answered++;
   if (first) { st.firstSeen.add(it.id); st.firstN++; if (ok) st.firstRight++; } // the score counts first tries; retries are for learning
   if (ok) { st.right++; addXP(10); sfx.right(); } else { addXP(1); sfx.wrong(); }
   $("#qdock")?.remove();
   const fb = document.createElement("div");
-  fb.className = "feedback " + (ok ? "good" : "badf");
+  fb.className = "feedback " + (ok ? (close ? "close" : "good") : "badf");
   // The teaching is here, after the try: the why after a miss, and after a first right answer too, so a lucky guess still learns it.
   const why = (!ok || st.fresh) && it.explanation ? `<div class="md">${md(it.explanation)}</div>` : "", note = takeNote(st, it);
   fb.innerHTML = `<div class="in"><h3><span class="ok-ico">${ok ? ic.check : ic.x}</span>${esc(verdict || (ok ? pick([t("say1"), t("say2"), t("say3"), t("say4")]) : t("correctIs")))}</h3>
-    ${ok ? "" : answerHtml}${why || note ? `<div class="fb-x">${why}${note}</div>` : ""}${ok ? "" : srcBlock(it)}
-    <div class="row"><button class="btn ${ok ? "ok" : "bad"} big" style="flex:1" id="fbNext">${t("cont")}</button></div></div>`;
+    ${ok ? "" : answerHtml}${why || note ? `<div class="fb-x">${why}${note}</div>` : ""}${ok && !it._card ? "" : srcBlock(it)}
+    <div class="row"><button class="btn ${ok ? (close ? "near" : "ok") : "bad"} big" style="flex:1" id="fbNext">${t("cont")}</button></div></div>`;
   // In the page, not over it: the bar takes its own row (app.css, "lesson screen"), the question shrinks above it and scrolls,
   // and what was just answered is scrolled back into view (Anna, 2026-12-02: a long verdict covered her own answer).
   view().appendChild(fb);
   view().querySelector(".fill input, .opt.sel, .opt.wrong, .opt.right, .q")?.scrollIntoView({ block: "nearest" });
-  armSlides(fb);
+  armSlides(fb, !ok); // a tested card keeps its "Zdroj" line after a right answer too, as a link, not a picture
   streak(st, ok);
   const go = () => {
     fb.remove(); window.onkeydown = null;
@@ -1174,20 +1388,56 @@ const correctBox = html => `<div class="ans">${html}</div>`;
 let cheerEl = null, cheerT = 0;
 const clearCheer = () => { clearTimeout(cheerT); cheerEl?.remove(); cheerEl = null; };
 // stands on whatever bar is at the bottom right now: the verdict, or the next question's dock if the student has already moved on
-function cheerSit() { const bar = $(".feedback") || $("#qdock"); if (cheerEl) cheerEl.style.bottom = (bar?.offsetHeight || 0) + "px"; }
-function cheer(text, soft) {
+function cheerSit() { } // the old corner bubble stood on the answer bar; the full-screen streak needs no placing
+// A streak of 5, 10, 15… takes the whole screen for a moment (Marek, 2026-12-06: no bubble at the top; "full screen animation,
+// well done, 5 in a row"): the student's own tutor jumps (Penny dances on the map's pose engine, like the lesson's end), the
+// number counts big, confetti falls. A tap or the next key ends it early; it never holds the lesson up.
+function cheer(n, text) {
   clearCheer(); // one at a time
-  const el = cheerEl = document.createElement("div");
-  el.className = "cheer" + (soft ? " soft" : ""); el.setAttribute("role", "status");
-  el.innerHTML = `<div class="cheer-b">${esc(text)}</div>${tutorArt(curTutor(), "", soft ? "open" : "happy")}`;
-  document.body.appendChild(el); cheerSit();
-  cheerT = setTimeout(() => { if (cheerEl === el) clearCheer(); }, soft ? 2600 : 1600); // the CSS has slid it away by then; with reduced motion it simply stands and goes
+  const el = cheerEl = document.createElement("div"), penny = tutorOf(curTutor()).idx < 0;
+  el.className = "streak-cel cel"; el.setAttribute("role", "status");
+  el.innerHTML = `<div class="sc-in"><div class="cel-art${penny ? " cel-penny" : ""}">${penny ? zooScene("pennyDone") : tutorArt(curTutor(), "jump", "happy")}</div>
+    <div class="sc-n">${n}</div><div class="sc-t">${esc(text)}</div></div>`;
+  el.onclick = clearCheer;
+  document.body.appendChild(el);
+  if (!calm()) { if (penny) zooPlay($(".cel-penny svg", el)); confetti(26); }
+  cheerT = setTimeout(() => { if (cheerEl === el) clearCheer(); }, 1900);
 }
-// 3 in a row, then 5, 10, 15…; a wrong answer starts over. After two misses in a row one calm line, once a round, so it never nags.
+// The welcome to a plan (2026-12-06): the first time this device sees Plus or Max running (a purchase, a trial start, a
+// restore, a renewal pc-api took late, or a web plan opened in the app), the whole screen celebrates once: the student's own
+// tutor jumps, the energy bolt turns into ∞, one line and Continue. Seen plans are remembered per device; a plan that lapsed
+// and comes back, or Plus going up to Max, celebrates again. Returns whether it showed.
+const PLAN_SEEN = "planSeen";
+const LOOP = `<svg class="pl-loop" viewBox="0 0 44 24" aria-hidden="true"><path pathLength="100" d="M22 12C18 6 14 4 10.5 4a8 8 0 0 0 0 16C14 20 18 18 22 12s8-8 11.5-8a8 8 0 0 1 0 16C30 20 26 18 22 12z"/></svg>`;
+export function planWelcome(pro) {
+  if (!pro) return false;
+  if (!pro.active) { store.del(PLAN_SEEN); return false; }
+  const plan = pro.plan === "max" ? "max" : "pro";
+  if (store.get(PLAN_SEEN, null) === plan || document.querySelector(".plan-cel")) return false;
+  store.set(PLAN_SEEN, plan);
+  const tutor = curTutor(), penny = tutorOf(tutor).idx < 0, back = document.activeElement;
+  const el = document.createElement("div");
+  el.className = "plan-cel cel"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "pcH");
+  el.innerHTML = `<div class="pc-in"><div class="cel-art${penny ? " cel-penny" : ""}">${penny ? zooScene("pennyDone") : tutorArt(tutor, "jump", "happy")}</div>
+    <div class="pc-en" aria-hidden="true"><span class="pc-bolt">${BOLT}</span><span class="pc-inf">${LOOP}</span></div>
+    <h2 class="pc-h" id="pcH">${esc(t(plan === "max" ? "welMax" : "welPlus"))}</h2><p class="pc-t">${esc(t("welSub"))}</p>
+    <button class="btn-p pc-go" type="button">${esc(t("welGo"))}</button></div>`;
+  const close = () => { document.removeEventListener("keydown", key, true); el.remove(); back?.focus?.(); };
+  const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  $(".pc-go", el).onclick = close;
+  document.addEventListener("keydown", key, true);
+  document.body.appendChild(el);
+  $(".pc-go", el).focus({ preventScroll: true });
+  sfx.done();
+  if (!calm()) { if (penny) zooPlay($(".cel-penny svg", el)); else confetti(30); }
+  return true;
+}
+// 5, 10, 15… right in a row; a wrong answer starts over. No line after misses any more: the full screen is for wins only.
 // The tutor says it in their own voice (persona.js); in a language without their lines, the neutral ones.
 function streak(st, ok) {
-  if (ok) { st.miss = 0; const n = ++st.run; if (n === 3 || n % 5 === 0) cheer(persona(curTutor(), "cheer", { n }) || t(pick(["cheer1", "cheer2", "cheer3", "cheer4"]), { n })); }
-  else { st.run = 0; if (++st.miss === 2 && !st.soothed) { st.soothed = true; cheer(persona(curTutor(), "miss") || t("cheerMiss"), true); } }
+  if (!ok) { st.run = 0; return; }
+  const n = ++st.run;
+  if (n % 5 === 0) cheer(n, persona(curTutor(), "cheer", { n }) || t(pick(["cheer1", "cheer2", "cheer3", "cheer4"]), { n }));
 }
 // the result's numbers run up from 0 while their boxes pop in; with reduced motion they already stand at the final value
 function countStats(root) {
@@ -1200,6 +1450,18 @@ function countStats(root) {
   });
 }
 
+/* flashcards as tests: built once per card and kept, so a retry shows the same options */
+const CARDTESTS = new Map();
+function cardTestOf(it) {
+  if (it._from) return null; // a question shown as a card (asformat.js) has no test of its own
+  if (!CARDTESTS.has(it.id)) {
+    const unitOf = new Map(C.units.flatMap((u, ui) => u.lessons.map(l => [l.id, ui])));
+    const all = allLessons().flatMap(l => l.items.filter(x => x.type === "flashcard").map(x => ({ it: x, unit: unitOf.get(l.id) })));
+    CARDTESTS.set(it.id, cardTest(it, unitOf.get(it._l), all));
+  }
+  return CARDTESTS.get(it.id);
+}
+
 /* flashcard */
 function playCard(st, it) {
   const s = S.cards[it.id] || {};
@@ -1207,7 +1469,7 @@ function playCard(st, it) {
     ${tipHtml(st, it)}<div class="q">${mdi(it.front)}</div>
     <div class="a" id="ans" hidden><div class="md">${md(it.back)}</div>${it.explanation && it.explanation !== it.back ? `<div class="md pc-expl">${md(it.explanation)}</div>` : ""}${srcBlock(it)}</div>
     <div style="flex:1"></div></div></div>
-    ${dock(`<div id="ctrl"><button class="btn blue block big" id="reveal">${t("showAns")}</button></div>`)}`;
+    ${dock(`<div id="ctrl"><button class="btn blue block big" id="reveal">${t("showAns")}</button>${cardTestOf(it) && FMT.includes(cardTestOf(it).test.type) ? `<button class="btn-t tryme" id="tryMe">${t("tryMe")}</button>` : ""}</div>`)}`;
   const doGrade = g => {
     window.onkeydown = null;
     const ns = grade(it.id, g);
@@ -1231,6 +1493,8 @@ function playCard(st, it) {
     window.onkeydown = e => { if (e.key === "1") doGrade(0); else if (e.key === "2") doGrade(2); };
   };
   $("#reveal").onclick = reveal;
+  // "Test me": the same card as a question instead of a self-rating; its answer counts like any question's
+  const tm = $("#tryMe"); if (tm) tm.onclick = () => { const x = cardTestOf(it).test; window.onkeydown = null; (x.type === "mc" ? playMc : playFill)(st, x); cheerSit(); };
   window.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); reveal(); } };
 }
 
@@ -1261,7 +1525,7 @@ function playMc(st, it) {
   const order = it._order || (it._order = shuffle(it.options.map((_, i) => i)));
   optionScreen(st, it, {
     label: t("pick"), q: it.question,
-    opts: `<div class="opts">${order.map((oi, k) => `<button class="opt" data-v="${oi}"><span class="k">${L[k]}</span><span>${mdi(it.options[oi])}</span></button>`).join("")}</div>`,
+    opts: `<div class="opts${it.options.some(o => String(o).length > 60) ? " long" : ""}">${order.map((oi, k) => `<button class="opt" data-v="${oi}"><span class="k">${L[k]}</span><span>${mdi(it.options[oi])}</span></button>`).join("")}</div>`,
     isRight: v => +v === it.correct, rightHtml: mdi(it.options[it.correct]),
   });
 }
@@ -1371,9 +1635,10 @@ function playFillTyped(st, it) {
       ok = await aiJudge(it, given[0]);
       if (!ins[0].isConnected) return; // the student left the round while the AI was thinking
     }
-    ins.forEach((x, i) => x.classList.add(ok || local[i] ? "right" : "wrong"));
-    const exact = local.every(r => r === "exact");
-    answered(st, it, ok, ok && !exact ? { verdict: `${t("closeOk")} ${gaps.map(g => g[0]).join(", ")}` } : { answerHtml: ok ? "" : correctBox(fillSentence(it, gaps.map(g => g[0]))) });
+    ins.forEach((x, i) => x.classList.add(...(ok || local[i] ? ["right"] : ["wrong"]), ...(local[i] === "close" ? ["near"] : [])));
+    const exact = local.every(r => r === "exact"), near = local.every(Boolean) && !exact, want = gaps.map(g => g[0]).join(", ");
+    // a near miss: yellow, "Close one — the exact answer is X"; the AI judge's yes (other words, same meaning): green with the exact word
+    answered(st, it, ok, near ? { close: true, verdict: t("fillClose", { a: want }) } : ok && !exact ? { verdict: `${t("closeOk")} ${want}` } : { answerHtml: ok ? "" : correctBox(fillSentence(it, gaps.map(g => g[0]))) });
   };
   $("#qcheck").onclick = check;
   // Enter checks (the phone's return key too); with two gaps it first moves on to the next empty one
@@ -1417,7 +1682,9 @@ function playMatch(st, it) {
 
 /* end of a round */
 function finish(st) {
+  if (st.buf) { st.buf.forEach(f => f()); st.buf = null; } // an energy round's answers count now that it ended
   const l = st.lesson;
+  const firstOfDay = !!l && !lessonFinishedOn(S, today()); // asked before this lesson's own record is written
   const pct = st.firstN ? Math.round(st.firstRight / st.firstN * 100) : st.answered ? Math.round(st.right / st.answered * 100) : 100;
   if (l) S.lessons[l.id] = { ts: Date.now(), best: Math.max(S.lessons[l.id]?.best || 0, lessonPct(l)) };
   if (st.test != null) { const k = "test:" + st.test; S.lessons[k] = { ts: Date.now(), best: Math.max(S.lessons[k]?.best || 0, pct / 100) }; }
@@ -1432,7 +1699,7 @@ function finish(st) {
   if (askRemind) setTimeout(async () => { if (location.hash.includes("/lesson/") && !store.get("remindAsked") && await appRemindState() === "default") remindAsk(); }, 4500);
   // perfect / great / done: the headline, the stars and the size of the confetti all follow the score. A round with nothing answered gets no stars.
   const stars = !st.answered ? 0 : pct === 100 ? 3 : pct >= 80 ? 2 : 1;
-  sfx.done(); if (!st.gold || won) confetti(stars === 3 ? 34 : 22);
+  sfx.done(); if ((!st.gold || won) && tutorOf(curTutor()).idx >= 0) confetti(stars === 3 ? 34 : 22); // Penny brings her own (zoo.js pennyDone)
   noTabs();
   // A level just finished all the way: counts toward the App Store rating prompt (iPhone app only, after a good round).
   if (l && !more && !st.gold) levelFinished(SLUG + ":" + l.id, stars >= 2);
@@ -1458,11 +1725,15 @@ function finish(st) {
   // The result is kept for the save screen (#/save, 2026-12-02), which plays it back with the plan before asking for the
   // email. Continue goes there; no sheet over the reward any more.
   if (guest && l) store.set("firstResult", { stars, pct, ready });
-  view().innerHTML = `<div class="done-screen cel"><div class="cel-art">${tutorArt(curTutor(), "jump", "happy")}</div><div class="title">${head}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}
+  // Penny celebrates on the map's pose engine (2026-12-06): a jump, her cap flies, confetti rains, a happy dance.
+  const pennyCel = tutorOf(curTutor()).idx < 0;
+  view().innerHTML = `<div class="done-screen cel"><div class="cel-art${pennyCel ? " cel-penny" : ""}">${pennyCel ? zooScene("pennyDone") : tutorArt(curTutor(), "jump", "happy")}</div><div class="title">${head}</div>${sub ? `<p class="sub">${esc(sub)}</p>` : ""}
     <div class="statboxes">${boxes.map(([h, v, suf, c, d]) => `<div class="sbox ${c}"><div class="h">${esc(h)}</div><div class="v"><span${suf == null ? "" : ` data-to="${v}" data-suf="${suf}"`}>${esc(v + (suf || ""))}</span>${d ? `<small class="gain${d < 0 ? " dn" : ""}">${d > 0 ? "+" : "−"}${Math.abs(d)}</small>` : ""}</div></div>`).join("")}</div></div>
     ${dock(`<button class="btn block big" id="endNext">${t("cont")}</button>`)}`;
+  if (pennyCel && !matchMedia("(prefers-reduced-motion: reduce)").matches) zooPlay($(".cel-penny svg"));
   countStats(view());
   const next = guest ? "#/remind" : sell ? "#/unlock" : st.back;
+  INVITE_NEXT = inviteDue({ S, today: today(), plain: !!l && !st.gold && st.test == null && !st.endless, firstOfDay, guest, toMap: next === "#/s/" + SLUG });
   // The brain step is a treat, not a routine (Marek, 2026-12-03): it shows when readiness has grown at least 10 points since
   // the brain was last shown (it fills from there), never twice in a row (one finish without it in between), and always
   // the first time readiness reaches 100 %. Otherwise Continue goes straight on.
@@ -1542,12 +1813,12 @@ const tabTop = (cls, title, sub, extra, art) => `<section class="ttop ${cls}"><d
 /* ---------- profile ---------- */
 function viewProfile() {
   const ls = allLessons(), done = ls.filter(lessonDone).length, left = daysToExam(), r = readiness();
-  const name = store.get("name", "") || t("student"), tu = curTutor();
+  const name = store.get("name", "") || t("student"), tu = curTutor(), today = todayCard();
   const tutorLine = lang() === "cs" ? tutorWith(tu) : t("withTutor", { name: tutorOf(tu).name });
   // Settings-style rows (Apple HIG: grouped lists, colour sparingly), not four tinted tiles
   const ov = (icon, label, v, to) => to ? `<a class="srow" href="#/s/${SLUG}/${to}">${icon}<b>${esc(label)}</b><span class="sv">${esc(v)}</span>${CHEV}</a>` : `<div class="srow static">${icon}<b>${esc(label)}</b><span class="sv">${esc(v)}</span></div>`;
   view().innerHTML = framed("progress", `<div class="prof">${tabTop("c-teal tt-prof", esc(name), `${esc(C.meta.subject || C.meta.title || "")} · ${esc(tutorLine)}`, "", tutorArt(tu))}
-    <div class="pg"><h2 class="grp">${t("profOverview")}</h2><div class="sgrp pov">
+    <div class="pg">${today ? `<div class="today-m">${today}</div>` : ""}<h2 class="grp">${t("profOverview")}</h2><div class="sgrp pov">
       ${ov(brainIcon(r, 30), t("readinessTitle"), r + " %", "ready")}${ov(calIcon(), t("exam"), left == null ? "–" : daysTxt(Math.max(0, left)), left == null ? "" : "exam")}
       ${ov(doneIcon, t("profLevels"), `${done}/${ls.length}`)}${ov(timeIcon, t("profTime"), studyTime(totalMs()))}</div>
     <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${chapRows(ui => { const its = C.units[ui].lessons.flatMap(l => l.items); return its.length ? Math.round(its.filter(mastered).length / its.length * 100) : 0; })}</div></div></div>`);
@@ -1579,6 +1850,16 @@ const dpTop = (num, label, sub, art, call) => `<section class="dpx"><div class="
 // milestones like Duolingo's streak goal: four brains filled to 25 / 50 / 75 / 100 %, a bar fills between them up to now
 const milestones = r => `<div class="sgrp dp-ms"><div class="ms-track"><i style="--f:${Math.max(0, Math.min(1, (r - 25) / 75)).toFixed(3)}"></i></div>
   ${[25, 50, 75, 100].map(m => `<div class="ms${r >= m ? " on" : ""}">${brainIcon(m, 44)}<small>${m}%</small></div>`).join("")}</div>`;
+// Every level done but readiness under 100 (Anna, 2026-12-06: "all my chapters are done … I don't understand how to get 100 %"):
+// one line on what raises it (first-try answers count, gold adds the last 10 %) and one button for the next step: her
+// mistakes if she has any, else gold on the weakest level that isn't gold yet.
+function rdHow(r) {
+  const ls = openLessons();
+  if (r >= 100 || !ls.length || !ls.every(lessonDone)) return "";
+  const weak = ls.filter(l => l.items.length && !S.lessons["gold:" + l.id]).sort((a, b) => lessonWorth(a) - lessonWorth(b))[0];
+  const go = mistakeIds().length ? [`#/s/${SLUG}/review/mistakes`, t("pracMistakes")] : weak ? [`#/s/${SLUG}/gold/${encodeURIComponent(weak.id)}`, `${t("goldGo")}: ${weak.title}`] : [`#/s/${SLUG}/review/mix`, t("taskMix")];
+  return `<div class="rd-how"><p>${esc(t("rdHow"))}</p><a class="btn-p" id="rdGo" href="${go[0]}">${esc(go[1])}</a></div>`;
+}
 function viewReady() {
   const r = readiness(), ls = allLessons(), done = ls.filter(lessonDone).length, now = Date.now();
   const started = ls.filter(l => lessonPct(l) > 0 && lastReview(l)), age = l => (now - lastReview(l)) / DAY;
@@ -1588,6 +1869,7 @@ function viewReady() {
     : done < ls.length ? esc(t("rdWhyLevels", { x: done, y: ls.length })) : esc(t("rdWhyFresh"));
   view().innerHTML = `<div class="set dp tint tint-ready${r >= 100 ? " tint-gold" : ""}">${dpHead(t("readinessTitle"))}
     ${dpTop(`<b class="dph-n${r >= 100 ? " w3" : ""}" data-to="${r}">0%</b>`, t("rdLabel"), esc(t("tgSub", { g: target() })), brainIcon(r, 116, true), `${brainIcon(r, 40)}<p>${why}</p>`)}
+    ${rdHow(r)}
     ${r >= 100 ? "" : `<h2 class="grp">${t("rdGoals")}</h2>${milestones(r)}`}
     <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${chapRows(chapterReady)}</div>
     <p class="dp-foot">${t("popReadySub")}</p></div>`;
@@ -1642,19 +1924,30 @@ function wireMonth() {
 }
 // The grade the student is aiming for, as a readiness percent (Marek, 2026-12-03: "people want some percentage of readiness",
 // not a daily minutes goal). Kept on the device and in the synced progress; reminders come more often while below it.
-const TARGETS = [70, 80, 90, 100];
-const target = () => S.target || store.get("target." + SLUG, 80);
+// Marek, 2026-12-06: a slider from 70 to 100 % in steps of 5 (it was four buttons), with no note under it.
+const TG_MIN = 70, TG_MAX = 100, TG_STEP = 5;
+const target = () => +S.target || +store.get("target." + SLUG, 0) || 80;
+// the word under the number: the band it falls in (75 → "Pass", 85 → "Good", 95 → "Great", 100 → "Top")
+const tgWord = g => t("tg" + Math.min(100, Math.floor(g / 10) * 10));
 function targetCall(r, g) {
   const f = Math.min(1, r / 100).toFixed(3);
   return `${brainIcon(r, 40)}<div class="tg"><p>${r >= g ? esc(t("tgMet", { g })) : esc(t("tgCall", { r, g }))}</p><div class="tg-bar" style="--f:${f};--g:${g / 100}"><i></i><b></b></div></div>`;
 }
 function targetSheet(after = viewExam) {
-  const cur = target();
-  const s = sheet(`<h2 class="sh-h">${t("tgTitle")}</h2><div class="tgs">${TARGETS.map(g => `<button class="${g === cur ? "on" : ""}" data-g="${g}">${g} %<small>${t("tg" + g)}</small></button>`).join("")}</div><p class="sh-note">${t("tgNote")}</p>`);
-  $$("[data-g]", s.el).forEach(b => b.onclick = () => {
-    S.target = +b.dataset.g; store.set("target." + SLUG, S.target); save(); SYNC.push();
-    appRemindPlan(remindPlan()); s.close(); after();
-  });
+  const cur = Math.max(TG_MIN, Math.min(TG_MAX, Math.round(target() / TG_STEP) * TG_STEP));
+  const s = sheet(`<h2 class="sh-h" id="tgH">${esc(t("tgTitle"))}</h2>
+    <div class="tg-sl"><b id="tgN">${cur} %</b><small id="tgW">${esc(tgWord(cur))}</small>
+    <input type="range" id="tgR" min="${TG_MIN}" max="${TG_MAX}" step="${TG_STEP}" value="${cur}" aria-labelledby="tgH" aria-valuetext="${cur} %"></div>
+    <button class="btn-p" id="tgOk">${esc(t("done"))}</button>`);
+  const r = $("#tgR"), paint = () => { const g = +r.value; $("#tgN").textContent = `${g} %`; $("#tgW").textContent = tgWord(g); r.setAttribute("aria-valuetext", `${g} %`); r.style.setProperty("--p", (g - TG_MIN) / (TG_MAX - TG_MIN)); };
+  paint();
+  r.oninput = () => { paint(); haptic("select"); };
+  $("#tgOk").onclick = () => {
+    const g = +r.value;
+    // targetAt: the newest pick wins across devices (merge.js), whatever either device answered since
+    if (g !== target() || S.target == null) { S.target = g; S.targetAt = Date.now(); store.set("target." + SLUG, g); save(); SYNC.push(); appRemindPlan(remindPlan()); }
+    s.close(); after();
+  };
 }
 function viewExam() {
   const ex = examDate(); if (!ex) return ctx.nav(`#/s/${SLUG}/progress`);
@@ -1663,11 +1956,11 @@ function viewExam() {
   const dt = daysTxt(left), unit = dt.includes(String(left)) ? dt.replace(String(left), "").trim() : dt;
   CALM = ymOf(now);
   view().innerHTML = `<div class="set dp tint tint-exam">${dpHead(t("exam"))}
-    ${dpTop(left ? `<b class="dph-n ex-n" data-to="${left}">${left}</b>` : `<b class="dph-n sm">${esc(t("exDay0"))}</b>`, left ? `${esc(unit)} ${t("toExam")}` : "", esc(fmtDay(ex)), examPage(ex), targetCall(r, g))}
+    ${dpTop(left ? `<b class="dph-n ex-n" data-to="${left}">${left}</b>` : `<b class="dph-n sm">${esc(t("exDay0"))}</b>`, left ? `${esc(unit)} ${t("toExam")}` : "", dayFit(ex), examPage(ex), targetCall(r, g))}
     <div id="dpMonth"></div>
     <div class="sgrp dp-set"><div class="srow static"><b>${t("exStreak")}</b><span class="sv">${esc(daysTxt(studyStreak()))}</span></div>
       <button class="srow" id="dpGoal"><b>${t("tgRow")}</b><span class="sv">${g} %</span>${CHEV}</button>
-      <button class="srow" id="dpDate"><b>${t("setDate")}</b><span class="sv">${esc(fmtDay(ex))}</span>${CHEV}</button></div></div>`;
+      <button class="srow" id="dpDate"><b>${t("setDate")}</b><span class="sv">${dayFit(ex)}</span>${CHEV}</button></div></div>`;
   wireMonth();
   dpScroll();
   $("#dpDate").onclick = () => dateSheet(viewExam);
@@ -1681,8 +1974,9 @@ function viewSettings() {
   const row = (k, icon, label, value = "", { chev = true, cls = "" } = {}) => `<button class="srow ${cls}" data-s="${k}">${setIcon(icon)}<b>${label}</b><span class="sv">${value}</span>${chev ? CHEV : ""}</button>`;
   view().innerHTML = `<div class="set"><header class="set-h"><a class="set-x" href="#/s/${SLUG}" aria-label="${t("close")}">${CLOSE}</a><h1>${t("settings")}</h1><span></span></header>
     <h2 class="grp">${t("grpLearn")}</h2><div class="sgrp">
-      ${row("date", "date", t("setDate"), examDate() ? esc(fmtDay(examDate())) : "")}
+      ${row("date", "date", t("setDate"), examDate() ? dayFit(examDate()) : "")}
       ${row("goal", "goal", t("tgRow"), `${target()} %`)}
+      ${row("formats", "formats", t("setFormats"), esc(allOn(FMT) ? t("fmtAll") : t("fmtSome", { n: cleanFormats(FMT).length })))}
       <button class="srow" data-s="tutor"><span class="s-ic stut">${tutorArt(curTutor())}</span><b>${t("setTutor")}</b><span class="sv">${esc(tutorOf(curTutor()).name)}</span>${CHEV}</button>
       ${isApp() && !appRemindSupported() ? "" : row("remind", "bell", t("setRemind"), `<span id="remindV"></span>`)}
       <button class="srow" data-s="clook">${courseSq(SLUG, courseTitle(), "s-ic")}<b>${t("setCourseLook")}</b><span class="sv"></span>${CHEV}</button>
@@ -1705,7 +1999,8 @@ function viewSettings() {
   $("#contact").onclick = e => { e.preventDefault(); contactUs(); };
   $("#delAcc").onclick = e => { e.preventDefault(); deleteSheet(); };
   const H = {
-    date: dateSheet, goal: () => targetSheet(viewSettings), // the readiness % goal, not minutes (Marek, 2026-12-05) tutor: tutorSheet, look: lookSheet, pay: paySheet, clook: courseLookSheet,
+    date: dateSheet, goal: () => targetSheet(viewSettings), // the readiness % goal, not minutes (Marek, 2026-12-05)
+    tutor: tutorSheet, look: lookSheet, pay: paySheet, clook: courseLookSheet, formats: formatsSheet,
     remind: remindSheet,
     voice: () => ctx.nav(`#/s/${SLUG}/voice`),
     lang: () => langSheet(l => { if (l === "cs" || l === "en") api("update_student", { session: TOKEN, lang: courseLang() }).catch(() => { }); viewSettings(); }),
@@ -1791,16 +2086,19 @@ async function proSheet(p) {
     $("#cYes").onclick = async () => { if (await cancel($("#cYes"), false)) c.close(); };
   };
 }
-async function saveStudent(fields) {
-  try { const r = await api("update_student", { session: TOKEN, ...fields }); STUDENT = { ...STUDENT, ...(r.student || fields) }; toast(t("saved")); if (fields.examDate) pushWidget(); return true; }
-  catch (e) { toast(errText(e.code)); return false; }
+// Optimistic: the change shows straight away and pc-api saves it behind; on a refusal the old values come back with the error.
+function saveStudentNow(fields, redraw) {
+  const before = STUDENT, at = location.hash; STUDENT = { ...STUDENT, ...fields }; redraw?.(); toast(t("saved"));
+  api("update_student", { session: TOKEN, ...fields }).then(r => { if (r.student) STUDENT = { ...STUDENT, ...r.student }; if (fields.examDate) pushWidget(); })
+    .catch(e => { STUDENT = before; toast(errText(e.code)); if (location.hash === at) redraw?.(); });
 }
 // The same month calendar as the setup's date step.
 function dateSheet(after = viewSettings) {
   const s = sheet(`<h2 class="sh-h">${t("setDate")}</h2>${calHtml()}<div id="calPlan" aria-live="polite"></div><button class="btn-p" id="shSave" disabled>${t("save")}</button>`);
   const pages = allLessons().reduce((a, l) => a + l.items.length, 0) / 3;
   const cal = bindCal(examDate(), (n, iso) => { $("#calPlan").innerHTML = planHtml(n, iso, pages); $("#shSave").disabled = !iso || iso === examDate(); });
-  $("#shSave").onclick = async () => { const iso = cal.get(); if (iso && await saveStudent({ examDate: iso })) { s.close(); after(); } };
+  // Saved at once on the screen (the sheet closes, the plan uses the new day); if pc-api refuses, the old day comes back.
+  $("#shSave").onclick = () => { const iso = cal.get(); if (!iso) return; s.close(); saveStudentNow({ examDate: iso }, after); };
 }
 // Daily reminder: "On · 18:00" or "Off". On means this browser holds a push subscription; pc-api keeps the matching row.
 async function remindShow() {
@@ -1857,14 +2155,14 @@ async function appRemindToggle() {
 }
 // Settings > Restore purchases: Apple's subscriptions for this Apple ID go to pc-api, which links them to this account.
 async function restoreTap() {
-  const b = $('[data-s="restore"]'); if (b) b.disabled = true;
+  const b = $('[data-s="restore"]'), idle = markBusy(b);
   try {
     const r = await iapRestore(TOKEN);
     if (r.cancelled) return;
-    if (r.pro?.active) { APP_PLAN = true; toast(t("iapRestored")); return viewSettings(); } // restore opens no subject: the course stays as it is
+    if (r.pro?.active) { APP_PLAN = true; if (!planWelcome(r.pro)) toast(t("iapRestored")); return viewSettings(); } // restore opens no subject: the course stays as it is
     toast(t(r.other ? "erriap_other" : "iapNothing"));
   } catch (e) { toast(errText(e.code)); }
-  finally { if (b?.isConnected) b.disabled = false; }
+  finally { idle(); }
 }
 // A visitor without an account (no password yet) keeps the course only in this browser. Anna (2026-12-02) gave her e-mail in
 // the quiz, left her first lesson halfway and never saw the account step that follows a finished lesson, so she thought she
@@ -1889,6 +2187,20 @@ function remindAsk() {
     <button class="btn-p" id="raGo">${esc(t("next"))}</button><button class="btn-t" id="raNo">${esc(t("notifySkip"))}</button>`);
   $("#raGo").onclick = async () => { s.close(); if (await appRemindOn(remindPlan())) toast(t("notifyOn", { time: remindTime() })); };
   $("#raNo").onclick = () => s.close();
+}
+// Settings → Question types (2026-12-05, Anna): the same rows as the setup step, for this course. Saved on Done (pc-api
+// update_student puts them on the course's order). Lessons already written keep their questions; the next ones follow.
+function formatsSheet() {
+  const s = sheet(`<h2 class="sh-h" id="obTitle">${esc(t("setFormats"))}</h2>${formatsHtml(FMT)}<p class="ob-err" id="fmtErr" hidden role="alert"></p><button class="btn-p" id="fmtOk">${esc(t("done"))}</button>`);
+  const fm = bindFormats(() => { }, { tick: () => haptic("select") });
+  $("#fmtOk").onclick = async () => {
+    const next = cleanFormats(fm.get()), b = $("#fmtOk");
+    if (next.join() === cleanFormats(FMT).join()) return s.close();
+    b.disabled = true;
+    try { await api("update_student", { session: TOKEN, formats: next }); }
+    catch (e) { b.disabled = false; $("#fmtErr").textContent = errText(e.code); $("#fmtErr").hidden = false; return; }
+    FMT = next; store.set("formats", next); s.close(); viewSettings();
+  };
 }
 // Delete account (Apple 5.1.1(v), 2026-12-02): one sheet, one red button. pc-api stops a running plan in Stripe, then removes
 // the account, every subject, progress and uploaded slides. This phone forgets everything after.

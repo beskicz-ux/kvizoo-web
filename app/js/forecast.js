@@ -132,7 +132,7 @@ async function countDocPages(ext, buf) {
   return { pages: Math.max(1, Math.round(buf.length / 1024 / DOC_KB_PER_PAGE)), estimated: true };
 }
 // One file of a zip as text (UTF-8), found through the central directory; "" when it's missing or won't inflate.
-async function zipEntry(buf, name) {
+export async function zipEntry(buf, name) {
   const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), dec = new TextDecoder("utf-8");
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }

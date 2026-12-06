@@ -15,15 +15,15 @@
       "id": "pro",
       "slides": {
         "month": 300,
-        "year": 1500
+        "year": 300
       },
       "price": {
         "month": {
-          "czk": 199,
+          "czk": 179,
           "usd": null
         },
         "year": {
-          "czk": 999,
+          "czk": 1290,
           "usd": null
         }
       },
@@ -179,11 +179,11 @@
       "id": "max",
       "slides": {
         "month": 600,
-        "year": 4000
+        "year": 600
       },
       "price": {
         "month": {
-          "czk": 399,
+          "czk": 349,
           "usd": null
         },
         "year": {

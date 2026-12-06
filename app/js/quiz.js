@@ -183,7 +183,7 @@ function quizPlan(a) {
 const BAR = { 1: 15, 2: 34, 3: 50, 4: 64, 5: 75, [N + .5]: 84, [N + 1]: 90 };
 // The new start (2026-12-02): files, tutor, then three questions while the first lesson builds, the exam date and "where did
 // you hear". The bar runs across all of them.
-const SETUP_BAR = { files: 18, tutor: 36, ask1: 50, ask2: 60, ask3: 70, date: 80, source: 89, school: 97 };
+const SETUP_BAR = { files: 14, tutor: 26, ask1: 38, ask2: 48, ask3: 58, formats: 68, source: 78, school: 87, date: 96 }; // the setup order (app.js STEPS, 2026-12-05)
 let lastBar = SETUP_BAR.files; // the bar's width on the screen before, so it grows from there instead of jumping
 function head(step, back) {
   const now = BAR[step] ?? Math.round((step - 1) / N * 100);

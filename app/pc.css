@@ -214,7 +214,7 @@ body .pc-rest .rest-win svg, body .side .pc-rest .rest-win svg{width:16px; heigh
 .pc-new{display:inline-block; flex:none; padding:2px 8px; border-radius:999px; background:var(--purple); color:var(--on-color); font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; line-height:1.5}
 .pc-tip{display:flex; align-items:flex-start; gap:var(--s2); background:var(--purple-soft); border-radius:var(--r); padding:12px 14px; margin:0 0 var(--s4)}
 .pc-tip p{margin:0; font-size:16px; font-weight:700; line-height:1.4; color:var(--ink-strong)}
-.feedback .fb-x{max-height:38vh; overflow:auto; margin:var(--s2) 0 var(--s4)}
+.feedback .fb-x{max-height:38vh; overflow:auto; margin:var(--s2) 0 0}
 .feedback .fb-x .md{max-height:none; overflow:visible; margin:0}
 .pc-fnote-h{display:flex; align-items:center; gap:var(--s2); margin:0 0 4px; color:var(--ink-strong)}
 .fb-x .md + .pc-fnote, .flash .a .pc-fnote{border-top:2px dashed var(--line); margin-top:var(--s3); padding-top:var(--s3)}
@@ -224,6 +224,7 @@ body .pc-rest .rest-win svg, body .side .pc-rest .rest-win svg{width:16px; heigh
 .pc-slide{display:flex; align-items:center; gap:var(--s3); width:100%; margin:var(--s2) 0 var(--s3); padding:8px 12px 8px 8px; border:2px solid var(--line); border-bottom-width:4px; border-radius:16px; background:var(--card); color:var(--ink-strong); font:inherit; text-align:left; cursor:pointer; animation:pcin .28s var(--ease)}
 .pc-slide:active{transform:translateY(2px); border-bottom-width:2px; margin-bottom:calc(var(--s3) + 2px)}
 .pc-slide:focus-visible{outline:3px solid var(--blue); outline-offset:2px}
+.feedback .pc-source, .feedback .pc-slide{margin-bottom:0} .feedback .pc-slide:active{margin-bottom:2px} /* the bar's button keeps the one --s4 gap */
 .pc-slide-pic{position:relative; flex:none; width:104px; aspect-ratio:16/10; border-radius:10px; overflow:hidden; background:#fff; box-shadow:inset 0 0 0 1px var(--line)}
 .pc-slide-pic img{display:block; width:100%; height:100%; object-fit:contain}
 .pc-slide-pic i{position:absolute; right:4px; bottom:4px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:rgba(35,35,35,.78); color:#fff; font:800 12px/22px var(--font); font-style:normal; text-align:center}

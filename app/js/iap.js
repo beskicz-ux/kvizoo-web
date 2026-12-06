@@ -30,13 +30,36 @@ export function iapProducts() {
 }
 export const iapAvailable = async () => !!(await iapProducts());
 
-async function deliver(session, t, unlock) {
-  const done = () => plugin()?.finish({ transactionId: t.transactionId }).catch(() => { });
-  try { const r = await api("iap_verify", { session, jws: t.jws, unlock }); await done(); return r; }
-  catch (e) { if (e.status >= 400 && e.status < 500 && e.status !== 401) await done(); throw e; } // offline or 5xx: try again later
+// One trip to pc-api per transaction at a time: the purchase itself and a "transaction" event for the same id share it.
+const inFlight = new Map();
+function deliver(session, t, unlock) {
+  const id = String(t.transactionId || "");
+  if (id && inFlight.has(id)) return inFlight.get(id);
+  const p = (async () => {
+    const done = () => plugin()?.finish({ transactionId: t.transactionId }).catch(() => { });
+    try { const r = await api("iap_verify", { session, jws: t.jws, unlock }); await done(); return r; }
+    catch (e) { if (e.status >= 400 && e.status < 500 && e.status !== 401) await done(); throw e; } // offline or 5xx: try again later
+  })();
+  if (id) { inFlight.set(id, p); p.finally(() => inFlight.delete(id)).catch(() => { }); }
+  return p;
+}
+// pc-api's own refusals (another account holds it, Apple didn't sign it, no account): real answers, shown as they are.
+// Anything else after Apple took the money (offline, a 5xx) is ours to sort out, never "something went wrong".
+const REFUSALS = new Set(["iap_other", "iap_bad", "need_account"]);
+let planCb = () => { };
+// Keeps trying a purchase pc-api didn't take yet, a few times in the next minute; the page hears when the plan is on.
+function retryLater(session, t, waits = [4e3, 15e3, 45e3]) {
+  if (!waits.length) return;
+  setTimeout(async () => {
+    try { planCb((await deliver(session, t, false)).pro); }
+    catch (e) { if (!REFUSALS.has(e.code)) retryLater(session, t, waits.slice(1)); }
+  }, waits[0]);
 }
 
-// Apple's purchase sheet, then pc-api. Returns { status: "purchased" | "pending" | "cancelled", r } (r: iap_verify's answer).
+// Apple's sheet, then pc-api. Returns { status: "purchased" | "pending" | "cancelled", r } (r: iap_verify's answer).
+// 2026-12-06: a purchase pc-api answered with a 500 (an Apple notification for the same subscription arrived at the same
+// moment) showed "Something went wrong" although the plan was on. Now a failed trip asks pc-api where the plan stands: on
+// is a success; still off throws iap_late (Apple has the money, the plan follows) while it keeps trying in the background.
 export async function iapBuy(plan, session, accountId) {
   const p = plugin();
   if (!p) throw Object.assign(new Error("iap_off"), { code: "iap_off" });
@@ -44,7 +67,14 @@ export async function iapBuy(plan, session, accountId) {
   try { res = await p.buy({ id: PRODUCT_OF[plan], ...(accountId ? { account: accountId } : {}) }); }
   catch (e) { throw Object.assign(new Error("iap_failed"), { code: "iap_failed" }); }
   if (res.status !== "purchased") return { status: res.status };
-  return { status: "purchased", r: await deliver(session, res, true) };
+  try { return { status: "purchased", r: await deliver(session, res, true) }; }
+  catch (e) {
+    if (REFUSALS.has(e.code)) throw e;
+    const st = await api("status", { session }).catch(() => null);
+    if (st?.pro?.active) return { status: "purchased", r: { pro: st.pro } };
+    retryLater(session, res);
+    throw Object.assign(new Error("iap_late"), { code: "iap_late" });
+  }
 }
 
 // Settings > Restore purchases. Returns { found, pro, other }: how many subscriptions Apple knows for this Apple ID, the plan
@@ -68,6 +98,7 @@ export function iapListen(getSession, onPlan = () => { }) {
   const p = plugin();
   if (!p || listening) return;
   listening = true;
+  planCb = onPlan;
   p.addListener("transaction", async t => {
     const s = getSession();
     if (!s) return;
