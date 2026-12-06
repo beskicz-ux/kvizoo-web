@@ -109,6 +109,9 @@ function grade(id, g) {
 // A flashcard can also be answered as a test (cardtest.js, 2026-12-05): then it has a question's record too, and either one counts.
 // Any item can be played as a card or a question (cardtest.js; asformat.js for the student's question types): either record counts.
 const mastered = it => (S.cards[it.id]?.reps || 0) >= 1 || !!S.q[it.id]?.ok;
+// Played: answered at least once, right or wrong. The map counts this (Marek, 2026-12-06: a finished round fills its
+// stripe and a level played through is done, whatever the score); how well it went is readiness's job (lessonWorth).
+const played = it => mastered(it) || !!S.q[it.id];
 const dueIds = () => Object.keys(S.cards).filter(id => ITEM[id] && S.cards[id].due <= Date.now());
 const mistakeIds = () => Object.keys(S.q).filter(id => ITEM[id] && !S.q[id].ok);
 // The items a lesson can show in the student's question types (asformat.js); an item none of them can show doesn't hold the
@@ -121,7 +124,7 @@ const showable = l => {
   if (!SHOWN.has(k)) { const a = l.items.filter(it => FMT.includes(asFormat(it, FMT, fmtOpt(l)).type)); SHOWN.set(k, a.length ? a : l.items); }
   return SHOWN.get(k);
 };
-const lessonPct = l => { const a = showable(l); return a.length ? a.filter(mastered).length / a.length : (S.lessons[l.id] ? 1 : 0); };
+const lessonPct = l => { const a = showable(l); return a.length ? a.filter(played).length / a.length : (S.lessons[l.id] ? 1 : 0); };
 // A finished level stays finished (Marek, 2026-12-03): later mistakes and time away lower readiness, never the map.
 const lessonDone = l => lessonPct(l) >= 1 || !!S.lessons["done:" + l.id] || !!S.lessons["gold:" + l.id];
 function keepDone() {
@@ -163,11 +166,11 @@ const chapterReady = ui => { const ls = C.units[ui].lessons; return ls.length ? 
 // Map buttons are squished ellipses on a lip: [face width, face height, lip]. Keep in step with .n .c / .exam .c in app.css.
 const NODE = { n: [72, 58, 8], cur: [72, 58, 8], test: [72, 58, 8], exam: [72, 58, 8] }; // every level and the exam the same size, like Anna's
 // The ring round a level (Marek, 2026-12-03): one stripe per round the level takes (ROUND - 2 new questions a round, the
-// way startLesson plays it), each switching on once that round's questions are all mastered. A one-round level (and a
+// way startLesson plays it), each switching on once that round's questions have all been played (right or wrong). A one-round level (and a
 // chapter test, one round of 12) gets a single solid ring. All full means done: the ring goes away and the level can go gold.
 const ringParts = (its, one = false) => {
-  const per = ROUND - 2, n = one ? 1 : Math.min(8, Math.max(1, Math.ceil(its.length / per))), m = its.filter(mastered).length;
-  // each stripe is on or off: on once its round is fully mastered, never half-filled
+  const per = ROUND - 2, n = one ? 1 : Math.min(8, Math.max(1, Math.ceil(its.length / per))), m = its.filter(played).length;
+  // each stripe is on or off: on once its round is played through, never half-filled
   return Array.from({ length: n }, (_, i) => m >= Math.min(its.length, (i + 1) * per) && its.length ? 1 : 0);
 };
 // The ring hugs the button and its lip with a small even gap; it starts at the top and fills clockwise.
@@ -1291,8 +1294,9 @@ function startLesson(id) {
   if (l?.pending) { toast(t("levelBuilding")); return ctx.nav("#/s/" + SLUG); }
   if (!l || l.locked) return ctx.nav(l && !ACCESS.paid && sells() ? "#/unlock" : "#/s/" + SLUG);
   if (enGate()) return;
-  const can = showable(l), todo = can.filter(it => !mastered(it));
-  const pool = todo.length ? todo : can;
+  // new questions first, then the ones missed so far (they top up the last round and come back until right), then any
+  const can = showable(l), fresh = can.filter(it => !played(it)), weak = can.filter(it => played(it) && !mastered(it));
+  const pool = fresh.length || weak.length ? [...fresh, ...weak] : can;
   const own = pool.slice(0, ROUND - 2), back = reviewPicks(l, 2);
   const items = [...own]; back.forEach((it, i) => items.splice(Math.min(items.length, 2 + i * 3), 0, it));
   runSession({ title: l.title, items, lesson: l, notes: notesFor(l, own), back: "#/s/" + SLUG });
