@@ -1,7 +1,7 @@
 // The course itself: the map, notes, review, the profile with settings, the lesson players and sync.
 import { $, $$, view, esc, store, api, markBusy, today, addDays, shuffle, pick, norm, fillMatch, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
 import { levelFinished } from "./native.js";
-import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, dayFit, studyTime, courseLang } from "./i18n.js";
+import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, fmtDayShort, dayFit, studyTime, courseLang } from "./i18n.js";
 import { ham, teacher } from "./art.js";
 import { zooCast, zooScene, zooBox, zooPlay, zooStop, zooPose, TIRED } from "./zoo.js";
 import { mergeState, defaults, aheadOf } from "./merge.js";
@@ -181,9 +181,10 @@ const levelRing = (parts, [fw, fh, lip]) => {
   const fill = parts.map((f, i) => f >= 1 ? `<path d="${d}" pathLength="100" class="rg-p" stroke-dasharray="${f2(dash)} 200" stroke-dashoffset="${f2(-(i * 100 / n) - gap / 2)}"/>` : "").join("");
   return `<svg class="rg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="margin:${-H / 2 + lip / 2}px 0 0 ${-W / 2}px" aria-hidden="true"><path d="${d}" pathLength="100" class="rg-t" stroke-dasharray="${f2(dash)} ${gap}" ${off}/>${fill}</svg>`;
 };
-function readiness(now = Date.now()) { // "now" can be a later time: the readiness page shows where it goes without review
+function readiness(now = Date.now(), exact = false) { // "now" can be a later time: the readiness page shows where it goes without review
   const ls = allLessons(); if (!ls.length) return 0;
-  return Math.round(ls.reduce((a, l) => a + lessonWorth(l) * fade(l, now), 0) / ls.length * 100);
+  const r = ls.reduce((a, l) => a + lessonWorth(l) * fade(l, now), 0) / ls.length * 100;
+  return exact ? r : Math.round(r); // exact: the fade curve, which whole numbers would draw as small steps
 }
 
 function srcText(s) {
@@ -1923,6 +1924,53 @@ function rdHow(r) {
   // with no mistakes left (a retry clears them) the line names only gold, not "fix your mistakes" (Anna, 2026-12-06)
   return `<div class="rd-how"><p>${esc(t(mistakeIds().length ? "rdHow" : "rdHowGold"))}</p><a class="btn-p" id="rdGo" href="${go[0]}">${esc(go[1])}</a></div>`;
 }
+// Where readiness goes without practice (Marek, 2026-12-06: "a graph of how readiness goes down if you don't study … a smooth
+// drop-off, straighter the more the student practised"). readiness(at) for every day from now to the exam (2 weeks when there
+// is no exam date or it has passed, 2 months at most), drawn as one smooth line: decay.js makes well-practised levels fade
+// slower, so the line flattens by itself as the student practises over more days. A finger or pointer on it shows that day.
+function fadeCurve(r) {
+  if (r <= 0) return "";
+  const left = daysToExam(), span = left != null && left >= 2 ? Math.min(60, left) : 14, toExam = left != null && left >= 2 && left <= 60;
+  const now = Date.now(), N = span * 4, pts = Array.from({ length: N + 1 }, (_, i) => i ? readiness(now + i / N * span * DAY, true) : r);
+  const W = 340, H = 150, L = 34, R = 12, T = 12, B = 26, x = i => L + i / N * (W - L - R), y = v => T + (1 - v / 100) * (H - T - B);
+  // Catmull-Rom through the samples as cubic Béziers: a smooth curve, no corners between days
+  const P = pts.map((v, i) => [x(i), y(v)]);
+  let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], e = P[Math.min(P.length - 1, i + 2)];
+    d += `C${(b[0] + (c[0] - a[0]) / 6).toFixed(1)} ${(b[1] + (c[1] - a[1]) / 6).toFixed(1)} ${(c[0] - (e[0] - b[0]) / 6).toFixed(1)} ${(c[1] - (e[1] - b[1]) / 6).toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)}`;
+  }
+  const area = `${d}L${x(N)} ${y(0)}L${x(0)} ${y(0)}Z`, end = Math.round(pts[N]), endIso = addDays(today(), span);
+  const grid = [0, 50, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="fc-g"/><text x="${L - 8}" y="${y(v) + 4}" class="fc-t" text-anchor="end">${v}%</text>`).join("");
+  return `<h2 class="grp">${esc(t("rdCurve"))}</h2><div class="sgrp fc" data-span="${span}" data-pts="${pts.map(v => Math.round(v * 10) / 10).join(",")}">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("rdCurveAria", { a: r, b: end, d: fmtDayShort(endIso) }))}">
+      <defs><linearGradient id="fcFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brain)" stop-opacity=".22"/><stop offset="1" stop-color="var(--brain)" stop-opacity="0"/></linearGradient></defs>
+      ${grid}<path d="${area}" fill="url(#fcFill)"/><path d="${d}" class="fc-l"/>
+      <circle cx="${x(0)}" cy="${y(pts[0])}" r="5" class="fc-d"/><circle cx="${x(N)}" cy="${y(end)}" r="4" class="fc-d fc-e"/>
+      <text x="${x(N)}" y="${Math.max(T + 10, y(end) - 10)}" class="fc-v" text-anchor="end">${end}%</text>
+      <text x="${L}" y="${H - 6}" class="fc-t">${esc(t("legToday"))}</text>
+      <text x="${W - R}" y="${H - 6}" class="fc-t" text-anchor="end">${esc(toExam ? `${t("exam")} · ${fmtDayShort(endIso)}` : fmtDayShort(endIso))}</text>
+      <g class="fc-hv" style="display:none"><line class="fc-x" y1="${T}" y2="${y(0)}"/><circle r="5" class="fc-d"/></g>
+    </svg><div class="fc-tip" hidden></div></div>
+    <p class="dp-foot fc-note">${esc(t("rdCurveNote"))}</p>`;
+}
+function bindFadeCurve() {
+  const box = $(".fc"); if (!box) return;
+  const svg = $("svg", box), hv = $(".fc-hv", box), tip = $(".fc-tip", box), pts = box.dataset.pts.split(",").map(Number), span = +box.dataset.span;
+  const N = pts.length - 1, W = 340, H = 150, L = 34, R = 12, T = 12, B = 26, y = v => T + (1 - v / 100) * (H - T - B);
+  const show = ev => {
+    const b = svg.getBoundingClientRect(), vx = (ev.clientX - b.left) / b.width * W, i = Math.round(Math.max(0, Math.min(1, (vx - L) / (W - L - R))) * N);
+    const cx = L + i / N * (W - L - R), day = Math.round(i / N * span);
+    $(".fc-x", hv).setAttribute("x1", cx); $(".fc-x", hv).setAttribute("x2", cx);
+    $("circle", hv).setAttribute("cx", cx); $("circle", hv).setAttribute("cy", y(pts[i])); hv.style.display = "";
+    tip.textContent = `${day ? fmtDayShort(addDays(today(), day)) : t("legToday")} · ${Math.round(pts[i])}%`; tip.hidden = false;
+    tip.style.left = `${Math.max(0, Math.min(b.width - tip.offsetWidth, cx / W * b.width - tip.offsetWidth / 2))}px`;
+  };
+  const hide = () => { hv.style.display = "none"; tip.hidden = true; }; // an SVG <g> has no hidden
+  svg.addEventListener("pointerdown", show); svg.addEventListener("pointermove", show);
+  // a finger lifting also "leaves": on a phone the day stays shown until the next touch; a mouse hides it on leaving
+  svg.addEventListener("pointerleave", ev => { if (ev.pointerType === "mouse") hide(); }); svg.addEventListener("pointercancel", hide);
+}
 function viewReady() {
   const r = readiness(), ls = allLessons(), done = ls.filter(lessonDone).length, now = Date.now();
   const started = ls.filter(l => lessonPct(l) > 0 && lastReview(l)), age = l => (now - lastReview(l)) / DAY;
@@ -1934,10 +1982,12 @@ function viewReady() {
   view().innerHTML = `<div class="set dp tint tint-ready${r >= 100 ? " tint-gold" : ""}">${dpHead(t("readinessTitle"))}
     ${dpTop(`<b class="dph-n${r >= 100 ? " w3" : ""}" data-to="${r}">0%</b>`, t("rdLabel"), esc(t("tgSub", { g: target() })), brainIcon(r, 116, true), `${brainIcon(r, 40)}<p>${why}</p>`, skip)}
     ${rdHow(r)}
+    ${fadeCurve(r)}
     ${r >= 100 ? "" : `<h2 class="grp">${t("rdGoals")}</h2>${milestones(r)}`}
     <h2 class="grp">${t("profChapters")}</h2><div class="sgrp">${chapRows(chapterReady)}</div>
     <p class="dp-foot">${t("popReadySub")}</p></div>`;
   countUp(view(), ".dph-n");
+  bindFadeCurve();
   dpScroll();
 }
 // the exam day as a tear-off calendar page: the month on the red band, the day under it

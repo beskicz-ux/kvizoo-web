@@ -760,6 +760,9 @@ export default {
  "rdHow": "Hazırlık ilk denemede doğru cevaplarla artar: hatalarını düzelt, sonra seviyeleri altına taşı.",
 
  "rdHowGold": "Hazırlık, ilk seferde doğru cevaplarla artar: seviyeleri altına taşı.",
+ "rdCurve": "Pratik yapmazsan",
+ "rdCurveNote": "Pratik yaptığın her gün daha yavaş düşer.",
+ "rdCurveAria": "Pratiksiz hazırlık: bugün %{a}, {d} tarihinde %{b}.",
  "rdWhyFade": "{name}: {days} tekrarsız.",
  "rdWhyLevels": "{y} seviyeden {x} tanesi bitti.",
  "rdWhyFresh": "Öğrendiğin her şey taze.",

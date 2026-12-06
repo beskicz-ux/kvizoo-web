@@ -751,6 +751,9 @@ export default {
  "rdHow": "Kesiapan naik dengan jawaban benar sejak percobaan pertama: perbaiki kesalahanmu, lalu bawa level ke emas.",
 
  "rdHowGold": "Kesiapan naik dengan jawaban benar sejak percobaan pertama: bawa level ke emas.",
+ "rdCurve": "Tanpa latihan",
+ "rdCurveNote": "Setiap hari kamu berlatih, turunnya makin lambat.",
+ "rdCurveAria": "Kesiapan tanpa latihan: hari ini {a}%, pada {d} {b}%.",
  "rdWhyFade": "{name}: {days} tanpa mengulang.",
  "rdWhyLevels": "{x} dari {y} level selesai.",
  "rdWhyFresh": "Semua yang sudah kamu pelajari masih segar.",

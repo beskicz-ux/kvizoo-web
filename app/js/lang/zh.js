@@ -751,6 +751,9 @@ export default {
  "rdHow": "第一次就答对，准备度才会上升：先改正错题，再把关卡刷成金色。",
 
  "rdHowGold": "第一次就答对，准备度就会上升：把关卡练到金色。",
+ "rdCurve": "如果不练习",
+ "rdCurveNote": "每多练习一天，下降就更慢。",
+ "rdCurveAria": "不练习时的准备度：今天 {a}%，{d} 为 {b}%。",
  "rdWhyFade": "{name}：已经 {days} 没复习。",
  "rdWhyLevels": "已完成 {x}/{y} 个关卡。",
  "rdWhyFresh": "你学过的内容都还很新鲜。",

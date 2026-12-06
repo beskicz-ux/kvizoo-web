@@ -751,6 +751,9 @@ export default {
  "rdHow": "준비도는 첫 시도에 맞힌 답으로 올라요. 틀린 문제를 고치고, 레벨을 골드로 만드세요.",
 
  "rdHowGold": "준비도는 처음에 맞힌 답으로 올라가요: 레벨을 골드로 만드세요.",
+ "rdCurve": "연습하지 않으면",
+ "rdCurveNote": "연습한 날이 많을수록 더 천천히 내려가요.",
+ "rdCurveAria": "연습하지 않을 때 준비도: 오늘 {a}%, {d} {b}%.",
  "rdWhyFade": "{name}: {days} 동안 복습 안 함.",
  "rdWhyLevels": "{y}개 레벨 중 {x}개 완료.",
  "rdWhyFresh": "배운 내용이 모두 생생해요.",

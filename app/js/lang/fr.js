@@ -769,6 +769,9 @@ export default {
  "rdHow": "La préparation monte avec les bonnes réponses du premier coup : corrige tes erreurs, puis passe les niveaux en or.",
 
  "rdHowGold": "La préparation monte avec les bonnes réponses du premier coup : passe les niveaux en or.",
+ "rdCurve": "Sans t'entraîner",
+ "rdCurveNote": "Chaque jour d'entraînement la fait baisser plus lentement.",
+ "rdCurveAria": "Préparation sans entraînement : {a} % aujourd'hui, {b} % le {d}.",
  "rdWhyFade": "{name} : {days} sans révision.",
  "rdWhyLevels": "{x} niveaux sur {y} terminés.",
  "rdWhyFresh": "Tout ce que tu as appris est frais.",

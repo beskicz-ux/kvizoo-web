@@ -769,6 +769,9 @@ export default {
  "rdHow": "A preparação sobe com respostas certas à primeira: corrige os teus erros e depois leva os níveis a ouro.",
 
  "rdHowGold": "A preparação sobe com respostas certas à primeira: leva os níveis a ouro.",
+ "rdCurve": "Sem praticar",
+ "rdCurveNote": "Cada dia que praticas, desce mais devagar.",
+ "rdCurveAria": "Preparação sem praticar: hoje {a}%, a {d} {b}%.",
  "rdWhyFade": "{name}: {days} sem revisão.",
  "rdWhyLevels": "{x} de {y} níveis feitos.",
  "rdWhyFresh": "Tudo o que você aprendeu está fresco.",

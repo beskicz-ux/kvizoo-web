@@ -778,6 +778,9 @@ export default {
  "rdHow": "Gotowość rośnie z odpowiedziami dobrymi za pierwszym razem: popraw błędy, potem zdobądź złoto w poziomach.",
 
  "rdHowGold": "Gotowość rośnie z odpowiedziami dobrymi za pierwszym razem: doprowadź poziomy do złota.",
+ "rdCurve": "Bez ćwiczeń",
+ "rdCurveNote": "Każdy dzień nauki sprawia, że spada wolniej.",
+ "rdCurveAria": "Gotowość bez ćwiczeń: dziś {a}%, {d} {b}%.",
  "rdWhyFade": "{name}: {days} bez powtórki.",
  "rdWhyLevels": "Ukończone {x} z {y} poziomów.",
  "rdWhyFresh": "Wszystko, co umiesz, jest świeże.",

@@ -760,6 +760,9 @@ export default {
  "rdHow": "Die Bereitschaft steigt mit Antworten, die beim ersten Mal stimmen: Fehler üben, dann Level auf Gold bringen.",
 
  "rdHowGold": "Die Bereitschaft steigt mit Antworten, die beim ersten Mal stimmen: Bring Level auf Gold.",
+ "rdCurve": "Ohne Üben",
+ "rdCurveNote": "Jeder Tag, an dem du übst, lässt sie langsamer sinken.",
+ "rdCurveAria": "Bereitschaft ohne Üben: heute {a} %, am {d} {b} %.",
  "rdWhyFade": "{name}: {days} ohne Wiederholung.",
  "rdWhyLevels": "{x} von {y} Level geschafft.",
  "rdWhyFresh": "Alles, was du gelernt hast, ist frisch.",

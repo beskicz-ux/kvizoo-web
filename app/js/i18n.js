@@ -648,6 +648,9 @@ D.cs = {
     rdHow: "Připravenost roste se správnými odpověďmi napoprvé: oprav chyby, pak dej úrovně na zlato.",
 
     rdHowGold: "Připravenost roste se správnými odpověďmi napoprvé: dej úrovně na zlato.",
+    rdCurve: "Bez opakování",
+    rdCurveNote: "Každý den, kdy se učíš, klesá pomaleji.",
+    rdCurveAria: "Připravenost bez opakování: dnes {a} %, {d} {b} %.",
     rdWhyFade: "{name}: {days} bez opakování.", rdWhyLevels: "Hotovo {x} z {y} úrovní.", rdWhyFresh: "Všechno, co umíš, máš čerstvé.", rdWhyNone: "Dokonči první úroveň a mozek se začne plnit.", exDays: "Dny učení", exTime: "Čas učení", rdLabel: "připravenost na test", rdGoals: "Milníky", rdChLine: "{x}/{y} naučeno", rdNotStarted: "Zatím nezačato", exDay0: "Test je dnes. Hodně štěstí!", exToday: "Dnes {a} z {b}", exGoalDone: "Denní cíl splněn", exStreak: "Série", exLast7: "Posledních 7 dní",
     setTutor: "Lektor",
     setRemind: "Připomínky",
@@ -1401,6 +1404,9 @@ D.en = {
     rdHow: "Readiness rises with answers right first time: fix your mistakes, then take levels to gold.",
 
     rdHowGold: "Readiness rises with answers right first time: take levels to gold.",
+    rdCurve: "Without practice",
+    rdCurveNote: "Every day you practise, it falls more slowly.",
+    rdCurveAria: "Readiness without practice: {a}% today, {b}% on {d}.",
     rdWhyFade: "{name}: {days} without review.", rdWhyLevels: "{x} of {y} levels done.", rdWhyFresh: "Everything you've learned is fresh.", rdWhyNone: "Finish your first level and the brain starts to fill.", exDays: "Days studied", exTime: "Time studied", rdLabel: "ready for the test", rdGoals: "Milestones", rdChLine: "{x}/{y} learned", rdNotStarted: "Not started yet", exDay0: "Exam today. Good luck!", exToday: "Today {a} of {b}", exGoalDone: "Daily goal done", exStreak: "Study streak", exLast7: "Last 7 days",
     setTutor: "Tutor",
     setRemind: "Reminders",

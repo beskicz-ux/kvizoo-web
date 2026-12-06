@@ -751,6 +751,9 @@ export default {
  "rdHow": "Mức sẵn sàng tăng khi bạn trả lời đúng ngay lần đầu: sửa lỗi sai, rồi đưa các cấp độ lên vàng.",
 
  "rdHowGold": "Mức sẵn sàng tăng khi trả lời đúng ngay lần đầu: đưa các cấp lên vàng.",
+ "rdCurve": "Nếu không luyện tập",
+ "rdCurveNote": "Mỗi ngày bạn luyện tập, nó giảm chậm hơn.",
+ "rdCurveAria": "Mức sẵn sàng nếu không luyện tập: hôm nay {a}%, ngày {d} còn {b}%.",
  "rdWhyFade": "{name}: {days} chưa ôn.",
  "rdWhyLevels": "Đã xong {x}/{y} cấp độ.",
  "rdWhyFresh": "Mọi thứ bạn đã học đều còn mới.",

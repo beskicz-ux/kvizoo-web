@@ -769,6 +769,9 @@ export default {
  "rdHow": "La preparazione sale con le risposte giuste al primo colpo: correggi gli errori, poi porta i livelli all'oro.",
 
  "rdHowGold": "La preparazione sale con le risposte giuste al primo colpo: porta i livelli all'oro.",
+ "rdCurve": "Senza esercizio",
+ "rdCurveNote": "Ogni giorno che ti eserciti, scende più piano.",
+ "rdCurveAria": "Preparazione senza esercizio: oggi {a}%, il {d} {b}%.",
  "rdWhyFade": "{name}: {days} senza ripasso.",
  "rdWhyLevels": "{x} livelli su {y} completati.",
  "rdWhyFresh": "Tutto quello che hai imparato è fresco.",

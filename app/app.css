@@ -2749,3 +2749,17 @@ body:has(.pl){background:radial-gradient(120% 55% at 50% 0%, #7a5cff 0%, transpa
 .rd-how p{margin:0 0 12px; color:var(--muted); font-size:15px; line-height:1.4; text-wrap:pretty}
 /* wraps to two lines: a long level name was cut off at both ends on phones (Anna, 2026-12-06) */
 .rd-how .btn-p{text-decoration:none; white-space:normal; text-align:center; line-height:1.25; padding:12px 20px; box-sizing:border-box; height:auto; min-height:50px}
+
+/* Where readiness goes without practice (2026-12-06): one smooth line in the readiness colour over a soft fill, a recessive grid,
+   today's dot and the end value. A finger or pointer on it shows that day (.fc-tip). */
+.fc{position:relative; padding:10px 8px 4px}
+.fc svg{display:block; width:100%; height:auto; touch-action:pan-y; cursor:crosshair; overflow:visible}
+.fc-g{stroke:var(--line); stroke-width:1}
+.fc-t{fill:var(--muted); font-size:11px; font-weight:500}
+.fc-v{fill:var(--text); font-size:13px; font-weight:700; font-variant-numeric:tabular-nums}
+.fc-l{fill:none; stroke:var(--brain); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round}
+.fc-d{fill:var(--brain); stroke:var(--surface); stroke-width:2}
+.fc-e{fill:var(--surface); stroke:var(--brain)}
+.fc-x{stroke:var(--muted); stroke-width:1; stroke-dasharray:3 3}
+.fc-tip{position:absolute; top:4px; padding:4px 9px; border-radius:9px; background:var(--text); color:var(--surface); font-size:12px; font-weight:600; white-space:nowrap; pointer-events:none; font-variant-numeric:tabular-nums}
+.fc-note{margin-top:8px}
