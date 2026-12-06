@@ -776,6 +776,8 @@ export default {
  "goal30": "Na serio",
  "goal60": "Na maksa",
  "rdHow": "Gotowość rośnie z odpowiedziami dobrymi za pierwszym razem: popraw błędy, potem zdobądź złoto w poziomach.",
+
+ "rdHowGold": "Gotowość rośnie z odpowiedziami dobrymi za pierwszym razem: doprowadź poziomy do złota.",
  "rdWhyFade": "{name}: {days} bez powtórki.",
  "rdWhyLevels": "Ukończone {x} z {y} poziomów.",
  "rdWhyFresh": "Wszystko, co umiesz, jest świeże.",

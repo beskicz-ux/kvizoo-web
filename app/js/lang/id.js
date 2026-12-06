@@ -749,6 +749,8 @@ export default {
  "goal30": "Serius",
  "goal60": "Total",
  "rdHow": "Kesiapan naik dengan jawaban benar sejak percobaan pertama: perbaiki kesalahanmu, lalu bawa level ke emas.",
+
+ "rdHowGold": "Kesiapan naik dengan jawaban benar sejak percobaan pertama: bawa level ke emas.",
  "rdWhyFade": "{name}: {days} tanpa mengulang.",
  "rdWhyLevels": "{x} dari {y} level selesai.",
  "rdWhyFresh": "Semua yang sudah kamu pelajari masih segar.",

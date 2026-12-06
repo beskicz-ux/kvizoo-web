@@ -749,6 +749,8 @@ export default {
  "goal30": "진지하게",
  "goal60": "올인",
  "rdHow": "준비도는 첫 시도에 맞힌 답으로 올라요. 틀린 문제를 고치고, 레벨을 골드로 만드세요.",
+
+ "rdHowGold": "준비도는 처음에 맞힌 답으로 올라가요: 레벨을 골드로 만드세요.",
  "rdWhyFade": "{name}: {days} 동안 복습 안 함.",
  "rdWhyLevels": "{y}개 레벨 중 {x}개 완료.",
  "rdWhyFresh": "배운 내용이 모두 생생해요.",

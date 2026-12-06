@@ -2747,4 +2747,5 @@ body:has(.pl){background:radial-gradient(120% 55% at 50% 0%, #7a5cff 0%, transpa
 /* All levels done, readiness under 100: one line on what raises it, one button (Anna, 2026-12-06) */
 .rd-how{margin:20px 16px 0}
 .rd-how p{margin:0 0 12px; color:var(--muted); font-size:15px; line-height:1.4; text-wrap:pretty}
-.rd-how .btn-p{text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-inline:20px; box-sizing:border-box}
+/* wraps to two lines: a long level name was cut off at both ends on phones (Anna, 2026-12-06) */
+.rd-how .btn-p{text-decoration:none; white-space:normal; text-align:center; line-height:1.25; padding:12px 20px; box-sizing:border-box; height:auto; min-height:50px}

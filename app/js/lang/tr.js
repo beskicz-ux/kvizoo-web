@@ -758,6 +758,8 @@ export default {
  "goal30": "Ciddi",
  "goal60": "Tam gaz",
  "rdHow": "Hazırlık ilk denemede doğru cevaplarla artar: hatalarını düzelt, sonra seviyeleri altına taşı.",
+
+ "rdHowGold": "Hazırlık, ilk seferde doğru cevaplarla artar: seviyeleri altına taşı.",
  "rdWhyFade": "{name}: {days} tekrarsız.",
  "rdWhyLevels": "{y} seviyeden {x} tanesi bitti.",
  "rdWhyFresh": "Öğrendiğin her şey taze.",

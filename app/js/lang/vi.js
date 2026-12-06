@@ -749,6 +749,8 @@ export default {
  "goal30": "Nghiêm túc",
  "goal60": "Hết mình",
  "rdHow": "Mức sẵn sàng tăng khi bạn trả lời đúng ngay lần đầu: sửa lỗi sai, rồi đưa các cấp độ lên vàng.",
+
+ "rdHowGold": "Mức sẵn sàng tăng khi trả lời đúng ngay lần đầu: đưa các cấp lên vàng.",
  "rdWhyFade": "{name}: {days} chưa ôn.",
  "rdWhyLevels": "Đã xong {x}/{y} cấp độ.",
  "rdWhyFresh": "Mọi thứ bạn đã học đều còn mới.",

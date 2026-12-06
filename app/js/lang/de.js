@@ -758,6 +758,8 @@ export default {
  "goal30": "Ernsthaft",
  "goal60": "Vollgas",
  "rdHow": "Die Bereitschaft steigt mit Antworten, die beim ersten Mal stimmen: Fehler üben, dann Level auf Gold bringen.",
+
+ "rdHowGold": "Die Bereitschaft steigt mit Antworten, die beim ersten Mal stimmen: Bring Level auf Gold.",
  "rdWhyFade": "{name}: {days} ohne Wiederholung.",
  "rdWhyLevels": "{x} von {y} Level geschafft.",
  "rdWhyFresh": "Alles, was du gelernt hast, ist frisch.",

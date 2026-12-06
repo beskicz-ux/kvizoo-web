@@ -767,6 +767,8 @@ export default {
  "goal30": "Intenso",
  "goal60": "Al massimo",
  "rdHow": "La preparazione sale con le risposte giuste al primo colpo: correggi gli errori, poi porta i livelli all'oro.",
+
+ "rdHowGold": "La preparazione sale con le risposte giuste al primo colpo: porta i livelli all'oro.",
  "rdWhyFade": "{name}: {days} senza ripasso.",
  "rdWhyLevels": "{x} livelli su {y} completati.",
  "rdWhyFresh": "Tutto quello che hai imparato è fresco.",

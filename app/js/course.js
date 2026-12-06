@@ -1908,7 +1908,8 @@ function rdHow(r) {
   if (r >= 100 || !ls.length || !ls.every(lessonDone)) return "";
   const weak = ls.filter(l => l.items.length && !S.lessons["gold:" + l.id]).sort((a, b) => lessonWorth(a) - lessonWorth(b))[0];
   const go = mistakeIds().length ? [`#/s/${SLUG}/review/mistakes`, t("pracMistakes")] : weak ? [`#/s/${SLUG}/gold/${encodeURIComponent(weak.id)}`, `${t("goldGo")}: ${weak.title}`] : [`#/s/${SLUG}/review/mix`, t("taskMix")];
-  return `<div class="rd-how"><p>${esc(t("rdHow"))}</p><a class="btn-p" id="rdGo" href="${go[0]}">${esc(go[1])}</a></div>`;
+  // with no mistakes left (a retry clears them) the line names only gold, not "fix your mistakes" (Anna, 2026-12-06)
+  return `<div class="rd-how"><p>${esc(t(mistakeIds().length ? "rdHow" : "rdHowGold"))}</p><a class="btn-p" id="rdGo" href="${go[0]}">${esc(go[1])}</a></div>`;
 }
 function viewReady() {
   const r = readiness(), ls = allLessons(), done = ls.filter(lessonDone).length, now = Date.now();

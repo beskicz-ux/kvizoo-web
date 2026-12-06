@@ -767,6 +767,8 @@ export default {
  "goal30": "Sérieux",
  "goal60": "À fond",
  "rdHow": "La préparation monte avec les bonnes réponses du premier coup : corrige tes erreurs, puis passe les niveaux en or.",
+
+ "rdHowGold": "La préparation monte avec les bonnes réponses du premier coup : passe les niveaux en or.",
  "rdWhyFade": "{name} : {days} sans révision.",
  "rdWhyLevels": "{x} niveaux sur {y} terminés.",
  "rdWhyFresh": "Tout ce que tu as appris est frais.",

@@ -776,6 +776,8 @@ export default {
  "goal30": "Vážne",
  "goal60": "Naplno",
  "rdHow": "Pripravenosť rastie so správnymi odpoveďami na prvý raz: oprav chyby, potom daj úrovne na zlato.",
+
+ "rdHowGold": "Pripravenosť rastie so správnymi odpoveďami na prvý raz: daj úrovne na zlato.",
  "rdWhyFade": "{name}: {days} bez opakovania.",
  "rdWhyLevels": "Hotovo {x} z {y} úrovní.",
  "rdWhyFresh": "Všetko, čo vieš, máš čerstvé.",

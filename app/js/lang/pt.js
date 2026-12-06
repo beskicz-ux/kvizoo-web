@@ -767,6 +767,8 @@ export default {
  "goal30": "Pra valer",
  "goal60": "Com tudo",
  "rdHow": "A preparação sobe com respostas certas à primeira: corrige os teus erros e depois leva os níveis a ouro.",
+
+ "rdHowGold": "A preparação sobe com respostas certas à primeira: leva os níveis a ouro.",
  "rdWhyFade": "{name}: {days} sem revisão.",
  "rdWhyLevels": "{x} de {y} níveis feitos.",
  "rdWhyFresh": "Tudo o que você aprendeu está fresco.",
