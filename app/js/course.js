@@ -826,9 +826,12 @@ function viewMap() {
       const big = n.cur ? CURX : 0, ny = y + STEPY / 2 + big * .75, nx = CX + SWAY[k % SWAY.length] * sw;
       pts.push([nx, ny]);
       zn.push([nx, ny, n.cur ? 50 : 40]); if (n.cur) zn.push([nx, ny - 64, 30]); // the striped ring, and the "Start" bubble above it
-      const state = n.locked || n.next || n.pending ? "nlock" : n.cur ? "cur" : n.gold ? "gold" : n.done ? "done" : "cur";
-      const icon = n.locked || n.next || n.pending ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
-      const rp = !n.cur ? null : n.kind === "test" ? chapterReady(ui) : lessonReady(n.l); // the ring only goes round the level in progress
+      // The current level still being written (2026-12-07) looks open, Start and all; a tap says it is nearly ready and the map
+      // reloads once it is. Only levels further on wait behind a padlock, like Duolingo.
+      const shut = n.locked || n.next || (n.pending && !n.cur);
+      const state = shut ? "nlock" : n.cur ? "cur" + (n.pending ? " prep" : "") : n.gold ? "gold" : n.done ? "done" : "cur";
+      const icon = shut ? MAP_ICONS.lock : n.kind === "test" ? MAP_ICONS.dumbbell : MAP_ICONS.star;
+      const rp = !n.cur || n.pending ? null : n.kind === "test" ? chapterReady(ui) : lessonReady(n.l); // the ring only goes round the level in progress
       // every open level that isn't finished shows its stripes; a finished one shows none (Marek, 2026-12-03)
       let rs = n.locked || n.next || n.pending || n.done ? null : ringParts(n.kind === "test" ? u.lessons.flatMap(l => l.items) : n.l.items, n.kind === "test");
       if (rs && rs.every(f => f >= 1)) rs = null;
@@ -912,7 +915,13 @@ function viewMap() {
   document.addEventListener("pointerdown", MAPPOP_OFF = e => { if (!e.target.closest(".npop, .n .c, .exam .c")) $(".npop")?.remove(); }, true);
   requestAnimationFrame(() => { scrollTo({ top: Math.max(0, mwTop() + (curPt >= 0 ? curY : EXAMY) - innerHeight * .55), behavior: "instant" }); onScroll(false); });
   if (locked && ACCESS.building) watchRest();
-  if (C.meta?.levels) { const c = list[cur]; if (c?.kind === "lesson" && c.l.pending) levelOpen(c.l.id); watchLevels(); enLoad(); }
+  if (C.meta?.levels) {
+    // The level the map is on and the next two are built ahead (Marek, 2026-12-07): finishing a level brings the map here with
+    // the next one as Start, and pc-api queues whichever of the next few aren't written yet, without counting it as an open.
+    const c = list[cur];
+    if (c?.kind === "lesson") { const no = levelNoOf(c.l.id); if (allLessons().some(l => l.pending && levelNoOf(l.id) >= no && levelNoOf(l.id) <= no + 3)) levelOpen(c.l.id, !c.l.pending); }
+    watchLevels(); enLoad();
+  }
 }
 // Jump to a chapter (Plus and Max, decision 2026-12-06): open its first level. The chapters skipped stay unfinished and
 // count 0 % toward readiness. A course built in full (every course while PC_LEVELS is off) just opens that lesson; a level
@@ -1220,11 +1229,12 @@ function enGate() {
   setTimeout(() => enOut(), 60);
   return true;
 }
-function levelOpen(id) {
+// ahead: only build the levels from this one on, ahead of the student (the map landing on it); not an open
+function levelOpen(id, ahead = false) {
   const no = levelNoOf(id);
   if (!C?.meta?.levels || !no) return;
   // a chapter start ahead of the student needs a plan (pc-api 403 jump_needs_plan): say what Plus gives
-  api("level_open", { session: TOKEN, level: no }).catch(e => { if (e?.code === "jump_needs_plan") jumpSheet(C.units.findIndex(u => u.lessons.some(l => l.id === id))); });
+  api("level_open", { session: TOKEN, level: no, ...(ahead ? { ahead: true } : {}) }).catch(e => { if (!ahead && e?.code === "jump_needs_plan") jumpSheet(C.units.findIndex(u => u.lessons.some(l => l.id === id))); });
 }
 // Levels within reach: the one the map is on and the next three. Waits at most 10 min a visit.
 function watchLevels(first = true) {

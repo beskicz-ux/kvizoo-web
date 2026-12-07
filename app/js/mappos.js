@@ -20,7 +20,9 @@ export function mapPosition(list) {
   const ahead = list.findIndex((n, i) => i > last && !n.done);
   const cur = ahead >= 0 ? ahead : list.findIndex(n => !n.done);
   list.forEach((n, i) => {
-    n.cur = i === cur && !n.locked && !n.pending;
+    // A level still being written can be the current one (Marek, 2026-12-07: the next level is open the moment the one
+    // before it is done, like Duolingo, never a padlock while it builds). Only a level behind the paywall gets no Start.
+    n.cur = i === cur && !n.locked;
     n.behind = i < last && !n.done;
     n.next = cur >= 0 && i > cur && i > last && !n.done && !n.jump;
   });

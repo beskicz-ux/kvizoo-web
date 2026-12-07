@@ -394,6 +394,7 @@ body.map-page .pc-unlock{margin:10px var(--gutter) 0}
 @keyframes halo{50%{transform:scale(1.07); opacity:.55}}
 @media (prefers-reduced-motion:reduce){ .n.cur .c:before{animation:none} }
 .n.cur .c svg{width:34px; height:34px}
+.n.cur.prep .c svg{opacity:.6} /* the next level is still being written (2026-12-07): open, Start and all, its star a little faint */
 .n.nlock .c{--nc:var(--lockbg); --nl:var(--lockedge); color:var(--lockink); box-shadow:0 6px 0 var(--nl); background:var(--nc)}
 .n.nlock .c svg{filter:none}
 .n.test .c{width:76px; height:63px; box-shadow:0 7px 0 var(--nl), 0 12px 16px -6px #0004}
