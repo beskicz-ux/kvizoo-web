@@ -2082,15 +2082,11 @@ html.native .boot{animation:none}
 .n .start{background:var(--bg); color:var(--chc); border:2px solid var(--chc); box-shadow:0 3px 0 color-mix(in srgb, var(--chc) 55%, #000); padding:6px 14px}
 .n .start:after{border-top-color:var(--chc)}
 .udiv{margin-top:10px}
-/* "Jump here" under a chapter's line (Plus and Max, 2026-12-06): one quiet pill, the Plus tag the only colour without a plan */
-.ujump{position:absolute; left:0; right:0; z-index:2; display:flex; justify-content:center; pointer-events:none}
-.ujump button{pointer-events:auto; display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px 0 10px; border-radius:999px;
-  border:1.5px solid var(--edge, var(--line)); background:var(--surface); color:var(--text); font:700 14px var(--font); cursor:pointer;
-  -webkit-tap-highlight-color:transparent; transition:transform .12s}
-.ujump button:active{transform:scale(.96)}
-.ujump svg{width:16px; height:16px; color:var(--accent)}
-.ujump em{font:800 11px var(--font); font-style:normal; letter-spacing:.03em; padding:3px 7px; border-radius:999px; background:var(--accent); color:var(--on-accent, #fff); margin-left:2px}
-@media (prefers-reduced-motion:no-preference){ .enter .ujump{animation:enUp .5s cubic-bezier(.2,.9,.25,1) both; animation-delay:calc(var(--i) * 70ms + 140ms)} }
+/* "Jump here?" (Plus and Max, 2026-12-06; Duolingo-style 2026-12-07): the first level of a chapter ahead is a circle in the
+   chapter's colour with a fast-forward icon, the bobbing bubble over it asks; without a plan the bubble carries a Plus tag */
+.n.jumpn .c svg{width:32px; height:32px; fill:none; stroke-width:2.6}
+.n.jumpn .start{display:inline-flex; align-items:center; gap:6px}
+.n.jumpn .start em{font:800 10px var(--font); font-style:normal; letter-spacing:.03em; text-transform:none; padding:2px 6px; border-radius:999px; background:var(--chc); color:#fff}
 .jump-sh{text-align:center}
 .jump-ic{display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; margin:4px auto 12px; border-radius:50%; background:var(--accent-soft); color:var(--accent)}
 .jump-ic svg{width:28px; height:28px}

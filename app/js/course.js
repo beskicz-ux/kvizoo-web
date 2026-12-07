@@ -731,15 +731,10 @@ function framed(page, main) {
 
 /* ---------- the map: one column, bottom-up, chapters in colour ---------- */
 // Every chapter ends with a test (a mixed round of the chapter's items). Levels open one after another.
-// Before buying, the map shows the free lessons and only the next GRAY_SHOWN locked ones (Marek, 2026-11-13); a card after
-// them says how much more the full course has. cut: the first lesson left off the map, or null when everything shows.
-const GRAY_SHOWN = 3;
-function mapCut() {
-  if (ACCESS.paid) return null;
-  let gray = 0;
-  for (const [ui, u] of C.units.entries()) for (const [k, l] of u.lessons.entries()) if (l.locked && ++gray > GRAY_SHOWN) return { ui, k };
-  return null;
-}
+// cut: the first lesson left off the map, or null when everything shows.
+// Since 2026-12-07 (Marek, after Duolingo) the map shows the whole course: every level as a circle, built or not, and no
+// "+ N more in the full course" card. mapCut stays as the one switch in case a cut is ever wanted again.
+function mapCut() { return null; }
 const onMap = (cut, ui, k) => !cut || ui < cut.ui || (ui === cut.ui && k < cut.k);
 function nodes(cut = null) {
   keepDone();
@@ -761,7 +756,6 @@ function nodes(cut = null) {
 const MAPMAX = 590; // widest the map gets; wider screens get the side panel instead of empty map
 // Top-down like a book: chapter divider, its levels, the next chapter, and the exam goal at the end.
 const TOPPAD = 54, EXAMH = 380, DIVH = 56; // DIVH: the "— next chapter —" line between chapters plus the gap under it
-const JUMPH = 36; // the "Jump here" pill under a chapter's line, and the air under it (on top of DIVH)
 // Desktop (side panel showing) packs the nodes tighter with a gentler zig-zag; phones keep the roomier map.
 // the short name under a level: the course's own short title if it has one, else the topic half of "Topic: detail"
 const mapName = l => {
@@ -813,13 +807,20 @@ function viewMap() {
     // Like Duolingo (Marek, 2026-12-03): one chapter banner pinned on top shows the chapter in view; in the map a
     // chapter only starts with a thin "— title —" line (none before the first, the banner already names it).
     if (ui > 0) { out += `<div class="udiv" style="top:${y}px"><span>${esc(u.title)}</span></div>`; y += DIVH; }
-    if (jumpable(ui)) {
-      out += `<div class="ujump" style="top:${y - 6}px"><button type="button" data-jump="${ui}">${JUMP_IC}<span>${t("mapJump")}</span>${hasPlan() ? "" : `<em>Plus</em>`}</button></div>`;
-      zn.push([CX, y + 11, 84]); // the zoo keeps clear of it like of a level
-      y += JUMPH;
-    }
+    const jumpHere = jumpable(ui);
     let lj = 0; const nLessons = byCh[ui].filter(n => n.kind !== "test").length;
     byCh[ui].forEach((n, j) => {
+      // Like Duolingo (Marek, 2026-12-07): the first level of a chapter ahead IS the jump, a circle in the chapter's colour
+      // with a fast-forward icon and a bobbing "Jump here?" bubble over it, not a pill above the chapter.
+      if (jumpHere && j === 0) {
+        y += 40; // room for the bubble under the chapter line
+        const ny = y + STEPY / 2, nx = CX + SWAY[k % SWAY.length] * sw;
+        pts.push([nx, ny]); zn.push([nx, ny, 40], [nx - 45, ny - 76, 50], [nx + 45, ny - 76, 50]); // the circle, and the wide bubble over it
+        out += `<div class="n jumpn" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}"><span class="start" aria-hidden="true">${t("mapJump")}?${hasPlan() ? "" : `<em>Plus</em>`}</span><button class="c" type="button" data-jump="${ui}" aria-label="${esc(t("mapJump") + ": " + u.title)}">${JUMP_IC}</button></div>`;
+        if (k === focus) { curPt = pts.length - 1; curY = ny; }
+        y += STEPY; k++; lj++;
+        return;
+      }
       if (n.cur && j === 0 && ui > 0) y += 36; // room for the "Start" bubble under the chapter line
       else if (n.cur && j > 0) y += 20; // and above the striped ring, clear of the level before it
       const big = n.cur ? CURX : 0, ny = y + STEPY / 2 + big * .75, nx = CX + SWAY[k % SWAY.length] * sw;
@@ -845,7 +846,7 @@ function viewMap() {
     // The map zoo (Marek, 2026-12-03, replaces the single tutor beside "Start"): one animal per chapter, on the spot of its
     // chapter furthest from every level, its props and moves included ("they shouldn't touch the levels"). The tutor
     // comes back every third chapter. A chapter not open yet shows a grey silhouette, like Duolingo's.
-    const spot = zooSpot(cast[ui], zn.filter(p => p[1] > top - 160 && p[1] < y + 160), W, top + (ui > 0 ? DIVH : 0) + (jumpable(ui) ? JUMPH : 0), y + 12);
+    const spot = zooSpot(cast[ui], zn.filter(p => p[1] > top - 160 && p[1] < y + 160), W, top + (ui > 0 ? DIVH : 0), y + 12);
     if (spot) {
       const open = byCh[ui].some(n => !n.locked && !n.next);
       out += `<div class="zp${open ? "" : " ghost"}${cast[ui] === me ? " mine" : ""}" style="left:${spot.x}px;top:${spot.y}px;width:${spot.w}px">${zooScene(cast[ui], "", Math.floor(ui / 3))}</div>`;
@@ -853,12 +854,6 @@ function viewMap() {
     y += 16; // the same air above the next chapter's line as below it
     chTop.push([top, y]);
   });
-  // What the map leaves off: the other locked lessons, and the slides a free start didn't read yet. Taps go to the store (PRO or MAX).
-  const hidden = cut ? allLessons().filter(l => l.locked).length - GRAY_SHOWN : 0, more = ACCESS.paid ? 0 : C.meta?.morePages || 0;
-  if ((hidden > 0 || more > 0) && sells()) {
-    out += `<a class="mmore" href="#/unlock" style="top:${y}px;left:${CX}px"><i class="ul-ic">${ic.lock}</i><span><b>${esc(hidden > 0 ? t("mapMore", { x: lessonCount(hidden) }) : t("mapMoreSlidesOnly", { p: pl("pages", more) }))}</b>${hidden > 0 && more > 0 ? `<small>${esc(t("mapMoreSlides", { p: pl("pages", more) }))}</small>` : ""}<em>${t("mapMoreGo")}</em></span><i class="ul-go">${CHEV}</i></a>`;
-    y += 150;
-  }
   const EXAMY = y + 110, total = y + EXAMH;
   // Bright gold once every level is done or the exam is a week away; muted gold before that.
   const left = daysToExam(), all = list.length > 0 && list.every(n => n.done), near = all || (left != null && left <= 7);
