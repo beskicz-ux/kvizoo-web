@@ -9,18 +9,25 @@
 // Users tab (2026-11-19): one row per account: name, phone, email, the step it reached (generating → generated → level 1 started →
 //   level 1 done → more levels), levels done, slides, API cost. pc-api admin users (supabase/functions/pc-api/users.js).
 // Orders & courses tab: orders, courses, students, voice minutes, code reset.
+// 2026-12-07 (Marek: "improve my analytics a lot"): periods Today, Yesterday, 7/30/90 days or any two dates; the setup funnel
+//   (app and web, from the activity log of migration 036, and the web visit counter); who stopped after level 1 and why; a
+//   student view per account (levels, study time per day, sessions and the screen they left on, give or take a plan, test the
+//   course with their own progress, delete the account); a Live tab (who is in the app now, a feed of screens, the slide total).
+//   The Klára quiz cards show only when the quiz had visitors in the period.
 import { esc, api, store } from "./util.js";
 
 const root = document.getElementById("kz");
 let key = null, data = null, stats = null, users = null, usersErr = "", note = "", busy = false;
 const pref = (k, ok, dflt) => { try { const v = localStorage.getItem("pc.admin." + k); return v != null && ok(v) ? v : dflt; } catch { return dflt; } };
 const keep = (k, v) => { try { localStorage.setItem("pc.admin." + k, String(v)); } catch { /* fine */ } };
-let tab = pref("tab", v => ["stats", "users", "orders"].includes(v), "stats");
+let tab = pref("tab", v => ["stats", "live", "users", "orders"].includes(v), "stats");
 let days = +pref("days", v => [1, 7, 30, 90].includes(+v), 30);
-let metric = pref("metric", v => ["visitors", "leads", "signups", "sales"].includes(v), "visitors");
+// A period of whole days instead of "the last N": Yesterday, or two dates picked by hand. null = the last `days` days.
+let range = null, setup = null, live = null, liveT = null, view = null, viewData = null, viewErr = "";
+let metric = pref("metric", v => ["visitors", "leads", "uploads", "signups", "sales"].includes(v), "visitors");
 let qLink = pref("qlink", v => /^[a-z0-9._-]{1,40}$/.test(v), "");
 let more = pref("more", v => v === "1" || v === "0", "");
-let stepFilter = "all", query = "", sort = { k: "created_at", dir: -1 }, open = new Set();
+let stepFilter = "all", query = "", sort = { k: "created_at", dir: -1 };
 const call = (name, body = {}) => api("admin_" + name, { adminKey: key, ...body });
 const when = v => v ? new Date(v).toLocaleString("cs-CZ", { dateStyle: "short", timeStyle: "short" }) : "–";
 const mins = s => `${Math.round((s || 0) / 60)}`;
@@ -43,7 +50,7 @@ const notrack = () => { try { return !!localStorage.getItem("pc.notrack"); } cat
 const setNotrack = on => { try { on ? localStorage.setItem("pc.notrack", "1") : localStorage.removeItem("pc.notrack"); } catch { /* blocked */ } };
 
 function login(err = "") {
-  root.innerHTML = `<div class="kz-gate"><div><h1>Kvizoo <span>admin</span></h1><form class="kz-login" id="f">
+  root.innerHTML = `<div class="kz-gate"><div><h1>Kvizoo <span>admin</span></h1><p class="kz-gcount" hidden><b id="gsc">0</b>slides turned into courses</p><form class="kz-login" id="f">
     <input type="text" name="username" autocomplete="username" value="kvizoo-admin" hidden>
     <input class="ob-in" id="k" name="password" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Admin key" aria-label="Admin key">
     <button class="btn-p">Open</button><p class="kz-err" role="alert">${esc(err)}</p></form></div></div>`;
@@ -52,14 +59,19 @@ function login(err = "") {
     e.preventDefault();
     key = document.getElementById("k").value.trim();
     // One call checks the key; only then the others, so a wrong key costs one try, not three.
-    try { await loadStats(); setNotrack(true); } // this browser is Marek's: its visits stop counting (the box on the page undoes it)
+    try { await loadStats(); setNotrack(true); stopCount(); } // this browser is Marek's: its visits stop counting (the box on the page undoes it)
     catch (er) { key = null; return login(er.code === "too_many" ? "Too many wrong keys. Wait 10 minutes, or up to a day if many were tried from everywhere (your phone got an alert)." : er.code === "bad_admin" ? "That key doesn't work." : `Something broke: ${er.code || er.message}`); }
-    await loadUsers();
+    await Promise.all([loadUsers(), loadSetup()]);
     if (tab === "orders") await loadOrders();
+    if (tab === "live") await loadLive();
     paint();
   };
+  countSlides();
 }
-async function loadStats() { stats = await call("stats", { days }); }
+const periodBody = () => range ? { from: range.from, to: range.to } : { days };
+async function loadStats() { stats = await call("stats", periodBody()); }
+// The setup funnel needs pc-api with admin funnel; without it the card says so and the rest works.
+async function loadSetup() { try { setup = await call("funnel", periodBody()); } catch (e) { setup = { error: e.code || e.message }; } }
 // The Users tab needs pc-api with admin users; until it's deployed the rest of the page still works.
 async function loadUsers() {
   try { users = await call("users"); usersErr = ""; }
@@ -70,26 +82,36 @@ async function loadOrders() { try { data = await call("overview"); } catch (e) {
 // ---------- frame: title and tabs ----------
 function paint() {
   const tabBtn = (id, label, n) => `<button data-tab="${id}" aria-pressed="${tab === id}">${label}${n != null ? `<span class="kz-cnt">${num(n)}</span>` : ""}</button>`;
-  root.innerHTML = `<div class="kz-top"><h1>Kvizoo <span>admin</span></h1><div class="kz-tabs" role="group" aria-label="Sections">${tabBtn("stats", "Stats")}${tabBtn("users", "Users", users?.users.length)}${tabBtn("orders", "Orders &amp; courses")}</div></div>
+  root.innerHTML = `<div class="kz-top"><h1>Kvizoo <span>admin</span></h1><div class="kz-tabs" role="group" aria-label="Sections">${tabBtn("stats", "Stats")}${tabBtn("live", "Live", live ? live.activeNow : null)}${tabBtn("users", "Users", users?.users.length)}${tabBtn("orders", "Orders &amp; courses")}</div></div>
   ${note ? `<div class="kz-note">${note}</div>` : ""}<div id="body"></div>`;
   note = "";
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));
   const body = root.querySelector("#body");
-  if (tab === "stats") paintStats(body); else if (tab === "users") paintUsers(body); else paintOrders(body);
+  if (tab !== "live") stopLive();
+  if (tab === "stats") paintStats(body); else if (tab === "live") paintLive(body); else if (tab === "users") (view ? paintStudent(body) : paintUsers(body)); else paintOrders(body);
 }
 async function go(t) {
   if (busy) return;
   tab = t; keep("tab", t);
+  if (t === "users" && view && tab === "users") view = null; // tapping Users again goes back to the list
+  tab = t; keep("tab", t);
   if (t === "orders" && !data) { busy = true; root.querySelector("#body").innerHTML = `<p class="kz-muted">Loading…</p>`; await loadOrders(); busy = false; }
+  if (t === "live") { busy = true; await loadLive(); busy = false; }
   paint();
 }
-async function period(d) {
+// d: a number of days back (1 = today), or r: { from, to } whole days (Yesterday, or picked dates).
+async function period(d, r = null) {
   if (busy) return;
-  busy = true; days = d; keep("days", d);
-  root.querySelectorAll("[data-days]").forEach(b => { b.disabled = true; b.setAttribute("aria-pressed", String(+b.dataset.days === d)); });
-  try { await Promise.all([loadStats(), loadUsers()]); } catch (e) { note = `<span class="kz-err">Failed: ${esc(e.code || e.message)}</span>`; }
+  busy = true; range = r; if (!r) { days = d; keep("days", d); }
+  root.querySelectorAll("[data-days]").forEach(b => { b.disabled = true; });
+  try { await Promise.all([loadStats(), loadSetup()]); } catch (e) { note = `<span class="kz-err">Failed: ${esc(e.code || e.message)}</span>`; }
   busy = false; paint();
 }
+const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const yesterday = () => addDays(pragueDay(Date.now()), -1);
+// The period in words, for card headers.
+const periodName = () => !range ? (days === 1 ? "today" : `${days} days`)
+  : range.from === range.to ? (range.from === yesterday() ? "yesterday" : dayLabel(range.from)) : `${dayLabel(range.from)} – ${dayLabel(range.to)}`;
 
 // ---------- charts ----------
 // Nice round gridlines: up to 4 steps of 1, 2 or 5 × 10^k, whole numbers only.
@@ -171,8 +193,9 @@ const card = (title, inner, { aside = "", foot = "", flush = false } = {}) =>
 const SOURCE_NOTE = { direct: "typed in, a bookmark, or an app that hides it", unknown: "before visit counting, or no visit that day" };
 const srcLabel = s => `<b>${esc(s)}</b>${SOURCE_NOTE[s] ? `<span class="sub">${SOURCE_NOTE[s]}</span>` : ""}`;
 const PAGE_NAMES = {
-  "/": "Landing (kvizoo.com)", "/en/": "English share card", "/app/": "App: welcome", "/app/new": "Setup", "/app/new/files": "Setup 1: slides", "/app/new/date": "Setup 2: exam date",
-  "/app/new/tutor": "Setup 3: tutor", "/app/new/source": "Setup 4: where from", "/app/new/notify": "Setup 5: reminders", "/app/new/account": "Setup 6: account",
+  "/": "Landing (kvizoo.com)", "/en/": "English share card", "/app/": "App: welcome", "/app/new": "Setup", "/app/new/files": "Setup 1: slides", "/app/new/tutor": "Setup 2: tutor", "/app/new/ask": "Setup 3: questions",
+  "/app/new/formats": "Setup 4: question types", "/app/new/source": "Setup 5: where from", "/app/new/school": "Setup 6: school", "/app/new/date": "Setup 7: exam date",
+  "/app/new/notify": "Setup 8: reminders", "/app/new/account": "Setup 9: account", "/app/s/gold": "Gold round", "/app/s/voice": "Voice tutor", "/app/plus": "Plans (levels)",
   "/app/s": "Course home", "/app/s/lesson": "Lesson", "/app/s/practice": "Practice", "/app/s/review": "Review", "/app/s/test": "Test", "/app/s/notes": "Notes",
   "/app/s/progress": "Progress", "/app/s/settings": "Course settings", "/app/unlock": "Plans and prices", "/app/paid": "After paying", "/app/wait": "Course being made",
   "/app/login": "Sign in", "/app/t": "Tester link", "/priprava-na-zkousky/": "Exam prep: all schools",
@@ -185,7 +208,8 @@ const PAGE_NAMES = {
 };
 const pageLabel = p => `${esc(PAGE_NAMES[p] || (p.startsWith("/priprava-na-zkousky/") ? "Exam prep: " + p.split("/")[2].toUpperCase() : p))}<span class="sub">${esc(p)}</span>`;
 const KIND = { new: "new subscription", renewal: "renewal", change: "plan change", other: "other" };
-const vsText = () => days === 1 ? "vs yesterday by this time" : `vs the ${days} days before`;
+const spanDays = () => range ? Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1 : days;
+const vsText = () => !range && days === 1 ? "vs yesterday by this time" : spanDays() === 1 ? "vs the day before" : `vs the ${spanDays()} days before`;
 // The change against the period before, as a small pill. prev null = nothing to compare with (not counted then).
 function delta(cur, prev) {
   if (prev == null || cur == null) return `<span class="kz-d na" title="Not counted in the period before">no earlier data</span>`;
@@ -245,7 +269,9 @@ function paintStats(el) {
   if (!stats) { el.innerHTML = `<p class="kz-muted">Loading…</p>`; return; }
   for (const k in charts) delete charts[k];
   const s = stats, T = s.totals || {}, P = s.prev || {}, pay = s.pay || {}, now = s.now || {};
-  const pd = (label, d) => `<button data-days="${d}" aria-pressed="${days === d}">${label}</button>`;
+  const pd = (label, d) => `<button data-days="${d}" aria-pressed="${!range && days === d}">${label}</button>`;
+  const isY = range && range.from === range.to && range.from === yesterday(), isC = range && !isY;
+  const todayD = pragueDay(Date.now());
   const since = now.trackingSince ? pragueDay(now.trackingSince) : null;
   const byDay = pay.byDay || {};
   const daily = (s.daily || []).map(d => ({ ...d, sales: byDay[d.day]?.n || 0, fresh: byDay[d.day]?.fresh || 0 }));
@@ -264,6 +290,8 @@ function paintStats(el) {
   const noPay = !!pay.error;
   const hasCountry = Object.keys(s.countries || {}).some(k => k !== "?");
   const hasQuiz = Array.isArray(s.quiz); // pc_stats from migration 020; before it the quiz cards say what is missing
+  // The quiz start (kvizoo.com/klara) hardly runs any more: its cards show only in a period where someone opened it or left a contact.
+  const quizUsed = hasQuiz && (s.quiz.some(x => (x.steps?.[0] || 0) > 0) || (T.leads || 0) > 0);
 
   const KPI = {
     visitors: { label: "Visitors", v: num(T.visitors), d: delta(T.visitors, prevVisits ? P.visitors : null), sub: `${num(T.views)} page views · ${num(T.visits)} from outside`, of: d => off(d) ? 0 : d.visitors, title: "Visitors per day", foot: "A visitor is one browser on one address on one day; the same person tomorrow counts again." },
@@ -273,8 +301,15 @@ function paintStats(el) {
     sales: noPay ? { label: "Revenue", v: "?", d: "", sub: esc(pay.error), of: d => d.sales, title: "Sales per day", foot: esc(pay.error) }
       : { label: "Revenue", v: money(pay.cur.money), d: delta(pay.cur.n, pay.prev.n), sub: `${num(pay.cur.n)} payments · ${num(pay.cur.fresh)} new · before ${money(pay.prev.money)}`, of: d => d.sales, title: "Sales per day", foot: "Paid invoices in Stripe; refunds are not taken off." },
   };
+  if (!quizUsed) { // the quiz start is quiet: the second number is uploads instead of contacts
+    delete KPI.leads;
+    KPI.uploads = { label: "Uploads", v: num(T.uploaded), d: delta(T.uploaded, P.uploaded), sub: `${num(T.started)} setups started · ${num(T.slides)} slides`, of: d => d.uploads || 0, title: "Uploads per day", foot: "A setup that got its slides, with or without an account." };
+    const { visitors, uploads, ...rest } = KPI; for (const k in KPI) delete KPI[k]; Object.assign(KPI, { visitors, uploads, ...rest });
+  }
+  if (!KPI[metric]) metric = "visitors";
   const M = KPI[metric];
-  const rows = daily.map(d => ({ label: dayLabel(d.day), v: M.of(d), off: metric === "visitors" && off(d), part: d.day === today && days > 1, tip: tipFor(d) }));
+  const rows_n = daily.length;
+  const rows = daily.map(d => ({ label: dayLabel(d.day), v: M.of(d), off: metric === "visitors" && off(d), part: d.day === today && rows_n > 1, tip: tipFor(d) }));
   const sum = rows.reduce((a, r) => a + r.v, 0);
 
   // The quiz start: the link with the most visitors first; a second link gets its own button.
@@ -286,10 +321,10 @@ function paintStats(el) {
       ${quizFunnel(q)}
       <div class="kz-facts" style="margin:14px 0 0"><span>Came from: ${dict(q.sources).map(([k, v]) => `<b>${esc(k)}</b> ${num(v)}`).join(" · ") || "nobody yet"}</span>
         <span>Contacts saved: <b>${num(L.n)}</b> (${num(L.email)} email, ${num(L.phone)} phone)</span><span>Plan link emailed: <b>${num(L.mailed)}</b></span></div>`,
-      { aside: days === 1 ? "today" : `${days} days`, foot: `${qOpened < ENOUGH ? `Only ${num(qOpened)} ${qOpened === 1 ? "visitor" : "visitors"} so far: read the counts. Percentages and the biggest drop show from ${ENOUGH} visitors. ` : ""}The dark bar is who is still there, the pale part who was there a step before. The same visitor is followed through one day; someone who comes back another day starts again as a new visitor, and your own taps count unless "Don't count my visits" is ticked on that device.` });
+      { aside: periodName(), foot: `${qOpened < ENOUGH ? `Only ${num(qOpened)} ${qOpened === 1 ? "visitor" : "visitors"} so far: read the counts. Percentages and the biggest drop show from ${ENOUGH} visitors. ` : ""}The dark bar is who is still there, the pale part who was there a step before. The same visitor is followed through one day; someone who comes back another day starts again as a new visitor, and your own taps count unless "Don't count my visits" is ticked on that device.` });
   const qDaysCard = hasQuiz ? card(`${esc(linkName(q.link))} by day`, quizDays(q, today), { flush: true, foot: "One row per day, so each reel's day can be read on its own. Contact is the saved emails and phones." }) : "";
   const leadsCard = hasQuiz ? card("Contacts from the quiz", (s.leadList || []).length ? `<ul class="kz-leads">${s.leadList.map(leadRow).join("")}</ul>` : `<p class="kz-muted" style="padding:0 20px 16px">No contacts in this period.</p>`,
-    { flush: true, aside: `${num(T.leads)} in ${days === 1 ? "today" : `${days} days`}`, foot: (s.leadList || []).length ? "Tap a contact to write or call. They agreed to be contacted about their plan." : "" }) : "";
+    { flush: true, aside: `${num(T.leads)} in ${periodName()}`, foot: (s.leadList || []).length ? "Tap a contact to write or call. They agreed to be contacted about their plan." : "" }) : "";
   const wide = typeof matchMedia === "function" && matchMedia("(min-width:760px)").matches;
   const moreOpen = more ? more === "1" : wide; // the long lists start folded on a phone, open on a computer; a tap is remembered
 
@@ -301,19 +336,22 @@ function paintStats(el) {
   const funnel = [...(fullVisits ? [["Visitors", T.visitors || 0]] : []), ["Began setup", T.started || 0], ["Uploaded slides", T.uploaded || 0], ["Made an account", T.signups || 0], ["Bought a plan", noPay ? 0 : pay.cur.fresh]];
 
   el.innerHTML = `
-  <div class="kz-bar"><div class="kz-seg" role="group" aria-label="Period">${pd("Today", 1)}${pd("7 days", 7)}${pd("30 days", 30)}${pd("90 days", 90)}<button data-refresh title="Load again">Refresh</button></div>
+  <div class="kz-bar"><div class="kz-seg" role="group" aria-label="Period">${pd("Today", 1)}<button data-yday aria-pressed="${!!isY}">Yesterday</button>${pd("7 days", 7)}${pd("30 days", 30)}${pd("90 days", 90)}<button data-custom aria-pressed="${!!isC}" aria-expanded="${!!isC}">${isC ? esc(periodName()) : "Pick dates"}</button><button data-refresh title="Load again">Refresh</button></div>
     <span class="kz-muted">Changes are ${vsText()}</span></div>
+  <form class="kz-range" id="rg"${isC ? "" : " hidden"}><label>From <input type="date" name="from" required min="2026-11-01" max="${todayD}" value="${esc(range?.from || addDays(todayD, -6))}"></label>
+    <label>To <input type="date" name="to" required min="2026-11-01" max="${todayD}" value="${esc(range?.to || todayD)}"></label><button class="kz-btn">Show</button><span class="kz-err" id="rge"></span></form>
   ${!since ? `<p class="kz-note">Visit counting starts with the first visitor after this update. Accounts, sales and slides below already go back further.</p>` : ""}
   <div class="kz-kpis" role="group" aria-label="Headline numbers: pick one for the chart">
     ${Object.entries(KPI).map(([id, k]) => `<button class="kz-card kz-kpi" data-metric="${id}" aria-pressed="${metric === id}">
       <span class="l">${k.label}</span><span class="v">${k.v}</span><span>${k.d}</span><span class="s">${k.sub}</span>${spark(daily.filter(d => !(id === "visitors" && off(d))).map(k.of))}</button>`).join("")}
   </div>
-  <div class="kz-grid w21">
+  ${quizUsed ? `<div class="kz-grid w21">
     ${qCard}
     <div class="kz-stack">${qDaysCard}${leadsCard}</div>
-  </div>
-  <div class="kz-grid">${card(M.title, barChart(rows), { aside: `<span class="kz-total">${num(sum)}</span> in ${days === 1 ? "today" : `${days} days`}`,
-    foot: [M.foot, days > 1 ? "The pale bar is today so far." : "", metric === "visitors" && since && !fullVisits ? `Visits are counted from ${dayLabel(since)}; striped days before that have no visit data.` : ""].filter(Boolean).join(" ") })}</div>
+  </div>` : ""}
+  <div class="kz-grid c2">${setupCard()}${dropCard()}</div>
+  <div class="kz-grid">${card(M.title, barChart(rows), { aside: `<span class="kz-total">${num(sum)}</span> in ${periodName()}`,
+    foot: [M.foot, rows.some(r => r.part) ? "The pale bar is today so far." : "", metric === "visitors" && since && !fullVisits ? `Visits are counted from ${dayLabel(since)}; striped days before that have no visit data.` : ""].filter(Boolean).join(" ") })}</div>
   <div class="kz-now">
     <div><b>${num(payingN)}</b>paying now${payingBy ? ` · ${esc(payingBy)}` : ""}</div><div><b>${money(s.mrr)}</b>a month from them</div>
     <div><b>${num(now.accounts)}</b>accounts in all</div><div><b>${num(now.testers)}</b>testers on a free plan</div><div><b>${num(now.studying7)}</b>courses studied, last 7 days</div>
@@ -350,12 +388,23 @@ function paintStats(el) {
   <p class="kz-foot">Updated ${when(s.to)} · period from ${when(s.from)}</p>`;
 
   el.querySelectorAll("[data-days]").forEach(b => b.onclick = () => period(+b.dataset.days));
-  el.querySelector("[data-refresh]").onclick = () => period(days);
+  el.querySelector("[data-yday]").onclick = () => period(days, { from: yesterday(), to: yesterday() });
+  el.querySelector("[data-custom]").onclick = () => { const f = el.querySelector("#rg"); f.hidden = !f.hidden; if (!f.hidden) f.querySelector("input").focus(); };
+  el.querySelector("#rg").onsubmit = e => {
+    e.preventDefault();
+    const f = new FormData(e.target), from = String(f.get("from")), to = String(f.get("to"));
+    if (!from || !to || from > to) { el.querySelector("#rge").textContent = "From must be before To."; return; }
+    if ((Date.parse(to) - Date.parse(from)) / 864e5 > 365) { el.querySelector("#rge").textContent = "At most a year."; return; }
+    period(days, { from, to });
+  };
+  el.querySelector("[data-refresh]").onclick = () => period(days, range);
   el.querySelector("#nt").onchange = e => setNotrack(e.target.checked);
   el.querySelectorAll("[data-qlink]").forEach(b => b.onclick = () => { qLink = b.dataset.qlink; keep("qlink", qLink); paintStats(el); });
   el.querySelector(".kz-fold > summary").onclick = e => { more = e.currentTarget.parentElement.open ? "0" : "1"; keep("more", more); }; // the click comes before it flips
   el.querySelectorAll("[data-metric]").forEach(b => b.onclick = () => { metric = b.dataset.metric; keep("metric", metric); paintStats(el); });
   el.querySelectorAll("[data-goto]").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.goto); });
+  el.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { setupSrc = b.dataset.src; paintStats(el); });
+  el.querySelectorAll("[data-student]").forEach(b => b.onclick = () => openStudent(b.dataset.student));
   wireCharts(el);
 }
 
@@ -375,7 +424,7 @@ const stagePill = k => `<span class="kz-pill t-${STAGE[k]?.tone || "mute"}">${ST
 const dots = k => { const at = FLOW.indexOf(k); return `<span class="kz-dots t-${STAGE[k]?.tone || "mute"}" aria-hidden="true">${FLOW.map((_, i) => `<i${i <= at ? ' class="on"' : ""}></i>`).join("")}</span>`; };
 const ORDER_STATUS = { free_queued: "free lessons queued", building: "building", free_ready: "free lessons ready", paid_test: "paid, rest queued", ready: "full course ready", failed: "failed" };
 const SORTS = {
-  name: u => (u.name || "").toLowerCase(), stage: u => Object.keys(STAGE).indexOf(u.stage), levels: u => u.levels, slides: u => u.slides,
+  name: u => (u.name || "").toLowerCase(), study: u => u.studyMs || 0, stage: u => Object.keys(STAGE).indexOf(u.stage), levels: u => u.levels, slides: u => u.slides,
   cost: u => u.cost ?? -1, created_at: u => u.created_at || "", lastActive: u => u.lastActive || "",
 };
 
@@ -401,7 +450,7 @@ function paintUsers(el) {
     <p class="kz-foot" style="padding-top:12px">${U.costRecorded
       ? `API cost = what building their courses cost on Anthropic (lessons, quality pass, photo reads). ${costs.length ? `${usd(costSum)} recorded across ${num(costs.length)} accounts. ` : ""}Builds before cost recording started show –; a * means some of that account's builds weren't recorded.`
       : `API cost isn't recorded yet: it needs migration 017 and the new builder (each build then adds its dollars to its order, the same number as runs.jsonl). Until then every cost shows –, never a guess.`}
-      Levels = levels finished, all courses together. Click a row for each course.</p></div>`;
+      Levels = levels finished, all courses together. Studied = study time from their saved progress. Tap a row for the student view.</p></div>`;
   el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { stepFilter = stepFilter === b.dataset.step ? "all" : b.dataset.step; paintUsers(el); });
   el.querySelector("[data-reload]").onclick = async () => { await loadUsers(); paint(); };
   const q = el.querySelector("#uq");
@@ -417,49 +466,37 @@ function usersTable(box) {
     .sort((a, b) => { const x = SORTS[sort.k](a), y = SORTS[sort.k](b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
   const th = (k, label, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button data-sort="${k}"${sort.k === k ? ` aria-sort="${sort.dir > 0 ? "ascending" : "descending"}"` : ""}>${label}</button></th>`;
   const row = u => {
-    const isOpen = open.has(u.id);
-    return `<tr class="u" data-u="${esc(u.id)}" aria-expanded="${isOpen}" tabindex="0">
-      <td><b>${esc(u.name || "–")}</b>${u.plan ? ` <span class="kz-pill t-acc" style="padding:1px 8px">${u.plan === "pro" ? "Pro" : "Max"}</span>` : ""}<span class="sub">${esc(u.email || "no email")}</span></td>
+    return `<tr class="u" data-u="${esc(u.id)}" tabindex="0" role="link" aria-label="Open ${esc(u.name || u.email || "account")}">
+      <td><b>${esc(u.name || "–")}</b>${u.plan ? ` <span class="kz-pill t-acc" style="padding:1px 8px">${planName(u.plan)}</span>` : ""}${u.stopped ? ` <span class="kz-pill t-bad" style="padding:1px 8px" title="at most level 1, away 2+ days">stopped</span>` : ""}<span class="sub">${esc(u.email || "no email")}</span></td>
       <td class="nw">${esc(u.phone || "–")}</td>
       <td class="st">${stagePill(u.stage)}${dots(u.stage)}</td>
-      <td class="kz-n" data-l="Levels">${num(u.levels)}</td><td class="kz-n" data-l="Slides">${num(u.slides)}</td>
+      <td class="kz-n" data-l="Levels">${num(u.levels)}</td><td class="kz-n" data-l="Studied" title="${num(u.sessions || 0)} sessions logged${u.lastScreen ? ` · last screen: ${esc(screenLabel(u.lastScreen.screen))}` : ""}">${u.studyMs ? dur(u.studyMs) : "–"}</td><td class="kz-n" data-l="Slides">${num(u.slides)}</td>
       <td class="kz-n" data-l="API cost" title="${u.cost == null ? "not recorded" : u.costPartial ? "some builds not recorded" : "recorded"}">${usd(u.cost)}${u.costPartial ? "*" : ""}</td>
-      <td class="nw" data-l="Joined">${agoCell(u.created_at)}</td><td class="nw" data-l="Active">${agoCell(u.lastActive)}</td></tr>
-      ${isOpen ? `<tr class="x"><td colspan="8">${details(u)}</td></tr>` : ""}`;
+      <td class="nw" data-l="Joined">${agoCell(u.created_at)}</td><td class="nw" data-l="Active">${agoCell(u.lastActive)}</td></tr>`;
   };
-  box.innerHTML = `<table class="kz-users"><thead><tr>${th("name", "Name and email")}<th>Phone</th>${th("stage", "Step")}${th("levels", "Levels", "kz-n")}${th("slides", "Slides", "kz-n")}${th("cost", "API cost", "kz-n")}${th("created_at", "Joined")}${th("lastActive", "Last active")}</tr></thead>
-    <tbody>${list.length ? list.map(row).join("") : `<tr><td colspan="8" class="kz-muted">Nobody here${q ? " for that search" : ""}.</td></tr>`}</tbody></table>`;
+  box.innerHTML = `<table class="kz-users"><thead><tr>${th("name", "Name and email")}<th>Phone</th>${th("stage", "Step")}${th("levels", "Levels", "kz-n")}${th("study", "Studied", "kz-n")}${th("slides", "Slides", "kz-n")}${th("cost", "API cost", "kz-n")}${th("created_at", "Joined")}${th("lastActive", "Last active")}</tr></thead>
+    <tbody>${list.length ? list.map(row).join("") : `<tr><td colspan="9" class="kz-muted">Nobody here${q ? " for that search" : ""}.</td></tr>`}</tbody></table>`;
   box.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { const k = b.dataset.sort; sort = { k, dir: sort.k === k ? -sort.dir : (k === "name" ? 1 : -1) }; usersTable(box); });
-  wireTests(box);
   box.querySelectorAll("tr.u").forEach(tr => {
-    const flip = () => { const id = tr.dataset.u; open.has(id) ? open.delete(id) : open.add(id); usersTable(box); };
-    tr.onclick = flip;
-    tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    tr.onclick = () => openStudent(tr.dataset.u);
+    tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openStudent(tr.dataset.u); } };
   });
 }
-function details(u) {
-  const facts = [["Plan", u.plan ? (u.plan === "pro" ? "Pro" : "Max") : "free"], ["Born", u.birth_year || "–"], ["Said they came from", esc(u.source || "–")],
-    ["Marketing emails", u.marketing ? "yes" : "no"], ["Last sign-in", when(u.last_login_at)], ["Joined", when(u.created_at)]];
-  const course = c => `<div class="kz-course"><b>${esc(c.title || c.slug || "Course not out yet")}</b>${stagePill(c.stage)}<br>
-    ${c.status ? `Order: ${esc(ORDER_STATUS[c.status] || c.status)}${c.paid ? " · paid" : ""}<br>` : "Joined with a code<br>"}
-    Levels: ${num(c.levels)}${c.lessons ? ` of ${num(c.lessons)}` : ""} · ${num(c.slides)} slides · cost ${usd(c.cost)}<br>
-    Last active: ${when(c.lastActive)}${c.slug ? `<br><span style="font-size:12px">${esc(c.slug)}</span>` : ""}
-    ${c.slug && c.title ? `<br>${testBtn(c.slug)}` : ""}</div>`;
-  return `<div class="kz-facts">${facts.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join("")}</div>
-    <div class="kz-courses">${u.courses.length ? u.courses.map(course).join("") : `<span class="kz-muted">No course queued yet.</span>`}</div>`;
-}
-
 // "Test as student" (Marek, 2026-11-19): opens the course in a new tab as its test student (pc-api test_student). Same course
 // and version the student sees, with its own progress, so their progress is never touched. The app in this browser then runs
 // as that test student until you sign in there again. Courses without an order count as paid, so the store isn't shown.
-const testBtn = slug => `<button class="kz-btn" data-test="${esc(slug)}" title="Opens this course as a test student in a new tab. The student's own progress isn't touched.">Test as student</button>`;
+// With a studentId (2026-12-07) the test student first gets a copy of that student's progress, so you see their own map and
+// levels; their real progress is still never touched, and a plain Test as student starts clean again.
+const testBtn = (slug, sid = null) => sid
+  ? `<button class="kz-btn" data-test="${esc(slug)}" data-sid="${esc(sid)}" title="Opens the course in a new tab as a test student with a copy of this student's progress. Theirs isn't touched.">Test as this student</button>`
+  : `<button class="kz-btn" data-test="${esc(slug)}" title="Opens this course as a test student in a new tab, from the start. The student's own progress isn't touched.">Test as student</button>`;
 function wireTests(el) {
   el.querySelectorAll("[data-test]").forEach(b => b.onclick = async e => {
     e.stopPropagation(); // inside a Users row: don't fold it
     const slug = b.dataset.test, tab = window.open("about:blank", "_blank"); // opened in the click, so it isn't blocked as a pop-up
     b.disabled = true;
     try {
-      const { session } = await call("test_student", { slug });
+      const { session } = await call("test_student", { slug, ...(b.dataset.sid ? { studentId: b.dataset.sid } : {}) });
       store.set("session", { token: session, slug });
       store.set("readySeen", slug);
       if (tab) tab.location.href = `./#/s/${encodeURIComponent(slug)}`; else location.href = `./#/s/${encodeURIComponent(slug)}`;
@@ -468,6 +505,190 @@ function wireTests(el) {
       note = `<span class="kz-err">Test as student failed: ${esc(err.code || err.message)}</span>`; paint();
     } finally { b.disabled = false; }
   });
+}
+
+// ---------- the setup funnel (Stats) ----------
+// From pc-api admin funnel: "app" follows each order through the setup screens in the activity log (the iPhone app and the web,
+// from 7 Dec 2026); "web" follows each visitor through one day in the visit counter (web only, from 18 Nov). A step counts
+// everyone who reached it or a later one, so a step the app skipped for them (question types, school) isn't a loss.
+const SETUP_LABEL = { files: "Upload slides", tutor: "Pick a tutor", ask: "Questions", formats: "Question types", source: "Where they heard", school: "School",
+  date: "Exam date", notify: "Reminders", account: "Make account" };
+let setupSrc = "";
+function setupCard() {
+  if (!setup) return card("Setup funnel", `<p class="kz-muted">Loading…</p>`);
+  if (setup.error) return card("Setup funnel", `<p class="kz-muted">${setup.error === "no_action" ? "This needs the new pc-api (admin funnel), which isn't deployed yet." : `Didn't load: ${esc(setup.error)}`}</p>`);
+  const src = setupSrc || (setup.app?.orders ? "app" : "web"), F = setup[src] || { steps: [], orders: 0, accounts: 0 };
+  const rows = [...F.steps.map(s => [SETUP_LABEL[s.step] || s.step, s.n, s.at]), [src === "app" ? "Account made" : "Reached the course", F.accounts, 0]];
+  const first = rows[0][1] || 0;
+  const list = rows.map(([label, n], i) => {
+    const prev = i ? rows[i - 1][1] : 0, pct = i && prev >= ENOUGH ? ` · ${Math.round(n / prev * 100)}%` : "";
+    const lost = i && prev - n > 0 ? `${num(prev - n)} left before this` : "";
+    return `<li><div class="kf-t"><span class="kf-l">${i + 1}. ${label}</span><span class="kf-v"><b>${num(n)}</b>${i ? `<span class="kz-muted"> of ${num(prev)}${pct}</span>` : ""}</span></div>
+      <div class="kf-b"><i class="p" style="width:${i && first ? prev / first * 100 : 0}%"></i><i style="width:${first ? n / first * 100 : 0}%"${n ? "" : ' class="z"'}></i></div>${lost ? `<div class="kf-d">${lost}</div>` : ""}</li>`;
+  }).join("");
+  const tog = (k, label) => `<button class="kz-chip" data-src="${k}" aria-pressed="${src === k}">${label}</button>`;
+  return card("Setup funnel", `<div class="kz-chips" style="margin:0 0 14px">${tog("app", `App and web <b>${num(setup.app?.orders || 0)}</b>`)}${tog("web", `Web visits <b>${num(setup.web?.orders || 0)}</b>`)}</div>
+    ${first ? `<ol class="kz-fn">${list}</ol>` : `<p class="kz-muted">Nobody started a setup in this period${src === "app" ? " since the activity log began (7 Dec)" : ""}.</p>`}`,
+    { aside: periodName(), foot: src === "app" ? "Each started setup (an order) followed through its screens, in the iPhone app and on the web. Counted from 7 Dec 2026, when the activity log began."
+      : "Each web visitor followed through one day of the visit counter; the iPhone app isn't in it. Someone who comes back the next day starts again." });
+}
+
+// ---------- who stopped early (Stats) ----------
+// Accounts whose course is out but who finished at most level 1 and have been away 2 days or more (users.js `stopped`).
+// The student view says why for each one (pc-api admin student, stopReasons).
+function dropCard() {
+  if (!users) return card("Stopped early", `<p class="kz-muted">${esc(usersErr || "Loading…")}</p>`);
+  const out = users.users.filter(u => u.stopped).sort((a, b) => (b.lastActive || "").localeCompare(a.lastActive || ""));
+  const by = k => out.filter(u => u.stage === k).length;
+  const row = u => `<li><button class="kz-link" data-student="${esc(u.id)}"><b>${esc(u.name || u.email || "–")}</b></button>${stagePill(u.stage)}
+    <span class="sub">away since ${agoCell(u.lastActive)} · studied ${u.studyMs ? dur(u.studyMs) : "nothing"}${u.lastScreen ? ` · last screen: ${esc(screenLabel(u.lastScreen.screen))}${u.lastScreen.detail ? " " + esc(u.lastScreen.detail) : ""}` : ""}</span></li>`;
+  return card("Stopped early", out.length ? `${hbars([[stagePill("generated"), by("generated")], [stagePill("l1_started"), by("l1_started")], [stagePill("l1_done"), by("l1_done")]], { pctOf: out.length >= ENOUGH ? out.length : null })}
+    <ul class="kz-list">${out.slice(0, 8).map(row).join("")}</ul>${out.length > 8 ? `<p class="kz-foot"><a href="#" data-goto="users">${num(out.length - 8)} more in Users</a></p>` : ""}`
+    : `<p class="kz-muted">Nobody: every account with a course is either past level 1 or was in the app in the last 2 days.</p>`,
+    { aside: `${num(out.length)} now`, foot: "Course out, at most level 1 finished, away 2 days or more. Open one to see their sessions, where they left and the likely reasons." });
+}
+
+// ---------- the student view (Users → one account) ----------
+const dur = ms => !ms ? "0 min" : ms < 60e3 ? `${Math.round(ms / 1e3)} s` : ms < 3600e3 ? `${Math.round(ms / 60e3)} min` : `${Math.round(ms / 3600e3 * 10) / 10} h`;
+const screenLabel = p => PAGE_NAMES[p] || p || "–";
+const planName = p => p === "pro" ? "Plus" : p === "max" ? "Max" : "free";
+async function openStudent(id) {
+  view = id; viewData = null; viewErr = ""; tab = "users"; keep("tab", "users");
+  paint(); scrollTo(0, 0);
+  await loadStudent();
+}
+async function loadStudent(repaint = true) {
+  try { viewData = await call("student", { accountId: view }); viewErr = ""; }
+  catch (e) { viewData = null; viewErr = e.code === "no_action" ? "The student view needs the new pc-api (admin student), which isn't deployed yet." : `Didn't load: ${e.code || e.message}`; }
+  if (repaint && tab === "users" && view) paint();
+}
+function paintStudent(el) {
+  const u = users?.users.find(x => x.id === view) || {};
+  const head = `<div class="kz-bar"><button class="kz-btn" data-back>← All accounts</button><button class="kz-btn" data-sreload>Refresh</button></div>`;
+  if (!viewData) { el.innerHTML = head + `<p class="${viewErr ? "kz-err" : "kz-muted"}">${esc(viewErr || "Loading…")}</p>`; wireStudent(el); return; }
+  for (const k in charts) delete charts[k];
+  const { account: a, courses, energy } = viewData;
+  const paying = a.plan && !a.gift && a.pro_sub_id && a.pro_sub_id !== "test";
+  const planText = a.plan ? `${planName(a.plan)} ${a.forever ? "with no end" : `until ${when(a.pro_until)}`}${a.gift ? " (given)" : paying ? " (paying)" : ""}` : "free";
+  const facts = [["Plan", planText], ["Phone", esc(a.phone || "–")], ["Born", a.birth_year || "–"], ["Said they came from", esc(a.source || "–")], ["Joined", when(a.created_at)],
+    ["Last sign-in", when(a.last_login_at)], ...(energy ? [["Energy", `${num(energy.energy)} left${energy.outs ? ` · ran out ${num(energy.outs)}×` : ""}`]] : [])];
+  el.innerHTML = `${head}
+  <h2 style="margin-top:4px">${esc(a.name || "–")} <span class="kz-muted" style="font-weight:600;font-size:15px">${esc(a.email || "")}</span></h2>
+  <div class="kz-facts">${facts.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join("")}</div>
+  ${courses.length ? courses.map(courseView).join("") : `<div class="kz-grid">${card("No course yet", `<p class="kz-muted">This account never got a course.</p>`)}</div>`}
+  <div class="kz-grid c2">
+    ${card("Plan", paying ? `<p>${planText}. A plan someone pays for is changed in Stripe or by them in the App Store, not here.</p>`
+      : `<form class="kz-pro" id="pro"><select name="plan" aria-label="Plan"><option value="pro">Plus</option><option value="max"${a.plan === "max" ? " selected" : ""}>Max</option></select>
+        <select name="days" aria-label="How long"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="365">1 year</option><option value="0">No end</option></select>
+        <button class="kz-btn">${a.plan ? "Change" : "Give"}</button>${a.plan ? `<button type="button" class="kz-btn" data-endpro>End it now</button>` : ""}</form>`,
+      { aside: planText, foot: "Works like a tester link: no payment, no renewal. It ends by itself on the date." })}
+    ${card("Delete account", `<p class="kz-muted" style="margin:0 0 12px">Removes the account, its courses, progress and uploaded slides for good, like Delete account in the app. A running Stripe plan has to be cancelled first.</p>
+      <button class="kz-btn kz-danger" data-del>Delete this account…</button>`)}
+  </div>`;
+  wireStudent(el);
+  wireCharts(el);
+}
+function courseView(c) {
+  const t = c.trail, done = new Map(t.lessons.map(l => [l.no, l]));
+  const total = Math.max(c.levels.length, t.furthest, c.lessonsTotal || 0);
+  const lv = n => {
+    const l = done.get(n), r = c.levels.find(x => x.no === n);
+    const state = l?.gold ? "gold" : l?.done ? "done" : l?.items ? "started" : r ? (r.status === "ready" ? (r.opened_at ? "opened" : "ready") : r.status) : "locked";
+    const tip = [`Level ${n}`, l?.done ? `finished ${when(l.done)}` : "", l?.gold ? "gold" : "", l?.items ? `${l.items} items touched` : "", r ? `level ${r.status}${r.built_at ? ` ${when(r.built_at)}` : ""}` : "", r?.opened_at ? `opened ${when(r.opened_at)}` : ""].filter(Boolean).join(" · ");
+    return `<li class="s-${state}" title="${esc(tip)}"><b>${n}</b><span>${LV_WORD[state] || esc(state)}</span></li>`;
+  };
+  const end = pragueDay(Date.now()), byDay = new Map(t.days.map(d => [d.day, d]));
+  const days = []; for (let i = 29; i >= 0; i--) { const day = addDays(end, -i), d = byDay.get(day); days.push({ label: dayLabel(day), v: Math.round((d?.ms || 0) / 60e3), tip: `<b>${dayLabel(day)}</b><br>${dur(d?.ms || 0)} studied · ${num(d?.items || 0)} answers` }); }
+  const ss = c.sessions || [];
+  const sess = ss.length ? `<div class="kz-scroll"><table><tr><th>Started</th><th class="kz-n">Length</th><th>Screens</th><th>Ended</th></tr>${ss.slice(0, 12).map(s =>
+    `<tr><td class="nw">${when(s.start)}</td><td class="kz-n">${dur(s.ms)}</td><td>${s.screens.map(x => { const [p, d] = x.split(" "); return esc(screenLabel(p) + (d ? " " + d : "")); }).join(" → ")}</td>
+     <td>${s.ended === "left" ? "left the app" : "closed or locked"}${s.last ? ` on <b>${esc(screenLabel(s.last.screen))}${s.last.detail ? " " + esc(s.last.detail) : ""}</b>` : ""}</td></tr>`).join("")}</table></div>`
+    : `<p class="kz-muted" style="padding:0 20px">No sessions in the activity log yet (it began 7 Dec 2026). Study time per day above comes from their saved progress and goes back further.</p>`;
+  const facts = [["Studied", dur(t.studyMs)], ["Answers", num(t.items)], ["Days studied", num(t.days.length)], ["Levels finished", `${num(t.finished)}${c.lessonsTotal ? ` of ${num(c.lessonsTotal)}` : ""}`],
+    ["Sessions logged", num(ss.length)], ["Exam", esc(c.examDate || "–")], ["Slides", num(c.slides)], ["Last active", when(c.lastActive)],
+    ["Last item", t.last ? `${esc(t.last.id)} · ${when(t.last.ts)}` : "–"]];
+  return `<div class="kz-card kz-cv" style="margin-top:14px"><h3>${esc(c.title || c.slug)}<small>${c.status ? esc(ORDER_STATUS[c.status] || c.status) : "joined with a code"}${c.paid ? " · paid" : ""}</small></h3>
+    <div class="kz-facts">${facts.map(([k, v]) => `<span>${k}: <b>${v}</b></span>`).join("")}</div>
+    ${total ? `<ol class="kz-lv" aria-label="Levels">${Array.from({ length: total }, (_, i) => lv(i + 1)).join("")}</ol>` : ""}
+    ${c.reasons?.length ? `<div class="kz-callout"><span>?</span><span><b>Why they may have stopped</b><br>${c.reasons.map(r => esc(r.t)).join("<br>")}</span></div>` : ""}
+    <h4>Study time, last 30 days <span class="kz-muted">minutes</span></h4>${barChart(days, { h: 140 })}
+    <h4>Sessions</h4>${sess}
+    ${c.slug ? `<div class="kz-acts">${testBtn(c.slug)}${testBtn(c.slug, c.studentId)}</div>` : ""}</div>`;
+}
+const LV_WORD = { gold: "gold", done: "done", started: "started", opened: "opened", ready: "ready", planned: "not built", building: "building", failed: "failed", locked: "locked" };
+function wireStudent(el) {
+  el.querySelector("[data-back]").onclick = () => { view = null; paint(); };
+  el.querySelector("[data-sreload]").onclick = () => { viewData = null; paint(); loadStudent(); };
+  wireTests(el);
+  const pro = el.querySelector("#pro"), a = viewData?.account;
+  if (pro) pro.onsubmit = e => {
+    e.preventDefault();
+    const f = new FormData(pro), plan = String(f.get("plan")), d = +f.get("days");
+    if (!confirm(`Give ${a.name || a.email} ${planName(plan)} ${d ? `for ${d} days` : "with no end"}?`)) return;
+    studentAct(() => call("set_pro", { accountId: a.id, plan, days: d }), `${planName(plan)} given.`);
+  };
+  const end = el.querySelector("[data-endpro]");
+  if (end) end.onclick = () => { if (confirm(`End ${a.name || a.email}'s plan now?`)) studentAct(() => call("set_pro", { accountId: a.id, plan: null }), "Plan ended."); };
+  const del = el.querySelector("[data-del]");
+  if (del) del.onclick = async () => {
+    const typed = prompt(`This deletes ${a.name || "this account"} and everything in it for good. Type their email to confirm:\n${a.email}`);
+    if (typed == null) return;
+    if (typed.trim() !== a.email) { note = `<span class="kz-err">The email didn't match; nothing was deleted.</span>`; paint(); return; }
+    try {
+      const r = await call("delete_account", { accountId: a.id, confirm: a.email });
+      note = `Deleted ${esc(a.email)}.${r.left?.length ? ` Some files are left in storage: ${esc(r.left.join(", "))}` : ""}`;
+      view = null; viewData = null; await loadUsers();
+    } catch (er) { note = `<span class="kz-err">Not deleted: ${er.code === "paying" ? "they have a running Stripe plan; cancel it in Stripe first" : esc(er.code || er.message)}</span>`; }
+    paint();
+  };
+}
+async function studentAct(fn, ok) {
+  try { await fn(); note = ok; await Promise.all([loadStudent(false), loadUsers()]); }
+  catch (e) { note = `<span class="kz-err">Failed: ${e.code === "paying" ? "they pay for a plan, so it can't be changed here" : esc(e.code || e.message)}</span>`; }
+  paint();
+}
+
+// ---------- Live tab ----------
+// Who is in the app now (an event in the last 2 minutes), how many today, and the screens they open, from the activity log.
+// Polled every 10 s while the tab is open and the page visible. The slide total counts up to its new value.
+async function loadLive() {
+  try { live = await call("live"); } catch (e) { live = { error: e.code === "no_action" ? "The Live tab needs the new pc-api (admin live), which isn't deployed yet." : `Didn't load: ${e.code || e.message}` }; }
+}
+function stopLive() { clearInterval(liveT); liveT = null; }
+const clock = v => new Date(v).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const whoName = w => w ? esc(w.name || w.email || "a student") : `<span class="kz-muted">someone in setup</span>`;
+let shownSlides = 0;
+function paintLive(el) {
+  if (!liveT) liveT = setInterval(async () => { if (document.hidden || tab !== "live" || busy) return; await loadLive(); if (tab === "live") paint(); }, 10e3);
+  if (!live || live.error) { el.innerHTML = `<p class="${live?.error ? "kz-err" : "kz-muted"}" style="margin-top:20px">${esc(live?.error || "Loading…")}</p>`; return; }
+  const L = live, who = (w, e) => w?.accountId ? `<button class="kz-link" data-student="${esc(w.accountId)}">${whoName(w)}</button>` : whoName(w);
+  const where = e => `${esc(screenLabel(e.screen))}${e.detail ? " " + esc(e.detail) : ""}`;
+  el.innerHTML = `
+  <div class="kz-bigcount"><b id="lsc">${num(shownSlides)}</b><span>slides turned into courses so far</span></div>
+  <div class="kz-now" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><b><span class="kz-pulse${L.activeNow ? "" : " off"}"></span>${num(L.activeNow)}</b>in the app now</div><div><b>${num(L.today)}</b>in the app today</div></div>
+  <div class="kz-grid c2">
+    ${card("In the app now", L.people.length ? `<ul class="kz-list">${L.people.map(p => `<li>${who(p.who)}<span class="sub">${where(p)} · ${p.app ? "iPhone app" : "web"}</span></li>`).join("")}</ul>` : `<p class="kz-muted">Nobody right now.</p>`)}
+    ${card("What they do", L.feed.length ? `<ul class="kz-list kz-feed">${L.feed.map(e => `<li><span class="t">${clock(e.at)}</span>${who(e.who)} ${e.kind === "hide" ? `left the app <span class="kz-muted">on ${where(e)}</span>` : `opened <b>${where(e)}</b>`}${e.app ? ` <span class="kz-muted">· app</span>` : ""}</li>`).join("")}</ul>`
+      : `<p class="kz-muted">Nothing in the last 40 minutes.</p>`, { aside: "last 40 min", foot: "Screens and lesson ids only, never what they type or answer. Updates every 10 seconds. There is no location in it." })}
+  </div>`;
+  countUp(el.querySelector("#lsc"), L.slides, shownSlides);
+  shownSlides = L.slides;
+  el.querySelectorAll("[data-student]").forEach(b => b.onclick = () => openStudent(b.dataset.student));
+}
+// Counts a number up to `to`, easing out; straight to it when the system asks for less motion.
+let countRaf = 0;
+function countUp(node, to, from = 0, ms = 1600) {
+  cancelAnimationFrame(countRaf);
+  if (!node) return;
+  if (from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) { node.textContent = num(to); return; }
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3; node.textContent = num(Math.round(from + (to - from) * e)); if (k < 1) countRaf = requestAnimationFrame(step); };
+  countRaf = requestAnimationFrame(step);
+}
+const stopCount = () => cancelAnimationFrame(countRaf);
+// The login page's counter: every slide students have turned into a course (public pc-api slides_total, no key needed).
+async function countSlides() {
+  try { const { slides } = await api("slides_total"); const n = document.getElementById("gsc"); if (n && !key) { n.parentElement.hidden = false; countUp(n, slides); } } catch { /* no counter, the login still works */ }
 }
 
 // ---------- Orders & courses tab ----------

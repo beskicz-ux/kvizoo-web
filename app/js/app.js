@@ -10,6 +10,7 @@ import { phaseOf, QUEUED, barTarget, phaseStart, stageText, iconFor } from "./bu
 import { courseRoute, tutorArt, TUTORS, tutorWith, resetCourse, storeInfo, snapGoal, money, planWelcome } from "./course.js";
 import { skeleton, BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, levelIcon } from "./ui.js";
 import { pushSupported, pushState, askPush, subscribe, sendSub, remindTime, isApp } from "./push.js";
+import { screen as trackScreen } from "./track.js";
 import { persona } from "./persona.js";
 import { friendCodeFrom, withFriend, withoutFriend, cleanCode, GIFT_TEXT } from "./friend.js";
 import { inviteCodeFrom, withoutInvite } from "./invite.js";
@@ -1670,7 +1671,7 @@ async function termsHtml() {
 async function privacyHtml() {
   const who = operatorHtml((await storeConfig().catch(() => ({}))).operator || {});
   return (`<h1 class="ob-h">${t("privTitle")}</h1><p class="ob-note">${t("privVersion")}</p>
-    ${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<h2>${t("privH" + n)}</h2><p>${t("privP" + n)}</p>`).join("")}
+    ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<h2>${t("privH" + n)}</h2><p>${t("privP" + n)}</p>`).join("")}
     <h2>${t("privOperator")}</h2><p>${who}</p>`);
 }
 
@@ -1932,7 +1933,12 @@ export function render() {
   window.onkeydown = null; window.onscroll = null;
   try { Promise.resolve(route()).catch(viewError); } catch (e) { viewError(e); }
   // Counted once the screen settles, so a redirect (#/ to #/new/files) counts as the page it lands on.
-  clearTimeout(hitTimer); hitTimer = setTimeout(() => window.pcHit?.(hitPath()), 600);
+  clearTimeout(hitTimer); hitTimer = setTimeout(() => { const h = hitPath(); window.pcHit?.(h); trackScreen(h, hitDetail()); }, 600);
+}
+// The lesson a course screen is on ("L3", or "first" for the first-lesson link), for the activity log only (web/js/track.js).
+function hitDetail() {
+  const p = location.hash.replace(/^#/, "").split("?")[0].split("/").filter(Boolean);
+  return p[0] === "s" && /^(L\d{1,4}|first)$/.test(p[3] || "") ? p[3] : null;
 }
 // The page name for the visit counter (web/hit.js): which screen only, never a course slug, tester code or reset token.
 const HIT_PAGES = ["save", "login", "forgot", "reset", "wait", "unlock", "plus", "privacy", "terms", "paid", "new-subject", "t"];

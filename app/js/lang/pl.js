@@ -149,6 +149,8 @@ export default {
  "privP7": "Żeby widzieć, ile osób odwiedza Kvizoo i skąd (TikTok, Google…), liczymy wyświetlenia stron: stronę, witrynę, z której przyszła wizyta, typ urządzenia, język przeglądarki i kraj. Bez plików cookie, nic nie zapisujemy na twoim urządzeniu. Nie zapisujemy twojego adresu IP: razem z przeglądarką staje się kodem, który zmienia się codziennie i nie da się go odwrócić. Gdy zakładasz konto, zapisujemy, skąd tego dnia przyszła wizyta.",
  "privH8": "Kontakt z quizu startowego",
  "privP8": "Gdy w quizie startowym podajesz e-mail lub numer telefonu, zapisujemy go razem z Twoimi pięcioma odpowiedziami, językiem i linkiem, z którego do nas trafiasz. Używamy go, żeby wysłać Ci link do planu, gdy o to poprosisz, oraz żeby kontaktować się z Tobą w sprawie wskazówek do nauki i nowości w Kvizoo. Robimy to na podstawie Twojej zgody, której udzielasz, wysyłając kontakt. Zgodę możesz wycofać, a kontakt usunąć w każdej chwili: napisz na hello@kvizoo.com.",
+ "privH9": "Jak używana jest aplikacja",
+ "privP9": "Żeby widzieć, gdzie aplikacja jest niejasna i gdzie ludzie przestają, zapisujemy przy twoim koncie (podczas konfiguracji przy twoim zamówieniu), które ekrany otwierasz, kiedy, jak długo aplikacja jest otwarta i na którym ekranie ją zamykasz, oraz czy była to aplikacja na iPhone'a, czy strona. Przy lekcjach tylko ich numer (np. L3). Nie zapisujemy, co piszesz ani jak odpowiadasz, ani niczego o twojej lokalizacji. Widzi to tylko operator Kvizoo i służy to tylko ulepszaniu aplikacji (prawnie uzasadniony interes). Zapis jest usuwany razem z kontem.",
  "privOperator": "Administrator danych",
  "privOperatorTbd": "Dane operatora zostaną dodane przed startem.",
  "opId": "Numer firmy (IČO)",

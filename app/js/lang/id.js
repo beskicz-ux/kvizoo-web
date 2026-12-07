@@ -149,6 +149,8 @@ export default {
  "privP7": "Untuk melihat berapa banyak orang yang datang ke Kvizoo dan dari mana (TikTok, Google…), kami menghitung tampilan halaman: halamannya, situs asal kunjungan, jenis perangkat, bahasa browser, dan negara. Tanpa cookie, tidak ada yang disimpan di perangkatmu. Alamat IP-mu tidak disimpan: bersama browser-mu, alamat itu menjadi kode yang berubah setiap hari dan tidak bisa dibalikkan. Saat kamu membuat akun, kami mencatat dari mana kunjungan hari itu berasal.",
  "privH8": "Kontak dari kuis awal",
  "privP8": "Saat kamu memasukkan email atau nomor telepon di kuis awal, kami menyimpannya bersama lima jawabanmu, bahasamu, dan tautan asal kunjunganmu. Kami memakainya untuk mengirim tautan ke rencanamu saat kamu memintanya, dan untuk menghubungimu dengan tips belajar serta kabar tentang Kvizoo. Kami melakukannya atas dasar persetujuanmu, yang kamu berikan dengan mengirim kontak tersebut. Kamu bisa menarik persetujuan dan meminta kontakmu dihapus kapan saja: tulis ke hello@kvizoo.com.",
+ "privH9": "Cara aplikasi dipakai",
+ "privP9": "Untuk melihat di mana aplikasi membingungkan dan di mana orang berhenti, kami mencatat di akunmu (selama pengaturan, di pesananmu) layar apa yang kamu buka, kapan, berapa lama aplikasi terbuka dan di layar mana kamu meninggalkannya, serta apakah itu aplikasi iPhone atau web. Untuk pelajaran hanya nomornya (misalnya L3). Kami tidak mencatat apa yang kamu ketik atau jawabanmu, dan tidak ada soal lokasimu. Hanya pengelola Kvizoo yang melihatnya, dan hanya untuk memperbaiki aplikasi (kepentingan sah). Catatan ini dihapus bersama akunmu.",
  "privOperator": "Pengendali data",
  "privOperatorTbd": "Data penyelenggara akan ditambahkan sebelum peluncuran.",
  "opId": "Nomor perusahaan (IČO)",

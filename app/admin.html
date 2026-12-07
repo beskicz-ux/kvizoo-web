@@ -222,6 +222,45 @@
     .kz .kz-days th,.kz .kz-days td{padding-left:3px; padding-right:3px; font-size:13px} .kz .kz-days th{font-size:11px; text-transform:none}
     .kz .kz-days th:first-child,.kz .kz-days td:first-child{padding-left:14px} .kz .kz-days th:last-child,.kz .kz-days td:last-child{padding-right:14px} }
   @media (pointer:coarse){ .kz-tabs button,.kz-seg button,.kz-btn{min-height:44px} .kz-chip{min-height:40px} .kz-more summary{padding-top:14px; padding-bottom:14px} }
+
+  /* 2026-12-07: picked dates, the student view, the Live tab, the login counter. One accent, calm. */
+  .kz-range{display:flex; flex-wrap:wrap; align-items:end; gap:10px 14px; margin:-6px 0 var(--s4)}
+  .kz-range label{display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:700; color:var(--muted)}
+  .kz-range input{min-height:38px; padding:0 12px; border:1px solid var(--edge); border-radius:12px; background:var(--surface); color:var(--text); font:600 14px var(--font)}
+  .kz-range[hidden]{display:none}
+  .kz-link{all:unset; cursor:pointer; color:var(--text); text-decoration:underline; text-decoration-color:var(--edge); text-underline-offset:3px}
+  .kz-link:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
+  @media (hover:hover){ .kz-link:hover{text-decoration-color:var(--accent)} }
+  .kz-list{list-style:none; margin:14px 0 0; padding:0}
+  .kz-list li{padding:10px 0; border-top:1px solid var(--line); font-size:14px; color:var(--text)}
+  .kz-list li .kz-pill{margin-left:8px; padding:1px 8px}
+  .kz-list .sub{display:block; margin-top:3px; font-size:12.5px; line-height:1.45; color:var(--muted)}
+  .kz-feed li{display:block}
+  .kz-feed .t{display:inline-block; min-width:68px; color:var(--muted); font-variant-numeric:tabular-nums; font-size:13px}
+  .kz-cv h4{font:800 14px var(--head); color:var(--text); margin:20px 0 10px}
+  .kz-cv h4 .kz-muted{font:600 12px var(--font)}
+  .kz-cv .kz-callout{margin:14px 0 0}
+  .kz-acts{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px}
+  .kz-lv{list-style:none; margin:12px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:6px}
+  .kz-lv li{display:flex; flex-direction:column; align-items:center; justify-content:center; width:58px; height:52px; border-radius:12px; border:1px solid var(--line); background:var(--fill); color:var(--muted); font-size:11px}
+  .kz-lv li b{font:800 16px var(--head); color:var(--text)}
+  .kz-lv li.s-done{background:var(--accent-soft); border-color:var(--accent); color:var(--accent-ink)}
+  .kz-lv li.s-gold{background:var(--gold-soft); border-color:var(--gold)}
+  .kz-lv li.s-started{border-color:var(--accent); border-style:dashed}
+  .kz-lv li.s-locked,.kz-lv li.s-planned{opacity:.6}
+  .kz-pro{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+  .kz-pro select{min-height:38px; padding:0 12px; border:1px solid var(--edge); border-radius:12px; background:var(--surface); color:var(--text); font:600 14px var(--font)}
+  .kz-btn.kz-danger{border-color:color-mix(in srgb, var(--wrong) 55%, var(--edge)); color:var(--wrong)}
+  .kz-bigcount{margin:var(--s4) 0 0; padding:26px 20px; text-align:center; border-radius:var(--r); background:var(--surface); border:1px solid var(--line)}
+  .kz-bigcount b{display:block; font:800 clamp(44px, 11vw, 84px)/1 var(--head); letter-spacing:-.03em; color:var(--accent); font-variant-numeric:tabular-nums}
+  .kz-bigcount span{display:block; margin-top:8px; font-size:14px; font-weight:700; color:var(--muted)}
+  .kz-pulse{display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:99px; background:var(--good); vertical-align:middle; animation:kz-pulse 1.8s ease-out infinite}
+  .kz-pulse.off{background:var(--hare); animation:none}
+  @keyframes kz-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--good) 55%, transparent)} 100%{box-shadow:0 0 0 10px transparent}}
+  .kz-gcount{margin:0 0 var(--s2); text-align:center; color:var(--muted); font-size:14px; font-weight:700}
+  .kz-gcount b{display:block; font:800 clamp(40px, 12vw, 64px)/1.05 var(--head); letter-spacing:-.03em; color:var(--text); font-variant-numeric:tabular-nums}
+  .kz-gcount[hidden]{display:none}
+  @media (prefers-reduced-motion:reduce){ .kz-pulse{animation:none} }
 </style>
 </head>
 <body>

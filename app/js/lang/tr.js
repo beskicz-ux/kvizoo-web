@@ -149,6 +149,8 @@ export default {
  "privP7": "Kvizoo'ya kaç kişinin ve nereden (TikTok, Google…) geldiğini görmek için sayfa görüntülemelerini sayıyoruz: sayfa, ziyaretin geldiği site, cihaz türü, tarayıcı dili ve ülke. Çerez yok, cihazına hiçbir şey kaydedilmez. IP adresin saklanmaz: tarayıcınla birlikte her gün değişen ve geri çevrilemeyen bir koda dönüşür. Hesap oluşturduğunda, o günkü ziyaretin nereden geldiğini not ederiz.",
  "privH8": "Başlangıç testindeki iletişim bilgisi",
  "privP8": "Başlangıç testinde bir e-posta veya telefon numarası girdiğinde, bunu beş cevabın, dilin ve geldiğin bağlantıyla birlikte saklarız. Bunu, istediğinde planının bağlantısını sana göndermek ve çalışma ipuçları ile Kvizoo haberleri için seninle iletişime geçmek amacıyla kullanırız. Bunu, iletişim bilgini göndererek verdiğin onaya dayanarak yaparız. Onayını istediğin zaman geri alabilir ve iletişim bilginin silinmesini isteyebilirsin: hello@kvizoo.com adresine yaz.",
+ "privH9": "Uygulamanın nasıl kullanıldığı",
+ "privP9": "Uygulamanın nerede kafa karıştırdığını ve insanların nerede bıraktığını görmek için hesabına (kurulum sırasında siparişine) hangi ekranları açtığını, ne zaman, uygulamanın ne kadar açık kaldığını ve hangi ekranda çıktığını, bunun iPhone uygulaması mı web mi olduğunu kaydederiz. Derslerden yalnızca numarası (örneğin L3). Ne yazdığını ya da nasıl cevap verdiğini, konumunla ilgili hiçbir şeyi kaydetmeyiz. Bunu yalnızca Kvizoo'nun işletmecisi görür ve yalnızca uygulamayı geliştirmek için kullanılır (meşru menfaat). Kayıt, hesabınla birlikte silinir.",
  "privOperator": "Veri sorumlusu",
  "privOperatorTbd": "İşletmecinin bilgileri lansmandan önce eklenecek.",
  "opId": "Şirket numarası (IČO)",

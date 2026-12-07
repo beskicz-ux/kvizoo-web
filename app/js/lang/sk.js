@@ -149,6 +149,8 @@ export default {
  "privP7": "Aby sme videli, koľko ľudí na Kvizoo chodí a odkiaľ (TikTok, Google…), počítame zobrazenia stránok: stránku, web, z ktorého návšteva prišla, typ zariadenia, jazyk prehliadača a krajinu. Bez cookies, do tvojho zariadenia nič neukladáme. Tvoju IP adresu neukladáme: spolu s prehliadačom z nej vznikne kód, ktorý sa každý deň mení a nedá sa spätne previesť. Keď si založíš účet, poznačíme si, odkiaľ v ten deň návšteva prišla.",
  "privH8": "Kontakt z úvodného kvízu",
  "privP8": "Keď v úvodnom kvíze zadáš e-mail alebo telefónne číslo, uložíme ho spolu s tvojimi piatimi odpoveďami, jazykom a odkazom, z ktorého návšteva prišla. Používame ho na to, aby sme ti poslali odkaz na tvoj plán, keď o to požiadaš, a aby sme sa ti ozvali s tipmi na učenie a novinkami o Kvizoo. Robíme to na základe tvojho súhlasu, ktorý dávaš odoslaním kontaktu. Súhlas môžeš kedykoľvek odvolať a kontakt nechať vymazať: napíš na hello@kvizoo.com.",
+ "privH9": "Používanie aplikácie",
+ "privP9": "Aby sme videli, kde je aplikácia mätúca a kde ľudia prestávajú, zapisujeme k tvojmu účtu (počas nastavenia k tvojej objednávke), ktoré obrazovky otvoríš, kedy, ako dlho je aplikácia otvorená a na ktorej obrazovke ju zavrieš, a či to bolo v aplikácii pre iPhone, alebo na webe. Pri lekciách len ich číslo (napríklad L3). Nezapisujeme, čo píšeš ani ako odpovedáš, a nič o tvojej polohe. Vidí to len prevádzkovateľ Kvizoo a používa to len na zlepšovanie aplikácie (oprávnený záujem). Záznamy sa zmažú spolu s účtom.",
  "privOperator": "Prevádzkovateľ údajov",
  "privOperatorTbd": "Údaje o prevádzkovateľovi pridáme pred spustením.",
  "opId": "IČO",
