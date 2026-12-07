@@ -33,8 +33,11 @@ import { zooScene, zooPlay, zooStop } from "./zoo.js";
 // "formats" (2026-12-05, Anna): which question types, before the tutor, so the first free lesson is already written with them.
 // The order (2026-12-05): the tutor starts level 1 right after the upload; the question types come after the three questions,
 // with a sample made from the student's own slides by then; the exam date near the end, when the plan's lesson count is in.
+// The build starts when the files step is done (2026-12-07, Marek: "whenever the user uploads the files, it starts already
+// building"): level 1 and the plan need only the slides; the tutor and every later answer reach the order and the student
+// through update_student while it builds (queueNow).
 const STEPS = ["files", "tutor", "ask", "formats", "source", "school", "date", "notify", "account"];
-const AFTER = ["ask", "formats", "source", "school", "date", "notify", "account"]; // once the free lessons are queued, the steps before these can't change
+const AFTER = ["tutor", "ask", "formats", "source", "school", "date", "notify", "account"]; // once the free lessons are queued, the steps before these can't change
 // Facebook, Instagram, TikTok and friends open links in their own browser: Google blocks its sign-in there, and storage
 // stays inside that app, so a code by email is the way in (2026-12-02).
 export const inAppBrowser = () => /FBAN|FBAV|FB_IAB|FBIOS|Instagram|musical_ly|TikTok|BytedanceWebview|Line\//i.test(navigator.userAgent || "");
@@ -95,7 +98,7 @@ function prevStep(step) {
   const d = draft();
   for (let k = STEPS.indexOf(step) - 1; k >= 0; k--) {
     const s = STEPS[k];
-    if (d?.slug && !AFTER.includes(s)) return null;
+    if (d?.slug && !AFTER.includes(s) && !(s === "files" && !d.signedIn)) return null; // a guest may go back and change the files (reopen)
     if (s === "notify" && !showNotify(d)) continue;
     if (d?.signedIn && (s === "source" || s === "school")) continue; // another subject skips them
     return s;
@@ -579,6 +582,42 @@ async function viewResume() {
     render();
   } catch (e) { toast(errText(e.code)); nav("#/"); }
 }
+// The build starts here (2026-12-07): level 1 and the plan need only the slides. The tutor is picked next and the exam date
+// later, so stand-ins go on the order first: the draft's tutor (or fox, the carousel's first), an exam three weeks out, the
+// device's question types (or all). The tutor and date steps put the real ones on the student and the order (update_student),
+// and the builder publishes with the order's tutor as it is then (generate-course withTutor), so the course comes out the
+// same as when everything was asked first. Returns the draft with its slug.
+async function queueNow(cur) {
+  const examDate = cur.examDate || addDays(today(), 21), minutes = cur.minutes || minutesFor(cur.pages, daysBetween(today(), examDate)), formats = cur.formats || store.get("formats", null);
+  await api("update_order", { orderToken: cur.orderToken, pages: cur.pages, tutor: cur.tutor || "fox", examDate, minutes, days: 7, lang: courseLang(), ...(formats ? { formats: cleanFormats(formats) } : {}) });
+  const r = await api("queue_free", { orderToken: cur.orderToken });
+  const y = draft(); y.slug = r.slug;
+  if (r.session && r.guest) { store.set("session", { token: r.session, slug: r.slug, guest: true }); resetCourse(); } // a new visitor: the course and the first lesson come before the account
+  else if (r.session) { // another subject of a signed-in account: no questions and no account step
+    store.set("session", { token: r.session, slug: r.slug }); resetCourse(); y.signedIn = true;
+    if (r.proCap) toast(errText("pro_cap"));
+  }
+  saveDraft(y); return y;
+}
+// A guest back on the files step after the build began who adds or removes a file (2026-12-07): the first change moves the
+// draft to a new order with the same files (pc-api restart_order), and the next Next builds that one. Files picked together
+// share one move. Resolves to { old path: new path } ({} when nothing moved). An account's course keeps its files.
+let reopening = null;
+function reopen() {
+  const d = draft();
+  if (!d?.slug || d.signedIn) return Promise.resolve({});
+  return reopening ||= (async () => {
+    const r = await api("restart_order", { orderToken: d.orderToken }), x = draft();
+    if (r.orderToken !== x.orderToken) {
+      x.orderToken = r.orderToken;
+      x.files = x.files.filter(f => r.moved[f.path]).map(f => ({ ...f, path: r.moved[f.path] }));
+      if (session()?.guest) store.del("session"); // the old course's guest; the new order's comes with its queue_free
+      resetCourse();
+    }
+    delete x.slug; x.step = "files"; saveDraft(x);
+    return r.moved || {};
+  })().finally(() => { reopening = null; });
+}
 function viewFiles() {
   // Super simple (Marek, 2026-11-17: "still a lot of text"): the title, the files, add more, the page count and one line on
   // rights. File types and limits are left to the picker and to the error messages, which say them when they matter.
@@ -624,8 +663,9 @@ function viewFiles() {
     $("#nextBtn").disabled = !cur.files.length || uploading.size > 0 || over || shots.length > 0;
     $("#deskBtn").hidden = !!(cur.files.length || uploading.size || shots.length); if ($("#trustBtn")) $("#trustBtn").hidden = $("#deskBtn").hidden;
     $$("[data-rm]").forEach(b => b.onclick = async () => {
-      const x = draft(); x.files = x.files.filter(f => f.path !== b.dataset.rm); saveDraft(x); refresh();
-      api("remove_file", { orderToken: x.orderToken, path: b.dataset.rm }).catch(() => { });
+      let moved; try { moved = await reopen(); } catch (e) { return fail($("#err"), e); }
+      const path = moved[b.dataset.rm] || b.dataset.rm, x = draft(); x.files = x.files.filter(f => f.path !== path); saveDraft(x); refresh();
+      api("remove_file", { orderToken: x.orderToken, path }).catch(() => { });
     });
   };
   // One calm line per file the check turned away (or kept with a word about it), under the list. No error sound: the
@@ -646,6 +686,7 @@ function viewFiles() {
       const have = draft().files.reduce((a, f) => a + fileSlides(f), 0) + [...uploading.values()].reduce((a, u) => a + (u.slides || 0), 0);
       if (have + slidesOf(file.name, pages, photos) > MAX_PAGES) throw tooMany();
       uploading.set(key, { name: file.name, pct: 0, slides: slidesOf(file.name, pages, photos), photos }); refresh();
+      await reopen(); // the build began with the files as they were: a change goes on a new order
       const { url, path, mime } = await api("upload_url", { orderToken: draft().orderToken, name: file.name, size: file.size, pages, ...(photos ? { photos } : {}) });
       await new Promise((res, rej) => {
         const x = new XMLHttpRequest(); x.open("PUT", url); x.setRequestHeader("Content-Type", mime);
@@ -692,15 +733,18 @@ function viewFiles() {
   drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
   drop.ondragleave = () => drop.classList.remove("over");
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); addAll(e.dataTransfer.files); };
-  $("#nextBtn").onclick = () => {
-    const cur = draft();
-    if (!cur.files.length || uploading.size) return;
+  $("#nextBtn").onclick = async () => {
+    const cur = draft(), btn = $("#nextBtn");
+    if (!cur.files.length || uploading.size || reopening) return;
+    if (cur.slug) { cur.step = "tutor"; saveDraft(cur); return nav("#/new/tutor"); } // back here and nothing changed: it is building already
     cur.pages = cur.files.reduce((a, f) => a + fileSlides(f), 0);
     if (cur.pages > MAX_PAGES) return fail($("#err"), tooMany());
     if (tooShort(cur.files)) { $("#notes").innerHTML = ""; return note("", "short"); } // a few words can't make a lesson: ask for more before anything builds
-    cur.step = "tutor"; saveDraft(cur);
-    api("update_order", { orderToken: cur.orderToken, pages: cur.pages }).catch(() => { });
-    nav("#/new/tutor");
+    saveDraft(cur); btn.disabled = true; const idle = markBusy(btn);
+    try { // level 1 starts building now, while the student picks a tutor
+      const y = await queueNow(cur); y.step = "tutor"; saveDraft(y);
+      nav("#/new/tutor");
+    } catch (e) { idle(); fail($("#err"), e); btn.disabled = false; }
   };
   refresh();
   if (handoff) { const f = handoff; handoff = null; addAll(f); } // dropped on the landing page: upload them here, no second pick
@@ -967,30 +1011,20 @@ function viewTutor() {
   const d = draft();
   view().innerHTML = frame("tutor", { title: t("tutorPick"), btn: "", body: `<div class="ob-mid">${carouselHtml()}</div>` });
   bindStepBack("tutor");
+  if (d.signedIn) $("#stepBack").onclick = () => { store.del("draft"); nav("#/wait"); }; // another subject: it is building already
   const car = bindCarousel(d.tutor || "fox", x => { $("#nextBtn").textContent = t("tutorGo", { name: tutorWith(x.id) }); sfx.flip(); });
   $("#nextBtn").onclick = async () => {
-    const x = car.get(), cur = draft(), btn = $("#nextBtn");
-    cur.tutor = x.id; saveDraft(cur);
+    const x = car.get(), btn = $("#nextBtn");
+    let cur = draft(); cur.tutor = x.id; saveDraft(cur);
     btn.disabled = true;
-    try { // the first lesson starts building now. The exam date comes later (#/new/date), so a provisional one goes first
-      // (3 weeks out); the date step corrects it on the student and the order. The question types come later too: level 1 is
-      // written in the device's last pick (or all), and the player shows it in whatever the types step picks (asformat.js).
-      const examDate = cur.examDate || addDays(today(), 21), minutes = cur.minutes || minutesFor(cur.pages, daysBetween(today(), examDate));
-      await api("update_order", { orderToken: cur.orderToken, pages: cur.pages, tutor: cur.tutor, examDate, minutes, days: 7, lang: courseLang(), ...((cur.formats || store.get("formats", null)) ? { formats: cleanFormats(cur.formats || store.get("formats", null)) } : {}) });
-      const r = await api("queue_free", { orderToken: cur.orderToken });
-      if (r.session && r.guest) { // a new visitor: the course builds and the first lesson is played before the account
-        store.set("session", { token: r.session, slug: r.slug, guest: true }); resetCourse();
-        const y = draft(); y.slug = r.slug; y.step = "ask"; saveDraft(y); // the order token stays: saving the progress needs it
-        return nav("#/new/ask/1");
-      }
-      if (r.session) { // another subject of a signed-in account: only the exam date, no questions and no account step
-        store.set("session", { token: r.session, slug: r.slug }); resetCourse();
-        if (r.proCap) toast(errText("pro_cap"));
-        const y = draft(); y.slug = r.slug; y.step = "formats"; y.signedIn = true; saveDraft(y);
-        return nav("#/new/formats");
-      }
-      const y = draft(); y.slug = r.slug; y.step = "ask"; saveDraft(y);
-      nav("#/new/ask/1");
+    try {
+      // Level 1 has been building since the files step (queueNow); a draft from before that change queues here. The pick goes
+      // on the student and the order; the builder publishes the course with it. Only this course's own session, never another.
+      if (!cur.slug) cur = await queueNow(cur);
+      const s = session();
+      if (s?.slug === cur.slug) await api("update_student", { session: s.token, tutor: x.id });
+      const y = draft(); y.step = y.signedIn ? "formats" : "ask"; saveDraft(y);
+      nav(y.signedIn ? "#/new/formats" : "#/new/ask/1");
     } catch (e) { toast(errText(e.code)); btn.disabled = false; }
   };
 }
@@ -2083,9 +2117,10 @@ function route() {
     hideNav(); plain();
     const d = draft();
     if (!d) return nav("#/");
-    // once the free lessons are queued, files, date and tutor can't change; the last three steps can still be revisited
+    // once the free lessons are queued, only the steps from the tutor on can be revisited, and a guest's files (a change there
+    // moves the draft to a new order, reopen)
     let step = parts[1] || d.step;
-    if (d.slug && !AFTER.includes(step)) step = AFTER.includes(d.step) ? d.step : "account";
+    if (d.slug && !AFTER.includes(step) && !(step === "files" && !d.signedIn)) step = AFTER.includes(d.step) ? d.step : "account";
     if (step === "notify" && !showNotify(d)) { step = "account"; if (d.step === "notify") { d.step = "account"; saveDraft(d); } }
     if (step !== (parts[1] || d.step)) return nav("#/new/" + step);
     if (STEPS.indexOf(step) > STEPS.indexOf(d.step || "files")) return nav("#/new/" + (d.step || "files"));
