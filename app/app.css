@@ -2065,8 +2065,8 @@ html.native .boot{animation:none}
 /* ---------- path like Duolingo (2026-12-03): no names under levels, a bobbing "Start" over the one in progress,
    a tap opens a card in the chapter colour with the name and the start button ---------- */
 .n .nl, .n .tick{display:none}
-.n .start{bottom:calc(100% + 16px); white-space:nowrap}
-.n.cur:has(.rg) .start{bottom:calc(100% + 26px)}
+.n .start{bottom:calc(100% + 8px); white-space:nowrap} /* closer, like Duolingo (Marek, 2026-12-07; was 16/26) */
+.n.cur:has(.rg) .start{bottom:calc(100% + 14px)}
 .npop{position:absolute; z-index:6; box-sizing:border-box; padding:16px; border-radius:16px; background:var(--chc); color:#fff;
   box-shadow:0 4px 0 color-mix(in srgb, var(--chc) 62%, #000); scroll-margin-bottom:110px; animation:npIn .22s cubic-bezier(.2,.9,.3,1.2)}
 .npop:before{content:""; position:absolute; top:-9px; left:calc(var(--ax) - 9px); border:9px solid transparent; border-top:0; border-bottom-color:var(--chc)}

@@ -808,7 +808,6 @@ function viewMap() {
     // chapter only starts with a thin "— title —" line (none before the first, the banner already names it).
     if (ui > 0) { out += `<div class="udiv" style="top:${y}px"><span>${esc(u.title)}</span></div>`; y += DIVH; }
     const jumpHere = jumpable(ui);
-    let lj = 0; const nLessons = byCh[ui].filter(n => n.kind !== "test").length;
     byCh[ui].forEach((n, j) => {
       // Like Duolingo (Marek, 2026-12-07): the first level of a chapter ahead IS the jump, a circle in the chapter's colour
       // with a fast-forward icon and a bobbing "Jump here?" bubble over it, not a pill above the chapter.
@@ -818,7 +817,7 @@ function viewMap() {
         pts.push([nx, ny]); zn.push([nx, ny, 40], [nx - 45, ny - 76, 50], [nx + 45, ny - 76, 50]); // the circle, and the wide bubble over it
         out += `<div class="n jumpn" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}"><span class="start" aria-hidden="true">${t("mapJump")}?${hasPlan() ? "" : `<em>Plus</em>`}</span><button class="c" type="button" data-jump="${ui}" aria-label="${esc(t("mapJump") + ": " + u.title)}">${JUMP_IC}</button></div>`;
         if (k === focus) { curPt = pts.length - 1; curY = ny; }
-        y += STEPY; k++; lj++;
+        y += STEPY; k++;
         return;
       }
       if (n.cur && j === 0 && ui > 0) y += 36; // room for the "Start" bubble under the chapter line
@@ -840,7 +839,8 @@ function viewMap() {
       // Like Duolingo: no name under a level (the colour says done, grey says not yet); a tap opens a card with the name
       // and the start button, and the level in progress has a bobbing "Start" above it.
       const pt = n.kind === "test" ? t("unitQuiz") : n.l.title;
-      const ps = (n.kind === "test" ? u.title : t("mapLesson", { x: ++lj, y: nLessons })) + (rp == null ? "" : ` · ${rp} %`) + (n.kind === "test" || !TAGS?.[n.l.id] ? "" : ` · ${TAGS[n.l.id]}`);
+      // No "Lekce 2 z 3" on the card (Marek, 2026-12-07: the ring already shows the parts left): readiness and the tag only.
+      const ps = [n.kind === "test" ? u.title : "", rp == null ? "" : `${rp} % ${t("readiness")}`, n.kind === "test" || !TAGS?.[n.l.id] ? "" : TAGS[n.l.id]].filter(Boolean).join(" · ");
       out += `<div class="n ${state} ${n.kind === "test" ? "test" : ""}" style="left:${nx}px;top:${ny}px;--chc:${col}" data-x="${nx}" data-y="${ny}" data-pt="${esc(pt)}" data-ps="${esc(ps)}">
         ${rs ? levelRing(rs, NODE[n.kind === "test" ? "test" : "cur"]) : ""}${n.cur ? `<span class="start" aria-hidden="true">${t("mapStart")}</span>` : ""}<button class="c" ${key} data-state="${n.locked ? "paywall" : n.pending && !n.next ? "pending" : n.next ? "next" : n.done && !n.gold && !n.cur ? "gold" : "open"}" aria-label="${esc(label)}">${icon}</button></div>`;
       if (k === focus) { curPt = pts.length - 1; curY = ny; } // where the map opens: the level ahead, or the exam once the end is reached
@@ -1020,7 +1020,7 @@ function mapPop(mw, b, lockMsg, gold = false) {
     pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(t(isTest ? "goldTestSub" : "goldSub", { n: GOLD_AT }))}</small>${isTest ? "" : `<button class="npop-go" data-h="${href}">${t("goldRepeat")}</button>`}<button class="npop-go gold" data-h="${gHref}">${t("goldGo")}</button>`;
     pop.querySelectorAll("button").forEach(x => x.onclick = () => ctx.nav(x.dataset.h));
   } else {
-    pop.innerHTML = `<b>${esc(n.dataset.pt)}</b><small>${esc(lockMsg || n.dataset.ps)}</small>${lockMsg ? "" : `<button class="npop-go">${t(key === "exam" ? "endlessGo" : b.dataset.test != null ? "mapStart" : "mapGo")}</button>`}`;
+    pop.innerHTML = `<b>${esc(n.dataset.pt)}</b>${lockMsg || n.dataset.ps ? `<small>${esc(lockMsg || n.dataset.ps)}</small>` : ""}${lockMsg ? "" : `<button class="npop-go">${t(key === "exam" ? "endlessGo" : b.dataset.test != null ? "mapStart" : "mapGo")}</button>`}`;
     if (!lockMsg) pop.querySelector("button").onclick = () => ctx.nav(href);
   }
   mw.append(pop);
