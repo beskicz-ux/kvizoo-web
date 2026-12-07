@@ -2764,3 +2764,29 @@ body:has(.pl){background:radial-gradient(120% 55% at 50% 0%, #7a5cff 0%, transpa
 .rd-ic{flex:none; display:grid; place-items:center; width:36px; height:36px; margin-inline-end:0; border-radius:11px; background:color-mix(in srgb, var(--brain) 16%, transparent); color:var(--brain)}
 .rd-ic svg{width:20px; height:20px}
 .rd-go:active{background:color-mix(in srgb, var(--text) 6%, transparent)}
+
+/* Real gold, like Duolingo's (Marek, 2026-12-07: "too yellowish, we need more like golden" + "light sparkling particles,
+   from time to time"). A warm face that runs from bright to deep gold, lemon bands for the shine, an amber lip and an
+   amber icon, the same in both themes. Now and then a small white star twinkles on the face; each level keeps its own
+   rhythm so they never flash together. Gold levels and the gold exam only; the colour of a finished level is untouched. */
+.n.gold .c, .exam.gold{--g-hi:#FFD93D; --g-mid:#FFC400; --g-lo:#FFAE00; --g-lip:#D98A00; --g-band:#FFE96Acc; --g-ink:#B56A00}
+.n.gold .c{--nc:var(--g-mid); --nl:var(--g-lip); color:var(--g-ink);
+  background:linear-gradient(180deg, var(--g-hi) 0%, var(--g-mid) 52%, var(--g-lo) 100%);
+  box-shadow:inset 0 -3px 0 #FFFFFF14, 0 8px 0 var(--g-lip)}
+.n.gold .c:is(:active,.tap){box-shadow:0 3px 0 var(--g-lip)}
+.n.gold .c:before{background:linear-gradient(135deg, var(--g-band) 0 41%, transparent 41% 53%, var(--g-band) 53% 73%, transparent 73%)}
+.n.gold .c svg.mi{filter:drop-shadow(0 1.5px 0 #FFF3B0)}
+.n.gold .rg-p{stroke:var(--g-mid)}
+.exam.gold{--ef:var(--g-mid); --el:var(--g-lip); --ei:var(--g-ink); --er:var(--g-mid); --ecut:var(--g-hi)}
+.exam.gold .c{position:relative;
+  background:linear-gradient(118deg, transparent 0 32%, var(--g-band) 32% 48%, transparent 48%), linear-gradient(180deg, var(--g-hi) 0%, var(--g-mid) 52%, var(--g-lo) 100%)}
+.exam.gold .c svg{filter:drop-shadow(0 1.5px 0 #FFF3B0)}
+.n.gold .c:after, .exam.gold .c:after{content:""; position:absolute; z-index:2; left:16px; top:9px; width:14px; height:14px; pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0C10.9 6.6 13.4 9.1 20 10 13.4 10.9 10.9 13.4 10 20 9.1 13.4 6.6 10.9 0 10 6.6 9.1 9.1 6.6 10 0Z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter:drop-shadow(0 0 3px #FFFFFFb3); opacity:0; scale:.2; animation:gSpark 6.2s ease-in-out infinite; animation-delay:var(--g-d, 1.4s)}
+.n.gold:nth-child(3n+1) .c:after{left:auto; right:13px; top:21px; width:11px; height:11px; --g-d:3.3s; animation-duration:7.1s}
+.n.gold:nth-child(3n+2) .c:after{left:13px; top:29px; width:11px; height:11px; --g-d:5.2s; animation-duration:5.6s}
+.n.gold:nth-child(4n) .c:after{--g-d:.6s}
+.exam.gold .c:after{left:16px; top:12px; --g-d:2.4s}
+@keyframes gSpark{0%,82%,100%{opacity:0; scale:.2; rotate:0deg}88%{opacity:1; scale:1; rotate:45deg}94%{opacity:0; scale:.35; rotate:90deg}}
+@media (prefers-reduced-motion:reduce){ .n.gold .c:after, .exam.gold .c:after{animation:none; opacity:0} }
