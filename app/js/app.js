@@ -772,7 +772,7 @@ function viewFiles() {
   };
   const td = draft().files.find(f => f.topic); if (td?.outline) showOutline(td.outline, td.title);
   let level = draft().topicLevel || "";
-  $("#topicBtn").onclick = () => { topicOpen = true; topicStage = "lv"; $("#err").hidden = true; refresh(); };
+  $("#topicBtn").onclick = () => { window.pcHit?.("/app/topic-tap"); topicOpen = true; topicStage = "lv"; $("#err").hidden = true; refresh(); };
   $("#topicBack").onclick = () => { topicStage = { lv: "", subj: "lv", type: "subj" }[topicStage]; if (!topicStage) topicOpen = false; $("#err").hidden = true; refresh(); };
   $("#tpLv").onclick = e => {
     const b = e.target.closest("[data-l]"); if (!b) return;

@@ -273,6 +273,69 @@
   .kz-gcount b{display:block; font:800 clamp(40px, 12vw, 64px)/1.05 var(--head); letter-spacing:-.03em; color:var(--text); font-variant-numeric:tabular-nums}
   .kz-gcount[hidden]{display:none}
   @media (prefers-reduced-motion:reduce){ .kz-pulse{animation:none} }
+  /* 2026-12-09 clean-up, after Plausible, Stripe and Linear: one plain type face for numbers and titles, hairlines instead of
+     shadows, text tabs and an iOS segmented control, the four headline numbers in one strip over the chart, notes behind "i". */
+  .kz{--r:14px}
+  .kz h1{font:700 19px var(--font); color:var(--text); letter-spacing:-.01em}
+  .kz h1 span{font-weight:500}
+  .kz-top{padding:8px var(--gutter)}
+  .kz-tabs{gap:2px}
+  .kz-tabs button{font:600 14px var(--font); min-height:34px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--muted)}
+  .kz-tabs button[aria-pressed=true]{background:var(--fill); color:var(--text)}
+  @media (hover:hover){ .kz-tabs button:hover:not([aria-pressed=true]){color:var(--text); background:none} }
+  .kz-tabs .kz-cnt{background:none; padding:0 0 0 2px; margin-left:4px}
+  .kz-seg{gap:0; padding:2px; border-radius:10px; background:var(--fill)}
+  .kz-seg button{font:600 13px var(--font); min-height:30px; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--muted)}
+  .kz-seg button[aria-pressed=true]{background:var(--surface); color:var(--text); box-shadow:0 1px 2px color-mix(in srgb, var(--text) 18%, transparent)}
+  @media (hover:hover){ .kz-seg button:hover:not([aria-pressed=true]){color:var(--text); border-color:transparent} }
+  .kz-btn{font:600 14px var(--font); border-width:1px}
+  .kz-card{box-shadow:none; padding:18px 20px}
+  .kz-card h3{font:600 15px var(--font); margin:0 0 16px}
+  .kz-card h3 > span{display:inline-flex; align-items:center; gap:8px}
+  .kz-card h3 small{font:500 13px var(--font)}
+  .kz-card h4{font:600 13px var(--font); color:var(--muted); margin:20px 0 10px}
+  .kz-i{all:unset; display:inline-grid; place-items:center; width:18px; height:18px; border-radius:99px; border:1px solid var(--edge); font:italic 700 11px Georgia, serif; color:var(--muted); cursor:pointer}
+  .kz-i[aria-expanded=true]{background:var(--fill); color:var(--text)}
+  .kz-i:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .kz-foot[hidden]{display:none}
+  .kz-card > .kz-foot{padding-top:10px; border-top:1px solid var(--line); margin-top:14px}
+  .kz-card.flush > .kz-foot{margin:0; padding:10px 20px 14px}
+  /* the headline numbers: one strip, hairlines between, the picked one marked by a line on top */
+  .kz-kpis{gap:0; border:1px solid var(--line); border-bottom:0; border-radius:var(--r) var(--r) 0 0; overflow:hidden; background:var(--surface)}
+  .kz-kpis + .kz-grid,.kz-kpis + .kz-ch-wrap{margin-top:0}
+  .kz-kpi{border:0; border-radius:0; box-shadow:none !important; background:var(--surface); padding:16px 18px 12px; border-top:2px solid transparent}
+  .kz-kpi + .kz-kpi{border-left:1px solid var(--line)}
+  @media (max-width:899px){ .kz-kpi:nth-child(3){border-left:0} .kz-kpi:nth-child(n+3){border-top-color:var(--line)} }
+  .kz-kpi[aria-pressed=true]{border-top-color:var(--accent); background:color-mix(in srgb, var(--accent) 4%, var(--surface))}
+  @media (hover:hover){ .kz-kpi:hover:not([aria-pressed=true]){background:color-mix(in srgb, var(--fill) 60%, var(--surface))} }
+  .kz-kpi .l{font-size:13px; font-weight:600}
+  .kz-kpi .v{font:650 30px/1.15 var(--font); letter-spacing:-.025em; margin:4px 0}
+  .kz-kpi .s{font-size:12px}
+  .kz-kpi svg{height:26px}
+  .kz-chart > .kz-card{border-radius:0 0 var(--r) var(--r)}
+  .kz-d{font-weight:600; padding:1px 6px}
+  .kz-total{font:650 15px var(--font)}
+  .kz-col i{max-width:22px; border-radius:3px 3px 0 0}
+  .kz-gl{border-top-style:solid; opacity:.6}
+  .kz-now{border-radius:var(--r)} .kz-now b{font:650 18px var(--font)}
+  .kz-h .hn{font:600 14px var(--font)}
+  .kz-h .hb{height:8px}
+  .kz-fn .kf-v b{font:650 16px var(--font)} .kz-fn .kf-b{height:8px}
+  .kz-fold > summary{font:600 15px var(--font)} .kz-fold > summary::after{font:600 13px var(--font)}
+  .kz th{background:none; font-weight:600}
+  .kz-chip{font-weight:600}
+  /* No materials vs upload: two columns of the same four numbers */
+  .kz-tcs{display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  .kz-tc{background:var(--surface); padding:14px 16px}
+  .kz-tc .l{display:block; font-size:13px; font-weight:600; color:var(--muted)}
+  .kz-tc b{font:650 28px/1.2 var(--font); letter-spacing:-.02em; font-variant-numeric:tabular-nums}
+  .kz-tc .s{margin-left:6px; font-size:13px; color:var(--muted)}
+  .kz-tc dl{display:grid; grid-template-columns:auto auto; justify-content:space-between; gap:4px 12px; margin:10px 0 0; font-size:13px}
+  .kz-tc dt{color:var(--muted)} .kz-tc dd{margin:0; text-align:right; font-weight:600; font-variant-numeric:tabular-nums}
+  .kz-tc:first-child{box-shadow:inset 0 2px 0 var(--accent)}
+  .kz-tags{display:flex; flex-wrap:wrap; gap:6px}
+  .kz-tags span{padding:3px 10px; border-radius:99px; background:var(--fill); font-size:13px; color:var(--text)}
+  .kz-tags b{font-weight:700; color:var(--muted)}
 </style>
 </head>
 <body>

@@ -186,8 +186,13 @@ function countTable(head, rows, { share = 1, cap = 0, narrow = null } = {}) {
   return `<div class="kz-scroll"><table>${headRow}${shown.map(tr).join("")}</table></div>
     ${rest.length ? `<details class="kz-more"><summary>Show ${rest.length} more</summary><div class="kz-scroll"><table>${rest.map(tr).join("")}</table></div></details>` : ""}`;
 }
+// The how-to-read note sits behind a small "i" next to the title (2026-12-09 clean-up: numbers first, words on request).
 const card = (title, inner, { aside = "", foot = "", flush = false } = {}) =>
-  `<div class="kz-card${flush ? " flush" : ""}"><h3>${title}${aside ? `<small>${aside}</small>` : ""}</h3>${inner}${foot ? `<p class="kz-foot">${foot}</p>` : ""}</div>`;
+  `<div class="kz-card${flush ? " flush" : ""}"><h3><span>${title}${foot ? `<button class="kz-i" aria-expanded="false" aria-label="How to read this" title="How to read this">i</button>` : ""}</span>${aside ? `<small>${aside}</small>` : ""}</h3>${inner}${foot ? `<p class="kz-foot" hidden>${foot}</p>` : ""}</div>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest?.(".kz-i"), f = b?.closest(".kz-card")?.querySelector(":scope > .kz-foot");
+  if (f) { f.hidden = !f.hidden; b.setAttribute("aria-expanded", String(!f.hidden)); }
+});
 
 // ---------- Stats tab ----------
 const SOURCE_NOTE = { direct: "typed in, a bookmark, or an app that hides it", unknown: "before visit counting, or no visit that day" };
@@ -199,7 +204,8 @@ const PAGE_NAMES = {
   "/app/s": "Course home", "/app/s/lesson": "Lesson", "/app/s/practice": "Practice", "/app/s/review": "Review", "/app/s/test": "Test", "/app/s/notes": "Notes",
   "/app/s/progress": "Progress", "/app/s/settings": "Course settings", "/app/unlock": "Plans and prices", "/app/paid": "After paying", "/app/wait": "Course being made",
   "/app/login": "Sign in", "/app/t": "Tester link", "/priprava-na-zkousky/": "Exam prep: all schools",
-  "/app/upload-tap": "Tapped \"Upload slides\"", "/app/upload-cancel": "Closed the picker with no file",
+  "/app/upload-tap": "Tapped \"Upload slides\"", "/app/upload-cancel": "Closed the picker with no file", "/app/topic-tap": "Tapped \"No materials\"",
+  "/app/save-email": "Save screen: opened the form", "/app/save-back": "Save screen: went back", "/app/save-later": "Save screen: Later (old)",
   "/klara/": "Klára bio link (kvizoo.com/klara)", "/app/q": "Quiz start", "/app/q/1": "Quiz: question 1 (exam date)", "/app/q/2": "Quiz: question 2 (how much)",
   "/app/q/3": "Quiz: question 3 (how they study)", "/app/q/4": "Quiz: question 4 (time a day)", "/app/q/5": "Quiz: question 5 (what annoys them)",
   "/app/q/contact": "Quiz: contact step", "/app/q/contact-email": "Quiz: left an email", "/app/q/contact-phone": "Quiz: left a phone number",
@@ -345,13 +351,14 @@ function paintStats(el) {
     ${Object.entries(KPI).map(([id, k]) => `<button class="kz-card kz-kpi" data-metric="${id}" aria-pressed="${metric === id}">
       <span class="l">${k.label}</span><span class="v">${k.v}</span><span>${k.d}</span><span class="s">${k.sub}</span>${spark(daily.filter(d => !(id === "visitors" && off(d))).map(k.of))}</button>`).join("")}
   </div>
+  <div class="kz-chart">${card(M.title, barChart(rows), { aside: `<span class="kz-total">${num(sum)}</span> in ${periodName()}`,
+    foot: [M.foot, rows.some(r => r.part) ? "The pale bar is today so far." : "", metric === "visitors" && since && !fullVisits ? `Visits are counted from ${dayLabel(since)}; striped days before that have no visit data.` : ""].filter(Boolean).join(" ") })}</div>
   ${quizUsed ? `<div class="kz-grid w21">
     ${qCard}
     <div class="kz-stack">${qDaysCard}${leadsCard}</div>
   </div>` : ""}
-  <div class="kz-grid c2">${setupCard()}${dropCard()}</div>
-  <div class="kz-grid">${card(M.title, barChart(rows), { aside: `<span class="kz-total">${num(sum)}</span> in ${periodName()}`,
-    foot: [M.foot, rows.some(r => r.part) ? "The pale bar is today so far." : "", metric === "visitors" && since && !fullVisits ? `Visits are counted from ${dayLabel(since)}; striped days before that have no visit data.` : ""].filter(Boolean).join(" ") })}</div>
+  <div class="kz-grid c2">${topicCard()}${setupCard()}</div>
+  <div class="kz-grid">${dropCard()}</div>
   <div class="kz-now">
     <div><b>${num(payingN)}</b>paying now${payingBy ? ` · ${esc(payingBy)}` : ""}</div><div><b>${money(s.mrr)}</b>a month from them</div>
     <div><b>${num(now.accounts)}</b>accounts in all</div><div><b>${num(now.testers)}</b>testers on a free plan</div><div><b>${num(now.studying7)}</b>courses studied, last 7 days</div>
@@ -531,6 +538,23 @@ function setupCard() {
     ${first ? `<ol class="kz-fn">${list}</ol>` : `<p class="kz-muted">Nobody started a setup in this period${src === "app" ? " since the activity log began (7 Dec)" : ""}.</p>`}`,
     { aside: periodName(), foot: src === "app" ? "Each started setup (an order) followed through its screens, in the iPhone app and on the web. Counted from 7 Dec 2026, when the activity log began."
       : "Each web visitor followed through one day of the visit counter; the iPhone app isn't in it. Someone who comes back the next day starts again." });
+}
+
+// ---------- No materials (Stats, 2026-12-09) ----------
+// Setups that got a course written from a typed subject next to those with uploaded slides: tapped, course, built, account.
+// Then the level and subjects picked, and the save screen that comes before lesson 1 (pc-api funnel → topicStats).
+const LEVEL = { zs: "Primary school", ss: "High school", vs: "University", "?": "Not asked (before 9 Dec)" };
+function topicCard() {
+  const T = setup?.topic;
+  if (!T) return card("No materials", `<p class="kz-muted">${setup?.error ? "Needs the new pc-api." : "Loading…"}</p>`);
+  const col = (label, tapped, x) => `<div class="kz-tc"><span class="l">${label}</span><b>${num(x.started)}</b><span class="s">courses</span>
+    <dl><dt>Tapped</dt><dd>${num(tapped)}</dd><dt>Built</dt><dd>${num(x.built)}</dd><dt>Account</dt><dd>${num(x.accounts)}${x.started ? ` <span class="kz-muted">${Math.round(x.accounts / x.started * 100)}%</span>` : ""}</dd></dl></div>`;
+  const lv = Object.entries(T.levels).sort((a, b) => b[1] - a[1]), sv = T.save, saw = sv.email + sv.back + sv.later;
+  return card("No materials vs upload", `<div class="kz-tcs">${col("No materials", T.tapped, T.topic)}${col("Uploaded slides", T.uploadTapped, T.upload)}</div>
+    ${T.topic.started ? `<h4>Level</h4>${hbars(lv.map(([k, v]) => [esc(LEVEL[k] || k), v]), { pctOf: T.topic.started })}
+    <h4>Subjects</h4><div class="kz-tags">${T.subjects.map(([k, v]) => `<span>${esc(k)}${v > 1 ? ` <b>${num(v)}</b>` : ""}</span>`).join("")}</div>` : ""}
+    ${saw ? `<h4>Save screen, before lesson 1</h4>${hbars([["Opened the form", sv.email], ["Went back", sv.back], ...(sv.later ? [["Later (old button)", sv.later]] : [])], { pctOf: saw })}` : ""}`,
+    { aside: periodName(), foot: "Courses = setups that got a course written (No materials) or slides (upload), each counted once. Tapped = visitors who tapped the tile that day; taps are counted from 9 Dec. Account = the setup ended with an account." });
 }
 
 // ---------- who stopped early (Stats) ----------
