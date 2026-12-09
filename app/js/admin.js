@@ -511,8 +511,10 @@ const UMET = [
   { k: "back", label: "Came back", tone: "k1", hint: "visited on 2+ days", test: u => visited(u) >= 2 },
   { k: "l1", label: "Finished level 1", tone: "k1", hint: "played it to the end", test: u => u.levels >= 1 || ["l1_done", "levels"].includes(u.stage) },
   { k: "stop", label: "Stopped early", tone: "kd", hint: "≤ level 1, away 2+ days", test: u => !!u.stopped },
-  { k: "plan", label: "On a plan", tone: "k3", hint: "Plus or Max, paid or given", test: u => !!u.plan },
+  { k: "plan", label: "On a plan", tone: "k3", hint: "bought or on trial, gifts not counted", test: u => !!u.plan && u.planKind !== "given",
+    sub: U => ["bought", "trial"].map(k => `${num(U.filter(u => u.plan && u.planKind === k).length)} ${k === "trial" ? "on trial" : k}`).join(" · ") },
 ];
+const PLAN_KIND = { bought: "bought", trial: "trial", given: "gift" };
 const ORDER_STATUS = { free_queued: "free lessons queued", building: "building", free_ready: "free lessons ready", paid_test: "paid, rest queued", ready: "full course ready", failed: "failed" };
 const SORTS = {
   name: u => (u.name || "").toLowerCase(), study: u => u.studyMs || 0, stage: u => Object.keys(STAGE).indexOf(u.stage), levels: u => u.levels, slides: u => u.slides,
@@ -528,7 +530,7 @@ function paintUsers(el) {
   const step = m => { const n = U.users.filter(m.test).length, p = all ? n / all * 100 : 0;
     return `<button class="kz-step t-${m.tone}" data-step="${m.k}" aria-pressed="${stepFilter === m.k}" title="${m.hint}">
     <span class="k"><i></i>${m.label}</span><span class="v">${count("u." + m.k, n)}</span>
-    <span class="r">${Math.round(p)}% of ${num(all)} · ${m.hint}</span>
+    <span class="r">${m.sub ? m.sub(U.users) : `${Math.round(p)}% of ${num(all)} · ${m.hint}`}</span>
     <span class="m"><i style="width:${p}%"></i></span></button>`; };
   const chip = (k, label) => `<button class="kz-chip" data-step="${k}" aria-pressed="${stepFilter === k}">${label}</button>`;
   const leak = U.noAccount;
@@ -562,7 +564,7 @@ function usersTable(box) {
   const th = (k, label, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button data-sort="${k}"${sort.k === k ? ` aria-sort="${sort.dir > 0 ? "ascending" : "descending"}"` : ""}>${label}</button></th>`;
   const row = u => {
     return `<tr class="u" data-u="${esc(u.id)}" tabindex="0" role="link" aria-label="Open ${esc(u.name || u.email || "account")}">
-      <td><b>${esc(u.name || "–")}</b>${u.plan ? ` <span class="kz-pill t-acc" style="padding:1px 8px">${planName(u.plan)}</span>` : ""}${u.stopped ? ` <span class="kz-pill t-bad" style="padding:1px 8px" title="at most level 1, away 2+ days">stopped</span>` : ""}<span class="sub">${esc(u.email || "no email")}${u.phone ? `<br>${esc(u.phone)}` : ""}</span></td>
+      <td><b>${esc(u.name || "–")}</b>${u.plan ? ` <span class="kz-pill t-acc" style="padding:1px 8px">${planName(u.plan)}${PLAN_KIND[u.planKind] ? ` · ${PLAN_KIND[u.planKind]}` : ""}</span>` : ""}${u.stopped ? ` <span class="kz-pill t-bad" style="padding:1px 8px" title="at most level 1, away 2+ days">stopped</span>` : ""}<span class="sub">${esc(u.email || "no email")}${u.phone ? `<br>${esc(u.phone)}` : ""}</span></td>
       <td class="st">${u.stage === "levels" ? `<span class="kz-pill t-${STAGE.levels.tone}">${num(u.levels)} levels completed</span>` : stagePill(u.stage)}${dots(u.stage)}</td>
       <td class="kz-n" data-l="Days">${num(visited(u))}</td><td class="kz-n nw" data-l="Energy">${energyCell(u.energy)}</td>
       <td class="kz-n" data-l="Levels">${num(u.levels)}</td><td class="kz-n" data-l="Studied" title="${num(u.sessions || 0)} sessions logged${u.lastScreen ? ` · last screen: ${esc(screenLabel(u.lastScreen.screen))}` : ""}">${u.studyMs ? dur(u.studyMs) : "–"}</td><td class="kz-n" data-l="Slides">${num(u.slides)}</td>
@@ -681,7 +683,7 @@ function paintStudent(el) {
   for (const k in charts) delete charts[k];
   const { account: a, courses, energy } = viewData;
   const paying = a.plan && !a.gift && a.pro_sub_id && a.pro_sub_id !== "test";
-  const planText = a.plan ? `${planName(a.plan)} ${a.forever ? "with no end" : `until ${when(a.pro_until)}`}${a.gift ? " (given)" : paying ? " (paying)" : ""}` : "free";
+  const planText = a.plan ? `${planName(a.plan)} ${a.forever ? "with no end" : `until ${when(a.pro_until)}`}${a.gift ? " (given)" : paying ? (a.planKind === "trial" ? " (trial, nothing paid yet)" : " (paying)") : ""}` : "free";
   const facts = [["Plan", planText], ["Phone", esc(a.phone || "–")], ["Born", a.birth_year || "–"], ["Said they came from", esc(a.source || "–")], ["Joined", when(a.created_at)],
     ["Last sign-in", when(a.last_login_at)], ...(energy ? [["Energy", `${num(energy.energy)} left${energy.outs ? ` · ran out ${num(energy.outs)}×` : ""}`]] : [])];
   el.innerHTML = `${head}
