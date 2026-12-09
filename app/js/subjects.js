@@ -2,9 +2,9 @@
 // One list per school level; "own" (the native language) is named by the app language. A language without its own names
 // uses the English ones, with the native-language subject in that language.
 export const SUBJECTS = {
-  zs: ["math", "own", "eng", "bio", "phys", "chem", "hist", "geo"],
-  ss: ["math", "own", "eng", "bio", "chem", "phys", "hist", "geo", "civics", "it"],
-  vs: ["micro", "macro", "math", "stats", "acc", "law", "anat", "bio", "chem", "psych", "it", "mkt"],
+  zs: ["math", "own", "eng", "bio", "hist"], // five each (Marek, 2026-12-09: twelve chips were "overwhelming"); the rest via "Jiný předmět"
+  ss: ["math", "own", "eng", "bio", "chem"],
+  vs: ["micro", "macro", "math", "anat", "law"],
 };
 const NAMES = {
   cs: { math: "Matematika", own: "Čeština", eng: "Angličtina", bio: "Biologie", chem: "Chemie", phys: "Fyzika", hist: "Dějepis", geo: "Zeměpis", civics: "Základy společenských věd", it: "Informatika", micro: "Mikroekonomie", macro: "Makroekonomie", stats: "Statistika", acc: "Účetnictví", law: "Právo", anat: "Anatomie", psych: "Psychologie", mkt: "Marketing" },
