@@ -225,10 +225,14 @@ body.plain .app{padding-bottom:0}
 .ob-tlab{font:800 17px/1.25 var(--head); color:var(--ink-strong, var(--text)); margin:2px 0 2px}
 .ob-topic .btn-p{margin-top:6px}
 .ob-topic .btn-t{align-self:center}
-.cami.tpi{background:var(--accent)}
-.ob-lv{display:flex; gap:8px}
-.ob-lv button{flex:1; min-height:44px; padding:8px 6px; border:2px solid var(--line); border-radius:14px; background:var(--surface); color:var(--text); font:700 15px/1.2 var(--font); cursor:pointer}
-.ob-lv button[aria-checked="true"]{border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink)}
+.cami.tpi{background:var(--accent); font-size:24px}
+#topicBack{display:block; margin:16px auto 0}
+#topicBack[hidden]{display:none}
+.ob-lvs{display:flex; flex-direction:column; gap:12px}
+.ob-subj{display:flex; flex-wrap:wrap; justify-content:center; gap:10px}
+.ob-subj button{min-height:48px; padding:10px 16px; border:2px solid var(--line); border-radius:24px; background:var(--surface); color:var(--text); font:700 16px/1.2 var(--font); cursor:pointer}
+.ob-subj button.other{border-style:dashed; color:var(--accent-ink)}
+@media (hover:hover){ .ob-subj button:hover{border-color:var(--accent)} }
 .ob-tbar{height:6px; margin:28px 8px 0; border-radius:3px; background:var(--fill); overflow:hidden}
 .ob-tbar i{display:block; height:100%; width:0; border-radius:3px; background:var(--accent); animation:ob-tfill 45s cubic-bezier(.2,.6,.3,1) forwards}
 @keyframes ob-tfill{to{width:92%}}

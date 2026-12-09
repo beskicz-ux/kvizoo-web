@@ -6,6 +6,7 @@ import { isImage, isPhoto, imagesToPdfs } from "./images.js";
 import { openCamera, canCamera } from "./camera.js";
 import { countPages, daysBetween, ACCEPT, slidesOf, fileSlides, studyPlan } from "./forecast.js";
 import { checkFile, tooShort } from "./filecheck.js";
+import { SUBJECTS, subjectNames } from "./subjects.js";
 import { phaseOf, QUEUED, barTarget, phaseStart, stageText, iconFor } from "./build.js";
 import { courseRoute, tutorArt, TUTORS, tutorWith, resetCourse, storeInfo, snapGoal, money, planWelcome } from "./course.js";
 import { skeleton, BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, levelIcon } from "./ui.js";
@@ -618,6 +619,7 @@ function reopen() {
     return r.moved || {};
   })().finally(() => { reopening = null; });
 }
+const CHEV = `<svg class="ob-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function viewFiles() {
   // Super simple (Marek, 2026-11-17: "still a lot of text"): the title, the files, add more, the page count and one line on
   // rights. File types and limits are left to the picker and to the error messages, which say them when they matter.
@@ -634,15 +636,13 @@ function viewFiles() {
         <button type="button" class="ob-tile ob-tcam" id="topicBtn"><i class="cami tpi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="2.2"/></svg></i><span><b>${esc(t("topicNoGo"))}</b><small>${esc(t("topicTileSub"))}</small></span><svg class="ob-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <div class="ob-topic" id="topicBox" hidden>
+        <div class="ob-lvs" id="tpLv" role="list">${[["zs", "🎒"], ["ss", "🏫"], ["vs", "🎓"]].map(([l, e]) => `<button type="button" class="ob-tile ob-tcam" data-l="${l}"><i class="cami tpi" aria-hidden="true">${e}</i><span><b>${esc(t("topicLv_" + l))}</b></span>${CHEV}</button>`).join("")}</div>
+        <div class="ob-subj" id="tpSubj"></div>
         <form id="topicF" class="ob-form">
-          <p class="ob-tlab" id="topicLvL">${esc(t("topicLvQ"))}</p>
-          <div class="ob-lv" id="topicLv" role="radiogroup" aria-labelledby="topicLvL">${["zs", "ss", "vs"].map(l => `<button type="button" role="radio" aria-checked="false" data-l="${l}">${esc(t("topicLv_" + l))}</button>`).join("")}</div>
-          <label class="ob-tlab" for="topicQ">${esc(t("topicQ"))}</label>
-          <input class="ob-in" id="topicQ" maxlength="160" autocomplete="off" placeholder="${esc(t("topicQPh"))}">
-          <input class="ob-in" id="topicX" maxlength="300" autocomplete="off" placeholder="${esc(t("topicXPh"))}" aria-label="${esc(t("topicXPh"))}">
+          <input class="ob-in" id="topicQ" maxlength="160" autocomplete="off" placeholder="${esc(t("topicQPh"))}" aria-label="${esc(t("topicQ"))}">
           <button type="submit" class="btn-p" id="topicGo">${esc(t("topicGo"))}</button>
-          <button type="button" class="btn-t sm" id="topicBack">${esc(t("topicBack"))}</button>
         </form>
+        <button type="button" class="btn-t sm" id="topicBack">${esc(t("topicBack"))}</button>
         <div class="ob-tbar" id="topicBar" hidden aria-hidden="true"><i></i></div>
         <p class="ob-note c" id="topicSay" role="status" aria-live="polite" hidden></p>
         <ol class="ob-outline" id="topicOut" hidden></ol>
@@ -663,7 +663,7 @@ function viewFiles() {
   // When the in-app camera can't start, a phone falls back to its own camera, page by page. iOS replaces the input's files on
   // every shot, so the shots are kept here and become one photo PDF when the student taps Done. A computer picks photos of notes.
   const shots = [];
-  let topicOpen = draft().files.some(f => f.topic), topicBusy = false;
+  let topicOpen = draft().files.some(f => f.topic), topicBusy = false, topicStage = "lv";
   const refresh = () => {
     const cur = draft();
     $("#list").innerHTML = fileRows(cur);
@@ -681,8 +681,14 @@ function viewFiles() {
     // "Nemám podklady" (2026-12-09): only before anything is uploaded; once the skripta is on the list it is a file like any other
     const hasTopic = cur.files.some(f => f.topic);
     $("#topicBtn").hidden = !!(cur.files.length || uploading.size || shots.length);
-    if (topicOpen) { $("#src").hidden = true; $("#topicBox").hidden = false; $("#topicF").hidden = hasTopic || topicBusy; $("#topicBar").hidden = !topicBusy; }
-    else $("#topicBox").hidden = true;
+    // one question a screen (Marek, 2026-12-09): where you study, then the subject (a tap), typing only for another subject
+    if (topicOpen) {
+      const st = hasTopic ? "done" : topicBusy ? "busy" : topicStage;
+      $("#src").hidden = true; $("#topicBox").hidden = false; $("#topicBar").hidden = st !== "busy";
+      $("#tpLv").hidden = st !== "lv"; $("#tpSubj").hidden = st !== "subj"; $("#topicF").hidden = st !== "type";
+      $("#topicBack").hidden = st === "busy" || st === "done"; $("#topicBack").textContent = t(st === "lv" ? "topicBack" : "back");
+      $("#obTitle").textContent = st === "lv" ? t("topicLvQ") : st === "subj" || st === "type" ? t("topicQ") : st === "busy" ? t("topicWait") : t("topicReady");
+    } else { $("#topicBox").hidden = true; $("#obTitle").innerHTML = t("filesTitle"); }
     $("#nextBtn").hidden = topicOpen && !hasTopic; // one main button at a time: the form's own until the skripta is written
     $$("[data-rm]").forEach(b => b.onclick = async () => {
       let moved; try { moved = await reopen(); } catch (e) { return fail($("#err"), e); }
@@ -762,27 +768,34 @@ function viewFiles() {
     const out = $("#topicOut"); if (!out || !chapters?.length) return;
     out.innerHTML = chapters.map((c, i) => `<li><span class="ob-on">${i + 1}</span>${esc(c)}</li>`).join("");
     out.hidden = false;
-    const say = $("#topicSay"); say.hidden = false; say.textContent = t("topicDone", { n: chapters.length, title: title || "" });
+    $("#topicSay").hidden = true; // the bubble says it is ready; the chapter list says the rest
   };
   const td = draft().files.find(f => f.topic); if (td?.outline) showOutline(td.outline, td.title);
-  $("#topicBtn").onclick = () => { topicOpen = true; $("#err").hidden = true; refresh(); setTimeout(() => $("#topicQ")?.focus(), 50); };
-  $("#topicBack").onclick = () => { topicOpen = false; refresh(); };
-  // primary, high school or university (Marek, 2026-12-09): the notes are written for that level
   let level = draft().topicLevel || "";
-  const showLv = () => $$("#topicLv [data-l]").forEach(b => b.setAttribute("aria-checked", b.dataset.l === level));
-  showLv();
-  $("#topicLv").onclick = e => { const b = e.target.closest("[data-l]"); if (!b) return; level = b.dataset.l; sfx.flip(); showLv(); const x = draft(); x.topicLevel = level; saveDraft(x); };
-  $("#topicF").onsubmit = async e => {
-    e.preventDefault();
-    const topic = $("#topicQ").value.trim(), focus = $("#topicX").value.trim();
-    if (topic.length < 3) return $("#topicQ").focus();
-    const say = $("#topicSay"), go = $("#topicGo"), lines = ["topicWork1", "topicWork2", "topicWork3"];
+  $("#topicBtn").onclick = () => { topicOpen = true; topicStage = "lv"; $("#err").hidden = true; refresh(); };
+  $("#topicBack").onclick = () => { topicStage = { lv: "", subj: "lv", type: "subj" }[topicStage]; if (!topicStage) topicOpen = false; $("#err").hidden = true; refresh(); };
+  $("#tpLv").onclick = e => {
+    const b = e.target.closest("[data-l]"); if (!b) return;
+    level = b.dataset.l; sfx.flip(); const x = draft(); x.topicLevel = level; saveDraft(x);
+    const names = subjectNames(lang());
+    $("#tpSubj").innerHTML = SUBJECTS[level].map(id => `<button type="button" data-s="${esc(names[id])}">${esc(names[id])}</button>`).join("") + `<button type="button" class="other" data-s="">${esc(t("topicOther"))}</button>`;
+    topicStage = "subj"; refresh();
+  };
+  $("#tpSubj").onclick = e => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    sfx.flip();
+    if (!b.dataset.s) { topicStage = "type"; refresh(); return setTimeout(() => $("#topicQ")?.focus(), 50); }
+    make(b.dataset.s);
+  };
+  $("#topicF").onsubmit = e => { e.preventDefault(); const v = $("#topicQ").value.trim(); if (v.length < 3) return $("#topicQ").focus(); make(v); };
+  const make = async topic => {
+    const say = $("#topicSay"), lines = ["topicWork1", "topicWork2", "topicWork3"];
     topicBusy = true; refresh(); $("#err").hidden = true;
     say.hidden = false; let k = 0; say.textContent = t(lines[0]);
     const tick = setInterval(() => { k = Math.min(lines.length - 1, k + 1); if ($("#topicSay")) $("#topicSay").textContent = t(lines[k]); }, 9000);
     try {
       await reopen();
-      const r = await api("topic_course", { orderToken: draft().orderToken, topic, focus, level, lang: lang() });
+      const r = await api("topic_course", { orderToken: draft().orderToken, topic, level, lang: lang() });
       const cur = draft(); cur.files = cur.files.filter(f => !f.topic);
       if (level === "ss" && !cur.school) cur.school = "ss"; // the school step starts on it
       cur.files.push({ ...r.file, estimated: true, outline: r.chapters, title: r.title }); saveDraft(cur);
