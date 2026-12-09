@@ -1375,10 +1375,10 @@ function viewSave() {
     n > 0 ? [calIcon(), t("savePlan", { when: inDays(n) }), t("saveMin", { min: d.minutes || 20 })] : null].filter(Boolean);
   // Two steps on one screen, like Duolingo's profile screen (Marek, 2026-12-06: no scrolling in the onboarding): first only
   // the result and the ways in (Apple in the iPhone app, Google on the web, Continue with email); the form opens on its tap.
-  view().innerHTML = frame("save", { say: d.tutor || "penny", title: t("saveTitle"), btn: t("saveEmail"), btnId: "svGo",
+  view().innerHTML = frame("save", { say: d.tutor || "penny", title: t(res ? "saveTitle" : "saveFirstTitle"), btn: t("saveEmail"), btnId: "svGo",
     pre: isApp() ? A_BOX(true) : inAppBrowser() ? "" : G_BOX(true),
     body: `<div class="sv-pick">${rows.map(([i, b, sm]) => `<div class="cal-plan sv-row">${i}<div class="t"><b>${esc(b)}</b><span>${esc(sm)}</span></div></div>`).join("")}
-      <p class="ob-sub">${esc(t("saveSub"))}</p></div>
+      <p class="ob-sub">${esc(t(res ? "saveSub" : "saveFirstSub"))}</p></div>
       <div id="svBox"><form id="f" class="ob-form" novalidate>
       <label class="ob-lbl" for="aName">${t("accName")}</label><input class="ob-in" id="aName" autocomplete="given-name" maxlength="80" placeholder="${t("accNamePh")}" value="${esc(a.name || "")}">
       <label class="ob-lbl" for="aEmail">${t("accEmail")}</label><input class="ob-in" id="aEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="${t("accEmailPh")}" value="${esc(a.email || "")}">
@@ -1396,7 +1396,7 @@ function viewSave() {
   const closeForm = () => { root.classList.remove("sv-form"); $("#stepBack").innerHTML = CLOSE; $("#err").hidden = true; go.onclick = openForm; go.textContent = t("saveEmail"); };
   // No "Later" (Marek, 2026-12-09: "make the account just before their first lesson, so we at least have the contact"; 9 of 21
   // visitors in a week skipped it). The cross goes back a step instead of on to the course.
-  $("#stepBack").onclick = () => formOpen() ? closeForm() : (window.pcHit?.("/app/save-back"), history.length > 1 ? history.back() : nav("#/"));
+  $("#stepBack").onclick = () => formOpen() ? closeForm() : (window.pcHit?.("/app/save-back"), store.get("afterSave", "") ? (store.del("afterSave"), nav("#/s/" + s.slug)) : history.length > 1 ? history.back() : nav("#/"));
   const show = c => { if (!formOpen() && $("#svBox #aName")) openForm(); const el = $("#err"); el.textContent = errText(c); el.hidden = false; sfx.wrong(); el.scrollIntoView({ block: "center" }); };
   const maxY = y - MIN_AGE, minY = y - 100, ok = v => v >= minY && v <= maxY;
   let year = ok(Math.round(+a.year)) ? Math.round(+a.year) : 0;
@@ -1425,7 +1425,8 @@ function viewSave() {
     if (!r.existing) saveLead(email, n, x?.pages);
     store.del("draft"); store.del("firstResult");
     resetCourse(); confetti(); sfx.done();
-    nav("#/wait");
+    const next = store.get("afterSave", ""); store.del("afterSave"); // the round they tapped before the account (course.js)
+    nav(next && next.startsWith("#/s/" + (r.slug || r.student.slug) + "/") ? next : "#/wait");
   };
   const signIn = async (email, password) => saved(await api("login", { email, password, orderToken: d.orderToken }), email);
   // The email has an account: its password, on this same screen (Forgot password and another email are one tap away).

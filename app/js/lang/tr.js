@@ -744,6 +744,8 @@ export default {
  "topicLv_ss": "Lise",
  "topicLv_vs": "Üniversite",
  "topicTileSub": "Materyal yok: okuduğun konudan bir kurs",
+ "saveFirstTitle": "Kursunu kaydet ve başla",
+ "saveFirstSub": "Ücretsiz hesap kursunu ve planını her cihazda saklar.",
  "nhQ": "Dersin notları var mı?",
  "nhYes": "Notlarım var",
  "nhYesSub": "Slaytlar, PDF veya defter fotoğrafları",

@@ -753,6 +753,8 @@ export default {
  "topicLv_ss": "Ensino médio",
  "topicLv_vs": "Faculdade",
  "topicTileSub": "Sem materiais: um curso do que estudas",
+ "saveFirstTitle": "Guarda o teu curso e começa",
+ "saveFirstSub": "Uma conta grátis guarda o teu curso e plano, em qualquer dispositivo.",
  "nhQ": "Tens apontamentos da disciplina?",
  "nhYes": "Tenho apontamentos",
  "nhYesSub": "Slides, PDF ou fotos do caderno",

@@ -780,6 +780,8 @@ export default {
  "topicLv_ss": "الثانوية",
  "topicLv_vs": "الجامعة",
  "topicTileSub": "بدون مواد: دورة مما تدرسه",
+ "saveFirstTitle": "احفظ دورتك وابدأ",
+ "saveFirstSub": "حساب مجاني يحفظ دورتك وخطتك على أي جهاز.",
  "nhQ": "هل لديك ملاحظات للمادة؟",
  "nhYes": "لدي ملاحظات",
  "nhYesSub": "شرائح أو PDF أو صور الدفتر",

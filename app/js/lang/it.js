@@ -753,6 +753,8 @@ export default {
  "topicLv_ss": "Superiori",
  "topicLv_vs": "Università",
  "topicTileSub": "Senza materiali: un corso su ciò che studi",
+ "saveFirstTitle": "Salva il corso e inizia",
+ "saveFirstSub": "Un account gratuito conserva corso e piano, su ogni dispositivo.",
  "nhQ": "Hai appunti della materia?",
  "nhYes": "Ho gli appunti",
  "nhYesSub": "Slide, PDF o foto del quaderno",

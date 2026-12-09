@@ -353,6 +353,10 @@ async function loadCourse(slug) {
 }
 export async function courseRoute(parts, nav, render) {
   const [slug, sub, arg] = parts;
+  // The account before the first lesson (Marek, 2026-12-09: "make the account just before their first lesson, so we get more
+  // contacts"; 9 of 51 courses in a week played a lesson and left without one). A guest opening any round goes to the save
+  // screen first; after it, the round they tapped opens (viewSave reads afterSave).
+  if (isGuest() && ["lesson", "test", "gold", "review", "endless", "practice"].includes(sub)) { store.set("afterSave", location.hash); window.pcHit?.("/app/save-gate"); return nav("#/save"); }
   if (!C || SLUG !== slug) $("#view").innerHTML = skeleton(sub ? "page" : "map");
   try { await loadCourse(slug); }
   catch (e) {

@@ -762,6 +762,8 @@ export default {
  "topicLv_ss": "Stredná škola",
  "topicLv_vs": "Vysoká škola",
  "topicTileSub": "Bez podkladov: kurz podľa toho, čo študuješ",
+ "saveFirstTitle": "Ulož si kurz a začni",
+ "saveFirstSub": "Účet zadarmo podrží tvoj kurz aj plán, na akomkoľvek zariadení.",
  "nhQ": "Máš k predmetu poznámky?",
  "nhYes": "Mám poznámky",
  "nhYesSub": "Slajdy, PDF alebo fotky zošita",

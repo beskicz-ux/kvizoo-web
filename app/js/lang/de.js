@@ -744,6 +744,8 @@ export default {
  "topicLv_ss": "Oberschule",
  "topicLv_vs": "Uni",
  "topicTileSub": "Ohne Unterlagen: ein Kurs zu deinem Fach",
+ "saveFirstTitle": "Kurs speichern und loslegen",
+ "saveFirstSub": "Ein kostenloses Konto bewahrt deinen Kurs und Plan auf jedem Gerät.",
  "nhQ": "Hast du Notizen zum Fach?",
  "nhYes": "Ich habe Notizen",
  "nhYesSub": "Folien, PDFs oder Fotos vom Heft",

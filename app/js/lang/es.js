@@ -753,6 +753,8 @@ export default {
  "topicLv_ss": "Secundaria",
  "topicLv_vs": "Universidad",
  "topicTileSub": "Sin apuntes: un curso de lo que estudias",
+ "saveFirstTitle": "Guarda tu curso y empieza",
+ "saveFirstSub": "Una cuenta gratis guarda tu curso y tu plan en cualquier dispositivo.",
  "nhQ": "¿Tienes apuntes de la asignatura?",
  "nhYes": "Tengo apuntes",
  "nhYesSub": "Diapositivas, PDF o fotos del cuaderno",

@@ -735,6 +735,8 @@ export default {
  "topicLv_ss": "고등학교",
  "topicLv_vs": "대학교",
  "topicTileSub": "자료 없이: 공부하는 내용으로 코스 만들기",
+ "saveFirstTitle": "코스를 저장하고 시작하세요",
+ "saveFirstSub": "무료 계정이 코스와 계획을 모든 기기에 저장해요.",
  "nhQ": "이 과목 노트가 있나요?",
  "nhYes": "노트가 있어요",
  "nhYesSub": "슬라이드, PDF 또는 노트 사진",

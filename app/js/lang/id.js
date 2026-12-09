@@ -735,6 +735,8 @@ export default {
  "topicLv_ss": "SMA",
  "topicLv_vs": "Kuliah",
  "topicTileSub": "Tanpa materi: kursus dari yang kamu pelajari",
+ "saveFirstTitle": "Simpan kursusmu dan mulai",
+ "saveFirstSub": "Akun gratis menyimpan kursus dan rencanamu di perangkat apa pun.",
  "nhQ": "Punya catatan mata pelajarannya?",
  "nhYes": "Aku punya catatan",
  "nhYesSub": "Slide, PDF atau foto buku catatan",

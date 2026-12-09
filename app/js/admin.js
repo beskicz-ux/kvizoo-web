@@ -727,7 +727,7 @@ function paintLive(el) {
   const where = e => `${esc(screenLabel(e.screen))}${e.detail ? " " + esc(e.detail) : ""}`;
   el.innerHTML = `
   <div class="kz-bigcount"><b id="lsc">${num(shownSlides)}</b><span>slides turned into courses so far</span></div>
-  <div class="kz-now" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><b><span class="kz-pulse${L.activeNow ? "" : " off"}"></span>${num(L.activeNow)}</b>in the app now</div><div><b>${num(L.today)}</b>in the app today</div></div>
+  <div class="kz-now" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b><span class="kz-pulse${L.activeNow ? "" : " off"}"></span>${num(L.activeNow)}</b>now</div><div><b>${num(L.last30 ?? 0)}</b>last 30 min</div><div><b>${num(L.today)}</b>today</div></div>
   <div class="kz-grid c2">
     ${card("In the app now", L.people.length ? `<ul class="kz-list">${L.people.map(p => `<li>${who(p.who)}<span class="sub">${where(p)} · ${p.app ? "iPhone app" : "web"}</span></li>`).join("")}</ul>` : `<p class="kz-muted">Nobody right now.</p>`)}
     ${card("What they do", L.feed.length ? `<ul class="kz-list kz-feed">${L.feed.map(e => `<li><span class="t">${clock(e.at)}</span>${who(e.who)} ${e.kind === "hide" ? `left the app <span class="kz-muted">on ${where(e)}</span>` : `opened <b>${where(e)}</b>`}${e.app ? ` <span class="kz-muted">· app</span>` : ""}</li>`).join("")}</ul>`

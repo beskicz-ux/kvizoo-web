@@ -735,6 +735,8 @@ export default {
  "topicLv_ss": "高校",
  "topicLv_vs": "大学",
  "topicTileSub": "資料なし:勉強している内容からコース作成",
+ "saveFirstTitle": "コースを保存して始めよう",
+ "saveFirstSub": "無料アカウントでコースと計画をどの端末でも保存できます。",
  "nhQ": "この科目のノートはある?",
  "nhYes": "ノートがある",
  "nhYesSub": "スライド、PDF、ノートの写真",

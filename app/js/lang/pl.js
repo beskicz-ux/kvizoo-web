@@ -762,6 +762,8 @@ export default {
  "topicLv_ss": "Liceum",
  "topicLv_vs": "Studia",
  "topicTileSub": "Bez materiałów: kurs z tego, czego się uczysz",
+ "saveFirstTitle": "Zapisz kurs i zacznij",
+ "saveFirstSub": "Darmowe konto zachowa twój kurs i plan na każdym urządzeniu.",
  "nhQ": "Masz notatki z przedmiotu?",
  "nhYes": "Mam notatki",
  "nhYesSub": "Slajdy, PDF albo zdjęcia zeszytu",

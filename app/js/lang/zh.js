@@ -735,6 +735,8 @@ export default {
  "topicLv_ss": "高中",
  "topicLv_vs": "大学",
  "topicTileSub": "没有资料:按你学的内容生成课程",
+ "saveFirstTitle": "保存课程并开始",
+ "saveFirstSub": "免费账号会在任何设备上保存你的课程和计划。",
  "nhQ": "你有这门课的笔记吗?",
  "nhYes": "我有笔记",
  "nhYesSub": "幻灯片、PDF 或笔记本照片",

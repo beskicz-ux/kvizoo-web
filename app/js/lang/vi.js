@@ -735,6 +735,8 @@ export default {
  "topicLv_ss": "THPT",
  "topicLv_vs": "Đại học",
  "topicTileSub": "Không có tài liệu: khóa học theo môn bạn học",
+ "saveFirstTitle": "Lưu khóa học và bắt đầu",
+ "saveFirstSub": "Tài khoản miễn phí giữ khóa học và kế hoạch trên mọi thiết bị.",
  "nhQ": "Bạn có ghi chép môn này không?",
  "nhYes": "Tôi có ghi chép",
  "nhYesSub": "Slide, PDF hoặc ảnh vở",

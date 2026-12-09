@@ -753,6 +753,8 @@ export default {
  "topicLv_ss": "Lycée",
  "topicLv_vs": "Université",
  "topicTileSub": "Sans supports : un cours sur ce que tu étudies",
+ "saveFirstTitle": "Enregistre ton cours et commence",
+ "saveFirstSub": "Un compte gratuit garde ton cours et ton plan, sur tous tes appareils.",
  "nhQ": "Tu as des notes pour la matière ?",
  "nhYes": "J'ai des notes",
  "nhYesSub": "Diapos, PDF ou photos du cahier",
