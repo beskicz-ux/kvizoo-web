@@ -813,7 +813,7 @@ function paintLive(el) {
   <div class="kz-bigcount"><b id="lsc">${num(shownSlides)}</b><span>slides turned into courses so far</span></div>
   <div class="kz-now" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b><span class="kz-pulse${L.activeNow ? "" : " off"}"></span>${num(L.activeNow)}</b>now</div><div><b>${num(L.last30 ?? 0)}</b>last 30 min</div><div><b>${num(L.today)}</b>today</div></div>
   ${behHtml(behaviour(L.people))}
-  <div class="kz-grid c2">
+  <div class="kz-grid c2" style="align-items:start">
     ${card("In the app now", L.people.length ? `<ul class="kz-list">${L.people.map(p => `<li>${who(p.who)}<span class="sub">${where(p)} · ${p.app ? "iPhone app" : "web"}</span></li>`).join("")}</ul>` : `<p class="kz-muted">Nobody right now.</p>`)}
     ${card("What they do", L.feed.length ? `<ul class="kz-list kz-feed">${L.feed.map(e => `<li><span class="t">${clock(e.at)}</span>${who(e.who)} ${e.kind === "hide" ? `left the app <span class="kz-muted">on ${where(e)}</span>` : `opened <b>${where(e)}</b>`}${e.app ? ` <span class="kz-muted">· app</span>` : ""}</li>`).join("")}</ul>`
       : `<p class="kz-muted">Nothing in the last 40 minutes.</p>`, { aside: "last 40 min", foot: "Screens and lesson ids only, never what they type or answer. Updates every 10 seconds. There is no location in it." })}
