@@ -629,6 +629,10 @@ function viewFiles() {
   const phone = matchMedia("(pointer: coarse)").matches;
   view().innerHTML = frame("files", { title: t("filesTitle"), btn: t("next"), say: "penny",
     body: `<div id="list"></div>
+      <div class="ob-lvs" id="notesAsk">
+        <button type="button" class="ob-tile ob-tcam" id="notesHave"><i class="cami" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 12h5M10 16h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></i><span><b>${esc(t("nhYes"))}</b><small>${esc(t("nhYesSub"))}</small></span>${CHEV}</button>
+        <button type="button" class="ob-tile ob-tcam" id="notesNone"><i class="cami tpi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="2.2"/></svg></i><span><b>${esc(t("nhNo"))}</b><small>${esc(t("nhNoSub"))}</small></span>${CHEV}</button>
+      </div>
       <div class="ob-src" id="src">
         <label class="ob-tile ob-tfile" id="drop"><span class="ob-tic">${fileIcon("pptx")}${fileIcon("pdf")}${fileIcon("doc")}</span><b id="dropTxt"></b><small>PowerPoint · PDF · Word</small><input type="file" id="pick" accept="${ACCEPT}" multiple hidden></label>
         <div class="ob-or" aria-hidden="true">${t("orWord")}</div>
@@ -664,6 +668,9 @@ function viewFiles() {
   // every shot, so the shots are kept here and become one photo PDF when the student taps Done. A computer picks photos of notes.
   const shots = [];
   let topicOpen = draft().files.some(f => f.topic), topicBusy = false, topicStage = "lv";
+  // The easiest question first (Marek, 2026-12-09: "make it say: mám poznámky / nemám poznámky, start with the easiest
+  // question"): two buttons, then the upload or the no-materials questions. Anything already on the list skips the question.
+  let notes = draft().files.some(f => !f.topic) ? "have" : null;
   const refresh = () => {
     const cur = draft();
     $("#list").innerHTML = fileRows(cur);
@@ -677,19 +684,21 @@ function viewFiles() {
     // Just what was uploaded (Marek, 2026-11-17): the free start is one lesson, so "x of 250" said nothing here. The cap speaks up only once it is passed.
     $("#total").innerHTML = `${over ? ic.book : ic.check}<span>${t(over ? "filesOver" : "filesSummary", { pages: `<b>${pagesTxt(n)}</b>`, max: MAX_PAGES })}</span>`;
     $("#nextBtn").disabled = !cur.files.length || uploading.size > 0 || over || shots.length > 0;
-    $("#deskBtn").hidden = !!(cur.files.length || uploading.size || shots.length || topicOpen); if ($("#trustBtn")) $("#trustBtn").hidden = $("#deskBtn").hidden;
+    const ask = !topicOpen && !notes && !cur.files.length && !uploading.size && !shots.length;
+    $("#notesAsk").hidden = !ask; if (ask) $("#src").hidden = true;
+    $("#deskBtn").hidden = !!(ask || cur.files.length || uploading.size || shots.length || topicOpen); if ($("#trustBtn")) $("#trustBtn").hidden = $("#deskBtn").hidden;
     // "Nemám podklady" (2026-12-09): only before anything is uploaded; once the skripta is on the list it is a file like any other
     const hasTopic = cur.files.some(f => f.topic);
-    $("#topicBtn").hidden = !!(cur.files.length || uploading.size || shots.length);
+    $("#topicBtn").hidden = true; // the "Nemám poznámky" button on the first question took its place
     // one question a screen (Marek, 2026-12-09): where you study, then the subject (a tap), typing only for another subject
     if (topicOpen) {
       const st = hasTopic ? "done" : topicBusy ? "busy" : topicStage;
       $("#src").hidden = true; $("#topicBox").hidden = false; $("#topicBar").hidden = st !== "busy";
       $("#tpLv").hidden = st !== "lv"; $("#tpSubj").hidden = st !== "subj"; $("#topicF").hidden = st !== "type";
-      $("#topicBack").hidden = st === "busy" || st === "done"; $("#topicBack").textContent = t(st === "lv" ? "topicBack" : "back");
+      $("#topicBack").hidden = st === "busy" || st === "done"; $("#topicBack").textContent = t("back");
       $("#obTitle").textContent = st === "lv" ? t("topicLvQ") : st === "subj" || st === "type" ? t("topicQ") : st === "busy" ? t("topicWait") : t("topicReady");
-    } else { $("#topicBox").hidden = true; $("#obTitle").innerHTML = t("filesTitle"); }
-    $("#nextBtn").hidden = topicOpen && !hasTopic; // one main button at a time: the form's own until the skripta is written
+    } else { $("#topicBox").hidden = true; $("#obTitle").innerHTML = ask ? esc(t("nhQ")) : t("filesTitle"); }
+    $("#nextBtn").hidden = ask || (topicOpen && !hasTopic); // one main button at a time: the form's own until the skripta is written
     $$("[data-rm]").forEach(b => b.onclick = async () => {
       let moved; try { moved = await reopen(); } catch (e) { return fail($("#err"), e); }
       const path = moved[b.dataset.rm] || b.dataset.rm, x = draft(); x.files = x.files.filter(f => f.path !== path); saveDraft(x); refresh();
@@ -773,7 +782,12 @@ function viewFiles() {
   const td = draft().files.find(f => f.topic); if (td?.outline) showOutline(td.outline, td.title);
   let level = draft().topicLevel || "";
   $("#topicBtn").onclick = () => { window.pcHit?.("/app/topic-tap"); topicOpen = true; topicStage = "lv"; $("#err").hidden = true; refresh(); };
-  $("#topicBack").onclick = () => { topicStage = { lv: "", subj: "lv", type: "subj" }[topicStage]; if (!topicStage) topicOpen = false; $("#err").hidden = true; refresh(); };
+  $("#topicBack").onclick = () => { topicStage = { lv: "", subj: "lv", type: "subj" }[topicStage]; if (!topicStage) { topicOpen = false; notes = null; } $("#err").hidden = true; refresh(); };
+  $("#notesHave").onclick = () => { window.pcHit?.("/app/notes-have"); notes = "have"; refresh(); };
+  $("#notesNone").onclick = () => $("#topicBtn").click();
+  // Back in the header from the upload choice (nothing uploaded yet) goes to the question, not to the step before.
+  const stepBack = $("#stepBack"), backTo = stepBack?.onclick;
+  if (stepBack) stepBack.onclick = e => { if (notes && !draft().files.length && !uploading.size && !shots.length) { notes = null; $("#err").hidden = true; refresh(); } else backTo?.call(stepBack, e); };
   $("#tpLv").onclick = e => {
     const b = e.target.closest("[data-l]"); if (!b) return;
     level = b.dataset.l; sfx.flip(); const x = draft(); x.topicLevel = level; saveDraft(x);

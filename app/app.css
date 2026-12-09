@@ -229,6 +229,7 @@ body.plain .app{padding-bottom:0}
 #topicBack{display:block; margin:16px auto 0}
 #topicBack[hidden]{display:none}
 .ob-lvs{display:flex; flex-direction:column; gap:12px}
+.ob-lvs[hidden]{display:none}
 .ob-subj{display:flex; flex-wrap:wrap; justify-content:center; gap:10px}
 .ob-subj button{min-height:48px; padding:10px 16px; border:2px solid var(--line); border-radius:24px; background:var(--surface); color:var(--text); font:700 16px/1.2 var(--font); cursor:pointer}
 .ob-subj button.other{border-style:dashed; color:var(--accent-ink)}
