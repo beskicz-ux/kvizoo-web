@@ -146,7 +146,7 @@
   /* Users tab: the steps, one row per account */
   .kz-steps{display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr))}
   @media (min-width:640px){ .kz-steps{grid-template-columns:repeat(3,minmax(0,1fr))} }
-  @media (min-width:1000px){ .kz-steps{grid-template-columns:repeat(5,minmax(0,1fr))} }
+  @media (min-width:1000px){ .kz-steps{grid-template-columns:repeat(6,minmax(0,1fr))} }
   .kz-step{position:relative; display:flex; flex-direction:column; text-align:left; font:inherit; color:var(--text); cursor:pointer; padding:14px 16px; border-radius:16px; border:1px solid var(--line); background:var(--surface); transition:border-color .2s, box-shadow .2s}
   .kz-step[aria-pressed=true]{border-color:var(--tone); box-shadow:0 0 0 2px var(--tone) inset}
   @media (hover:hover){ .kz-step:hover:not([aria-pressed=true]){border-color:color-mix(in srgb, var(--tone) 50%, var(--line))} }
@@ -336,6 +336,95 @@
   .kz-tags{display:flex; flex-wrap:wrap; gap:6px}
   .kz-tags span{padding:3px 10px; border-radius:99px; background:var(--fill); font-size:13px; color:var(--text)}
   .kz-tags b{font-weight:700; color:var(--muted)}
+  .t-k1{--tone:var(--k1)} .t-k2{--tone:var(--k2)} .t-k3{--tone:var(--k3)} .t-kd{--tone:var(--kd)}
+  .kz-step{border-radius:var(--r)} .kz-step .v{font:650 28px/1.15 var(--font); letter-spacing:-.02em} .kz-step .m i{transform-origin:left; animation:kz-x .8s cubic-bezier(.2,.8,.2,1) both}
+
+  /* 2026-12-09 v2, after Shopify Analytics (Marek: "really nice animations and really nice graphs… really clean, so I get all of
+     the information"): separate KPI cards with a number that counts, a change vs the period before and a sparkline that draws
+     itself; one conversion funnel from visit to paying (Shopify's Sessions → Added to cart → Reached checkout → Converted), with
+     the step-to-step % and the drop-off hatched; a Live View card (right now, and what they are doing). One palette of four calm
+     colours: indigo = the data, teal = converted / up, rose = drop-off / down, amber = money. */
+  .kz{--k1:#5468E7; --k2:#169C89; --k3:#D9892B; --kd:#DD5866; --k1s:color-mix(in srgb, var(--k1) 13%, var(--surface)); --bar:var(--k1); --bar-on:color-mix(in srgb, var(--k1) 70%, var(--text)); --r:14px}
+  @media (prefers-color-scheme:dark){ :root:not([data-theme=light]) .kz{--k1:#8A98FF; --k2:#4CCBB7; --k3:#F0B46A; --kd:#F08893} }
+  :root[data-theme=dark] .kz{--k1:#8A98FF; --k2:#4CCBB7; --k3:#F0B46A; --kd:#F08893}
+  .kz-card{box-shadow:0 1px 2px color-mix(in srgb, var(--text) 6%, transparent)}
+  .kz-sec{display:flex; align-items:baseline; justify-content:space-between; gap:12px; font:650 13px var(--font); letter-spacing:.02em; text-transform:uppercase; color:var(--muted); margin:30px 2px 10px}
+  .kz-sec a{font:600 13px var(--font); text-transform:none; letter-spacing:0; color:var(--k1); text-decoration:none}
+  /* KPI cards: own cards with gaps, the picked one outlined */
+  .kz .kz-kpis{display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); border:0; border-radius:0; overflow:visible; background:none}
+  @media (min-width:900px){ .kz .kz-kpis{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))} }
+  .kz .kz-kpis .kz-kpi{border:1px solid var(--line); border-radius:var(--r); background:var(--surface); padding:14px 16px 10px; box-shadow:0 1px 2px color-mix(in srgb, var(--text) 6%, transparent) !important; transition:border-color .2s, box-shadow .2s, transform .15s}
+  .kz .kz-kpis .kz-kpi:active{transform:scale(.985)}
+  .kz .kz-kpis .kz-kpi[aria-pressed=true]{border-color:var(--k1); background:var(--surface); box-shadow:0 0 0 1px var(--k1) inset, 0 6px 18px -12px var(--k1) !important}
+  .kz-kpi .l{display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--muted)}
+  .kz-kpi .l i{width:8px; height:8px; border-radius:99px; background:var(--c, var(--k1))}
+  .kz-kpi .row{display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin:6px 0 2px}
+  .kz-kpi .v{font:650 26px/1.15 var(--font); letter-spacing:-.025em; margin:0}
+  .kz-kpi svg{height:34px; padding-top:8px}
+  .kz-kpi svg path.a{fill:color-mix(in srgb, var(--c, var(--k1)) 14%, transparent); }
+  .kz-kpi svg{animation:kz-wipe 1.1s cubic-bezier(.3,.7,.2,1) both}
+  .kz-kpi svg path.l{stroke:var(--c, var(--k1)); stroke-width:2}
+  .kz-d{background:none !important; padding:0; font:600 12.5px var(--font)}
+  .kz-d.up{color:var(--k2)} .kz-d.down{color:var(--kd)} .kz-d.same,.kz-d.na{color:var(--muted)}
+  .kz .kz-chart > .kz-card{border-radius:var(--r); margin-top:12px}
+  .kz-total{font:650 15px var(--font)}
+  /* bars grow in, one after another */
+  .kz-col i{transform-origin:bottom; animation:kz-up .7s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i, 0) * 12ms)}
+  .kz-col.on{background:var(--k1s)}
+  .kz-h .hb i,.kz-fn .kf-b i{transform-origin:left; animation:kz-x .8s cubic-bezier(.2,.8,.2,1) both}
+  .kz-fn .kf-b i.p{background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--kd) 32%, transparent) 0 3px, transparent 3px 7px)}
+  .kz-tc:first-child{box-shadow:inset 0 2px 0 var(--k1)}
+  /* the conversion funnel */
+  .kz-jhead{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin:-4px 0 20px}
+  .kz-jhead b{font:650 32px/1 var(--font); letter-spacing:-.03em; font-variant-numeric:tabular-nums}
+  .kz-jhead > span{font-size:13px; color:var(--muted)}
+  .kz-jf{list-style:none; margin:0; padding:0; display:grid; gap:14px}
+  .kz-jf li{display:grid; grid-template-columns:1fr auto; gap:5px 12px; align-items:baseline}
+  .kz-jf .jl{font-size:14px; font-weight:600; color:var(--text)}
+  .kz-jf .jn{font:650 16px var(--font); font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right}
+  .kz-jf .jn small{font:500 12.5px var(--font); color:var(--muted); margin-left:6px}
+  .kz-jf .jb{grid-column:1 / -1; position:relative; height:10px; border-radius:99px; background:var(--fill); overflow:hidden}
+  .kz-jf .jb i{position:absolute; left:0; top:0; bottom:0; border-radius:99px; transform-origin:left; animation:kz-x .9s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i) * 80ms)}
+  .kz-jf .jb i.g{width:calc(var(--pw) * 1%); background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--kd) 34%, transparent) 0 3px, transparent 3px 7px)}
+  .kz-jf .jb i.f{width:calc(var(--w) * 1%); min-width:3px; background:var(--k1)}
+  .kz-jf li.last .jb i.f{background:var(--k2)}
+  .kz-jf .jb i.f.z{min-width:0}
+  .kz-jf .jb{order:3} .kz-jf .jd{order:4}
+  .kz-jf .jd{grid-column:1 / -1; font-size:12.5px; line-height:1.4; color:var(--muted)}
+  .kz-jf .jd .st{color:var(--text); font-weight:600}
+  .kz-jf .jd .dr{color:var(--kd); font-weight:600}
+  .kz-jf li.leak .jl::after{content:"biggest drop"; margin-left:8px; padding:1px 7px; border-radius:99px; font:600 11px var(--font); color:var(--kd); background:color-mix(in srgb, var(--kd) 12%, var(--surface)); vertical-align:2px}
+  @media (min-width:900px){
+    .kz-jf{grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:0; align-items:stretch}
+    .kz-jf li{display:flex; flex-direction:column; align-items:stretch; gap:0; padding:0 12px; border-left:1px solid var(--line)}
+    .kz-jf li:first-child{border-left:0; padding-left:0} .kz-jf li:last-child{padding-right:0}
+    .kz-jf .jl{order:1; min-height:2.7em; font-size:13px; line-height:1.35; color:var(--muted)}
+    .kz-jf li.leak .jl::after{display:inline-block; margin:4px 0 0}
+    .kz-jf .jn{order:2; text-align:left; font-size:24px; letter-spacing:-.02em}
+    .kz-jf .jn small{display:block; margin:2px 0 0; font-size:12.5px}
+    .kz-jf .jd{order:3; min-height:2.9em; margin-top:6px}
+    .kz-jf .jb{order:4; height:170px; margin-top:auto; border-radius:0; background:none; overflow:visible; border-bottom:1px solid var(--edge)}
+    .kz-jf .jb i{top:auto; right:0; width:auto !important; border-radius:6px 6px 0 0; transform-origin:bottom; animation-name:kz-up}
+    .kz-jf .jb i.g{height:calc(var(--pw) * 1%)} .kz-jf .jb i.f{height:calc(var(--w) * 1%); min-height:3px}
+    .kz-jf .jb i.f.z{min-height:0}
+  }
+  /* right now (Shopify's Live View) */
+  .kz-rn{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .kz-rn b{font:650 40px/1 var(--font); letter-spacing:-.03em; font-variant-numeric:tabular-nums}
+  .kz-rn > span{font-size:13px; color:var(--muted)}
+  .kz-pulse{background:var(--k2)}
+  @keyframes kz-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--k2) 55%, transparent)} 100%{box-shadow:0 0 0 10px transparent}}
+  .kz-beh{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; margin-top:16px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  .kz-beh div{background:var(--surface); padding:10px 12px; font-size:12.5px; line-height:1.3; color:var(--muted)}
+  .kz-beh b{display:block; margin-bottom:2px; font:650 22px var(--font); color:var(--text); font-variant-numeric:tabular-nums}
+  .kz-beh i{display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:99px; background:var(--c)}
+  .kz-rnrow{display:flex; gap:18px; margin-top:14px; font-size:13px; color:var(--muted)} .kz-rnrow b{color:var(--text); font-weight:650}
+  .kz-now b{font:650 18px var(--font)}
+  @keyframes kz-up{from{transform:scaleY(0)}}
+  @keyframes kz-x{from{transform:scaleX(0)}}
+  @keyframes kz-wipe{from{clip-path:inset(0 100% 0 0)}}
+  @keyframes kz-fade{from{opacity:0}}
+  @media (prefers-reduced-motion:reduce){ .kz *{animation:none !important; transition:none !important} }
 </style>
 </head>
 <body>

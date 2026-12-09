@@ -24,7 +24,7 @@ let tab = pref("tab", v => ["stats", "live", "users", "activity", "orders"].incl
 let days = +pref("days", v => [1, 7, 30, 90].includes(+v), 30);
 // A period of whole days instead of "the last N": Yesterday, or two dates picked by hand. null = the last `days` days.
 let range = null, setup = null, live = null, liveT = null, view = null, viewData = null, viewErr = "";
-let metric = pref("metric", v => ["visitors", "leads", "uploads", "signups", "sales"].includes(v), "visitors");
+let metric = pref("metric", v => ["visitors", "leads", "conv", "signups", "sales"].includes(v), "visitors");
 let qLink = pref("qlink", v => /^[a-z0-9._-]{1,40}$/.test(v), "");
 let more = pref("more", v => v === "1" || v === "0", "");
 let stepFilter = "all", query = "", sort = { k: "created_at", dir: -1 };
@@ -61,7 +61,7 @@ function login(err = "") {
     // One call checks the key; only then the others, so a wrong key costs one try, not three.
     try { await loadStats(); setNotrack(true); stopCount(); } // this browser is Marek's: its visits stop counting (the box on the page undoes it)
     catch (er) { key = null; return login(er.code === "too_many" ? "Too many wrong keys. Wait 10 minutes, or up to a day if many were tried from everywhere (your phone got an alert)." : er.code === "bad_admin" ? "That key doesn't work." : `Something broke: ${er.code || er.message}`); }
-    await Promise.all([loadUsers(), loadSetup()]);
+    await Promise.all([loadUsers(), loadSetup(), loadLive()]);
     if (tab === "orders") await loadOrders();
     if (tab === "live") await loadLive();
     paint();
@@ -104,7 +104,7 @@ async function period(d, r = null) {
   if (busy) return;
   busy = true; range = r; if (!r) { days = d; keep("days", d); }
   root.querySelectorAll("[data-days]").forEach(b => { b.disabled = true; });
-  try { await Promise.all([loadStats(), loadSetup()]); } catch (e) { note = `<span class="kz-err">Failed: ${esc(e.code || e.message)}</span>`; }
+  try { await Promise.all([loadStats(), loadSetup(), loadLive()]); } catch (e) { note = `<span class="kz-err">Failed: ${esc(e.code || e.message)}</span>`; }
   busy = false; paint();
 }
 const addDays = (day, n) => new Date(Date.parse(day + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -123,18 +123,18 @@ function scale(max) {
 // One series, bars per day, one y axis, hover or tap for the day's numbers. rows: [{ label, v, tip, off }]; off = not counted yet.
 const charts = {};
 let chartId = 0, hiders = [];
-function barChart(rows, { h = 220 } = {}) {
+function barChart(rows, { h = 220, unit = "", color = "" } = {}) {
   const id = "c" + ++chartId, { top, step } = scale(Math.max(0, ...rows.map(r => r.v)));
   const grid = [];
   for (let t = 0; t <= top; t += step) grid.push(t);
   const n = rows.length, every = n <= 10 ? 1 : Math.ceil(n / 7);
   const xs = rows.map((r, i) => (n - 1 - i) % every === 0 ? `<span style="left:${(i + .5) / n * 100}%"${(n - 1 - i) / every % 2 ? " class=\"alt\"" : ""}>${esc(r.label)}</span>` : "").join("");
   charts[id] = rows;
-  return `<div class="kz-ch" style="--h:${h}px">
-      <div class="kz-y" aria-hidden="true">${grid.map(t => `<span style="bottom:${t / top * 100}%">${num(t)}</span>`).join("")}</div>
+  return `<div class="kz-ch" style="--h:${h}px${color ? `;--bar:${color}` : ""}">
+      <div class="kz-y" aria-hidden="true">${grid.map(t => `<span style="bottom:${t / top * 100}%">${num(t)}${unit}</span>`).join("")}</div>
       <div class="kz-plot" data-chart="${id}" role="img" aria-label="${rows.map(r => `${r.label} ${r.off ? "not counted" : r.v}`).join(", ")}">
         ${grid.slice(1).map(t => `<div class="kz-gl" style="bottom:${t / top * 100}%"></div>`).join("")}
-        <div class="kz-cols"${n > 45 ? ' style="gap:1px"' : ""}>${rows.map(r => `<div class="kz-col${r.off ? " off" : ""}${r.part ? " part" : ""}"><i style="height:${r.off ? 0 : r.v / top * 100}%"${r.v && !r.off ? "" : ' class="z"'}></i></div>`).join("")}</div>
+        <div class="kz-cols"${n > 45 ? ' style="gap:1px"' : ""}>${rows.map((r, i) => `<div class="kz-col${r.off ? " off" : ""}${r.part ? " part" : ""}"><i style="height:${r.off ? 0 : r.v / top * 100}%;--i:${i}"${r.v && !r.off ? "" : ' class="z"'}></i></div>`).join("")}</div>
         <div class="kz-tip" hidden></div>
       </div>
       <div class="kz-x" aria-hidden="true">${xs}</div>
@@ -205,6 +205,7 @@ const PAGE_NAMES = {
   "/app/s/progress": "Progress", "/app/s/settings": "Course settings", "/app/unlock": "Plans and prices", "/app/paid": "After paying", "/app/wait": "Course being made",
   "/app/login": "Sign in", "/app/t": "Tester link", "/priprava-na-zkousky/": "Exam prep: all schools",
   "/app/upload-tap": "Tapped \"Upload slides\"", "/app/upload-cancel": "Closed the picker with no file", "/app/topic-tap": "Tapped \"No materials\"",
+  "/app/save": "Save screen (account)", "/app/save-gate": "Tapped a lesson as a guest (account wall)",
   "/app/save-email": "Save screen: opened the form", "/app/save-back": "Save screen: went back", "/app/save-later": "Save screen: Later (old)",
   "/klara/": "Klára bio link (kvizoo.com/klara)", "/app/q": "Quiz start", "/app/q/1": "Quiz: question 1 (exam date)", "/app/q/2": "Quiz: question 2 (how much)",
   "/app/q/3": "Quiz: question 3 (how they study)", "/app/q/4": "Quiz: question 4 (time a day)", "/app/q/5": "Quiz: question 5 (what annoys them)",
@@ -223,6 +224,75 @@ function delta(cur, prev) {
   // No percentage on a small base: from 2 to 5 is "+3", not "150%".
   const up = cur > prev, d = Math.abs(cur - prev), pct = prev >= 10 ? ` · ${Math.round(d / prev * 100)}%` : "";
   return `<span class="kz-d ${up ? "up" : "down"}" title="${vsText()}: ${num(prev)}">${up ? "▲" : "▼"} ${num(d)}${pct}</span>`;
+}
+const pct1 = v => v == null ? "–" : `${v >= 10 ? Math.round(v) : Math.round(v * 10) / 10}%`;
+// A rate's change in percentage points ("▲ 1.2 pts"), the way Shopify shows conversion against the period before.
+function deltaPts(cur, prev) {
+  if (prev == null || cur == null) return `<span class="kz-d na" title="Not counted in the period before">no earlier data</span>`;
+  const d = Math.round((cur - prev) * 10) / 10;
+  if (!d) return `<span class="kz-d same" title="${vsText()}">same</span>`;
+  return `<span class="kz-d ${d > 0 ? "up" : "down"}" title="${vsText()}: ${pct1(prev)}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)} pts</span>`;
+}
+
+// ---------- numbers that count (2026-12-09 v2) ----------
+// A number is written in full at once (no script, reduced motion) and then counts from the value it last showed to the new one,
+// so a new period rolls the numbers instead of jumping; a repaint with the same value doesn't move.
+const shown = {};
+const FMT = { n: v => num(Math.round(v)), p: v => pct1(v) };
+const fmtOf = f => FMT[f] || (v => new Intl.NumberFormat(f === "czk" ? "cs-CZ" : "en-US", { style: "currency", currency: f.toUpperCase(), maximumFractionDigits: f === "czk" ? 0 : 2 }).format(v));
+const count = (k, v, f = "n") => `<span class="kz-cnum" data-k="${esc(k)}" data-v="${+v || 0}" data-f="${esc(f)}">${fmtOf(f)(+v || 0)}</span>`;
+function runCounts(el) {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.querySelectorAll(".kz-cnum").forEach(node => {
+    const k = node.dataset.k, to = +node.dataset.v, fmt = fmtOf(node.dataset.f), from = shown[k] ?? 0;
+    shown[k] = to;
+    if (calm || from === to) return;
+    const t0 = performance.now(), ms = 900;
+    const step = t => { const x = Math.min(1, (t - t0) / ms), e = 1 - (1 - x) ** 3; node.textContent = fmt(from + (to - from) * e); if (x < 1 && node.isConnected) requestAnimationFrame(step); };
+    node.textContent = fmt(from); requestAnimationFrame(step);
+  });
+}
+
+// ---------- the conversion funnel (2026-12-09 v2, after Shopify's conversion breakdown) ----------
+// Visitors (the visit counter) then every setup started in the period followed to its furthest step (pc-api funnel → journey).
+// Each step: how many, the share of the first step, the share of the step before that went on and how many dropped there.
+const JSTEPS = [["started", "Started setup"], ["material", "Uploaded slides or picked a topic"], ["signup", "Reached sign-up"], ["account", "Made an account"], ["lesson", "Opened lesson 1"], ["paid", "Started a trial or paid"]];
+function journeyCard({ visitors, prevVisitors }) {
+  const J = setup?.journey, Jp = setup?.prevJourney;
+  if (!J) return card("Conversion funnel", `<p class="kz-muted">${setup?.error ? (setup.error === "no_action" ? "Needs the new pc-api." : `Didn't load: ${esc(setup.error)}`) : setup ? "Needs the new pc-api (admin funnel → journey)." : "Loading…"}</p>`);
+  const steps = [...(visitors != null ? [["Visitors", visitors]] : []), ...JSTEPS.map(([k, l]) => [l, J[k] || 0])];
+  const base = steps[0][1], top = Math.max(1, ...steps.map(s => s[1]));
+  let leak = 0; // the step that loses the most people, named only from ENOUGH people on
+  steps.forEach(([, n], i) => { if (i && steps[i - 1][1] >= ENOUGH && steps[i - 1][1] - n > (leak ? steps[leak - 1][1] - steps[leak][1] : 0)) leak = i; });
+  const conv = base ? J.account / base * 100 : null;
+  const prevBase = visitors != null ? prevVisitors : Jp?.started, convPrev = Jp && prevBase ? Jp.account / prevBase * 100 : null;
+  const li = ([label, n], i) => {
+    const prev = i ? steps[i - 1][1] : 0, on = prev ? Math.round(n / prev * 100) : 0;
+    const share = i && base ? `<small>${pct1(n / base * 100)} of ${visitors != null ? "visitors" : "setups"}</small>` : "";
+    const under = !i ? (visitors != null ? "one browser a day" : "every setup in the period")
+      : prev ? `${prev >= 10 ? `<span class="st">${on}%</span> went on · ` : ""}${prev - n > 0 ? `<span class="dr">${num(prev - n)} dropped</span>` : "nobody dropped"}` : "nobody to follow";
+    return `<li class="${i === leak && leak ? "leak " : ""}${i === steps.length - 1 ? "last" : ""}" style="--i:${i};--w:${(n / top * 100).toFixed(1)};--pw:${i ? (prev / top * 100).toFixed(1) : 0}">
+      <span class="jl">${label}</span><span class="jn">${count("j." + i, n)}${share}</span><span class="jb"><i class="g"></i><i class="f${n ? "" : " z"}"></i></span><span class="jd">${under}</span></li>`;
+  };
+  return card("Conversion funnel", `<div class="kz-jhead"><b>${count("j.conv", conv, "p")}</b><span>of ${visitors != null ? "visitors" : "started setups"} made an account</span>${deltaPts(conv, convPrev)}<span>· ${num(J.paid)} started a trial or paid</span></div>
+    <ol class="kz-jf" style="--n:${steps.length}">${steps.map(li).join("")}</ol>`,
+    { aside: periodName(), foot: `Visitors come from the visit counter (one browser a day, web). From "Started setup" on, every setup begun in the period (web and iPhone app) is followed to the furthest step it reached, even if that was later. Reached sign-up = saw the account step or the save screen. Opened lesson 1 comes from the activity log, which began 7 Dec 2026. Trial or paid = its account started a trial or a plan in Stripe or the App Store (not tester gifts). The hatched part is who dropped at that step. The change is against the ${spanDays() === 1 ? "day" : spanDays() + " days"} before. Percentages of the step before show from 10 people.` });
+}
+
+// ---------- right now (Shopify's Live View, 2026-12-09 v2) ----------
+// What the people in the app now are doing, from the screen they are on.
+function behaviour(people = []) {
+  const b = { setup: 0, sign: 0, study: 0 };
+  for (const p of people) { const s = p.screen || ""; if (["/app/save", "/app/new/account", "/app/login"].includes(s)) b.sign++; else if (s.startsWith("/app/s")) b.study++; else b.setup++; }
+  return b;
+}
+const behHtml = b => `<div class="kz-beh"><div style="--c:var(--k1)"><b>${num(b.setup)}</b><i></i>In setup</div><div style="--c:var(--k3)"><b>${num(b.sign)}</b><i></i>At sign-up</div><div style="--c:var(--k2)"><b>${num(b.study)}</b><i></i>Studying</div></div>`;
+function nowCard() {
+  const L = live;
+  if (!L || L.error) return card("Right now", `<p class="kz-muted">${esc(L?.error || "Loading…")}</p>`);
+  return card("Right now", `<div class="kz-rn"><span class="kz-pulse${L.activeNow ? "" : " off"}"></span><b>${count("live.now", L.activeNow)}</b><span>in the app now</span></div>
+    <div class="kz-rnrow"><span><b>${num(L.last30 ?? 0)}</b> last 30 min</span><span><b>${num(L.today)}</b> today</span></div>${behHtml(behaviour(L.people))}`,
+    { aside: `<a href="#" data-goto="live" class="kz-link">Open Live</a>`, foot: "In the app now = a screen opened or a heartbeat in the last 2 minutes. In setup = the welcome, setup and wait screens; At sign-up = the save screen, the account step or sign-in; Studying = inside a course. Loaded with the page; Refresh or the Live tab update it." });
 }
 
 // ---------- the quiz start: one funnel per bio link (kvizoo.com/klara, or any ?c=<name>) ----------
@@ -287,7 +357,7 @@ function paintStats(el) {
   const today = pragueDay(Date.now());
   const lbl = d => dayLabel(d.day) + (d.day === today ? " (today so far)" : "");
   const off = d => (!since || d.day < since);
-  const tipFor = d => `<b>${lbl(d)}</b><br>${off(d) ? "visits not counted yet" : `${num(d.visitors)} visitors · ${num(d.views)} page views`}<br>${num(d.signups)} new accounts · ${num(d.uploads)} uploads · ${num(d.sales)} sales`;
+  const tipFor = d => `<b>${lbl(d)}</b><br>${off(d) ? "visits not counted yet" : `${num(d.visitors)} visitors · ${num(d.views)} page views${d.visitors ? ` · ${pct1(d.signups / d.visitors * 100)} converted` : ""}`}<br>${num(d.signups)} new accounts · ${num(d.uploads)} uploads · ${num(d.sales)} sales`;
   const paying = now.paying || [], payingN = paying.reduce((a, p) => a + p.n, 0);
   const payingBy = paying.map(p => `${p.n} ${p.plan === "pro" ? "Pro" : "Max"} (${p.currency.toUpperCase()})`).join(", ");
   const sl = s.slides || {}, B = sl.buckets || [0, 0, 0, 0, 0];
@@ -299,23 +369,23 @@ function paintStats(el) {
   // The quiz start (kvizoo.com/klara) hardly runs any more: its cards show only in a period where someone opened it or left a contact.
   const quizUsed = hasQuiz && (s.quiz.some(x => (x.steps?.[0] || 0) > 0) || (T.leads || 0) > 0);
 
+  // Shopify-style KPI cards (2026-12-09 v2): number, change vs the period before, sparkline; each one picks the big chart.
+  const convNow = fullVisits && T.visitors ? (T.signups || 0) / T.visitors * 100 : null;
+  const convPrev = prevVisits && P.visitors ? (P.signups || 0) / P.visitors * 100 : null;
+  const cur1 = noPay ? null : Object.entries(pay.cur.money || {}).filter(([, v]) => v);
   const KPI = {
-    visitors: { label: "Visitors", v: num(T.visitors), d: delta(T.visitors, prevVisits ? P.visitors : null), sub: `${num(T.views)} page views · ${num(T.visits)} from outside`, of: d => off(d) ? 0 : d.visitors, title: "Visitors per day", foot: "A visitor is one browser on one address on one day; the same person tomorrow counts again." },
-    leads: hasQuiz ? { label: "Contacts", v: num(T.leads), d: delta(T.leads, P.leads), sub: "emails and phones left in the quiz", of: d => d.leads || 0, title: "Contacts per day", foot: "A contact is saved once: the same email or number a second time doesn't count again." }
-      : { label: "Contacts", v: "–", d: "", sub: "needs database update 020", of: () => 0, title: "Contacts per day" },
-    signups: { label: "New accounts", v: num(T.signups), d: delta(T.signups, P.signups), sub: `${num(T.uploaded)} uploads · ${num(T.slides)} slides`, of: d => d.signups, title: "New accounts per day", foot: `${num(T.started)} setups were started and ${num(T.uploaded)} got slides; ${num(now.accounts)} accounts in all.` },
-    sales: noPay ? { label: "Revenue", v: "?", d: "", sub: esc(pay.error), of: d => d.sales, title: "Sales per day", foot: esc(pay.error) }
-      : { label: "Revenue", v: money(pay.cur.money), d: delta(pay.cur.n, pay.prev.n), sub: `${num(pay.cur.n)} payments · ${num(pay.cur.fresh)} new · before ${money(pay.prev.money)}`, of: d => d.sales, title: "Sales per day", foot: "Paid invoices in Stripe; refunds are not taken off." },
+    visitors: { label: "Visitors", n: T.visitors, d: delta(T.visitors, prevVisits ? P.visitors : null), sub: `${num(T.views)} page views · ${num(T.visits)} from outside`, of: d => off(d) ? 0 : d.visitors, title: "Visitors per day", foot: "A visitor is one browser on one address on one day; the same person tomorrow counts again." },
+    ...(quizUsed ? { leads: { label: "Contacts", n: T.leads, d: delta(T.leads, P.leads), sub: "emails and phones left in the quiz", of: d => d.leads || 0, title: "Contacts per day", foot: "A contact is saved once: the same email or number a second time doesn't count again." } } : {}),
+    signups: { label: "New accounts", n: T.signups, d: delta(T.signups, P.signups), sub: `${num(T.started)} setups · ${num(T.uploaded)} uploads`, of: d => d.signups, title: "New accounts per day", foot: `${num(T.started)} setups were started and ${num(T.uploaded)} got slides; ${num(now.accounts)} accounts in all.` },
+    conv: { label: "Conversion rate", n: convNow, f: "p", d: deltaPts(convNow, convPrev), sub: "visitors who made an account", c: "var(--k2)", unit: "%", rate: true,
+      of: d => off(d) || !d.visitors ? 0 : Math.round(d.signups / d.visitors * 1000) / 10, title: "Conversion rate per day", foot: "New accounts ÷ visitors, the same day. Days before visit counting show 0." },
+    sales: noPay ? { label: "Revenue", v: "?", d: "", sub: esc(pay.error), c: "var(--k3)", of: d => d.sales, title: "Sales per day", foot: esc(pay.error) }
+      : { label: "Revenue", ...(cur1.length === 1 ? { n: cur1[0][1], f: cur1[0][0] } : { v: money(pay.cur.money) }), c: "var(--k3)", d: delta(pay.cur.n, pay.prev.n), sub: `${num(pay.cur.n)} payments · ${num(pay.cur.fresh)} new · before ${money(pay.prev.money)}`, of: d => d.sales, title: "Sales per day", foot: "Paid invoices in Stripe; refunds are not taken off." },
   };
-  if (!quizUsed) { // the quiz start is quiet: the second number is uploads instead of contacts
-    delete KPI.leads;
-    KPI.uploads = { label: "Uploads", v: num(T.uploaded), d: delta(T.uploaded, P.uploaded), sub: `${num(T.started)} setups started · ${num(T.slides)} slides`, of: d => d.uploads || 0, title: "Uploads per day", foot: "A setup that got its slides, with or without an account." };
-    const { visitors, uploads, ...rest } = KPI; for (const k in KPI) delete KPI[k]; Object.assign(KPI, { visitors, uploads, ...rest });
-  }
   if (!KPI[metric]) metric = "visitors";
   const M = KPI[metric];
   const rows_n = daily.length;
-  const rows = daily.map(d => ({ label: dayLabel(d.day), v: M.of(d), off: metric === "visitors" && off(d), part: d.day === today && rows_n > 1, tip: tipFor(d) }));
+  const rows = daily.map(d => ({ label: dayLabel(d.day), v: M.of(d), off: (metric === "visitors" || metric === "conv") && off(d), part: d.day === today && rows_n > 1, tip: tipFor(d) }));
   const sum = rows.reduce((a, r) => a + r.v, 0);
 
   // The quiz start: the link with the most visitors first; a second link gets its own button.
@@ -339,7 +409,6 @@ function paintStats(el) {
   const flowCard = U ? card(`Where the ${num(U.users.length)} accounts are now`, hbars(FLOW.map(k => [stagePill(k), U.stages[k] || 0]).concat(U.stages.failed ? [[stagePill("failed"), U.stages.failed]] : []), { pctOf: U.users.length || null }),
     { foot: `Each account counts once, at the furthest step any of its courses reached. ${U.noAccount.orders ? `<b>${num(U.noAccount.orders)}</b> more uploads never made an account.` : ""} <a href="#" data-goto="users">Open Users</a>` })
     : card("Where accounts are now", `<p class="kz-muted">${esc(usersErr || "Loading…")}</p>`);
-  const funnel = [...(fullVisits ? [["Visitors", T.visitors || 0]] : []), ["Began setup", T.started || 0], ["Uploaded slides", T.uploaded || 0], ["Made an account", T.signups || 0], ["Bought a plan", noPay ? 0 : pay.cur.fresh]];
 
   el.innerHTML = `
   <div class="kz-bar"><div class="kz-seg" role="group" aria-label="Period">${pd("Today", 1)}<button data-yday aria-pressed="${!!isY}">Yesterday</button>${pd("7 days", 7)}${pd("30 days", 30)}${pd("90 days", 90)}<button data-custom aria-pressed="${!!isC}" aria-expanded="${!!isC}">${isC ? esc(periodName()) : "Pick dates"}</button><button data-refresh title="Load again">Refresh</button></div>
@@ -347,30 +416,30 @@ function paintStats(el) {
   <form class="kz-range" id="rg"${isC ? "" : " hidden"}><label>From <input type="date" name="from" required min="2026-11-01" max="${todayD}" value="${esc(range?.from || addDays(todayD, -6))}"></label>
     <label>To <input type="date" name="to" required min="2026-11-01" max="${todayD}" value="${esc(range?.to || todayD)}"></label><button class="kz-btn">Show</button><span class="kz-err" id="rge"></span></form>
   ${!since ? `<p class="kz-note">Visit counting starts with the first visitor after this update. Accounts, sales and slides below already go back further.</p>` : ""}
-  <div class="kz-kpis" role="group" aria-label="Headline numbers: pick one for the chart">
-    ${Object.entries(KPI).map(([id, k]) => `<button class="kz-card kz-kpi" data-metric="${id}" aria-pressed="${metric === id}">
-      <span class="l">${k.label}</span><span class="v">${k.v}</span><span>${k.d}</span><span class="s">${k.sub}</span>${spark(daily.filter(d => !(id === "visitors" && off(d))).map(k.of))}</button>`).join("")}
+  <div class="kz-kpis" style="--n:${Object.keys(KPI).length}" role="group" aria-label="Headline numbers: pick one for the chart">
+    ${Object.entries(KPI).map(([id, k]) => `<button class="kz-kpi" data-metric="${id}" aria-pressed="${metric === id}"${k.c ? ` style="--c:${k.c}"` : ""}>
+      <span class="l"><i></i>${k.label}</span><span class="row"><span class="v">${k.v != null ? k.v : k.n == null ? "–" : count("kpi." + id, k.n, k.f || "n")}</span>${k.d}</span><span class="s">${k.sub}</span>${spark(daily.filter(d => !((id === "visitors" || id === "conv") && off(d))).map(k.of))}</button>`).join("")}
   </div>
-  <div class="kz-chart">${card(M.title, barChart(rows), { aside: `<span class="kz-total">${num(sum)}</span> in ${periodName()}`,
-    foot: [M.foot, rows.some(r => r.part) ? "The pale bar is today so far." : "", metric === "visitors" && since && !fullVisits ? `Visits are counted from ${dayLabel(since)}; striped days before that have no visit data.` : ""].filter(Boolean).join(" ") })}</div>
-  ${quizUsed ? `<div class="kz-grid w21">
+  <div class="kz-chart">${card(M.title, barChart(rows, { unit: M.unit || "", color: M.c || "" }), { aside: M.rate ? `<span class="kz-total">${convNow == null ? "–" : pct1(convNow)}</span> in ${periodName()}` : `<span class="kz-total">${num(sum)}</span> in ${periodName()}`,
+    foot: [M.foot, rows.some(r => r.part) ? "The pale bar is today so far." : "", (metric === "visitors" || metric === "conv") && since && !fullVisits ? `Visits are counted from ${dayLabel(since)}; striped days before that have no visit data.` : ""].filter(Boolean).join(" ") })}</div>
+  <div class="kz-grid">${journeyCard({ visitors: fullVisits ? T.visitors || 0 : null, prevVisitors: prevVisits ? P.visitors || 0 : null })}</div>
+  <div class="kz-grid w21">${nowCard()}${flowCard}</div>
+  ${quizUsed ? `<div class="kz-sec">Quiz start</div><div class="kz-grid w21" style="margin-top:0">
     ${qCard}
     <div class="kz-stack">${qDaysCard}${leadsCard}</div>
   </div>` : ""}
-  <div class="kz-grid c2">${topicCard()}${setupCard()}</div>
+  <div class="kz-sec">Setup</div>
+  <div class="kz-grid c2" style="margin-top:0">${topicCard()}${setupCard()}</div>
   <div class="kz-grid">${dropCard()}</div>
-  <div class="kz-now">
+  <div class="kz-sec">Money and accounts</div>
+  <div class="kz-now" style="margin-top:0">
     <div><b>${num(payingN)}</b>paying now${payingBy ? ` · ${esc(payingBy)}` : ""}</div><div><b>${money(s.mrr)}</b>a month from them</div>
     <div><b>${num(now.accounts)}</b>accounts in all</div><div><b>${num(now.testers)}</b>testers on a free plan</div><div><b>${num(now.studying7)}</b>courses studied, last 7 days</div>
   </div>
-  <div class="kz-grid">
+  <div class="kz-sec">Traffic</div>
+  <div class="kz-grid" style="margin-top:0">
     ${card("Where visitors came from", countTable(["Source", "Visits", "Visitors", "Accounts", "Paying"], (s.sources || []).map(r => [srcLabel(r.source), r.visits, r.visitors, r.signups, r.paying]), { share: 2, cap: 8, narrow: [1] }),
       { flush: true, foot: `Tag your links so they show up by name: <code>kvizoo.com/?utm_source=tiktok&amp;utm_campaign=bio</code> (or short: <code>?ref=tt</code>). Accounts are matched to the visit from the same browser that day. From 20 Nov, Facebook's own link checks and other scanners aren't counted; before that, a Facebook post showed up as several visits within seconds of posting.` })}
-  </div>
-  <div class="kz-grid c2">
-    ${flowCard}
-    ${card("From visit to sale", hbars(funnel, { pctOf: funnel[0][1] || null }),
-      { aside: "this period", foot: `Each step is counted over the same period, not the same people followed one by one. % is of the first step.${!fullVisits && since ? ` Visitors are left out: they're only counted from ${dayLabel(since)}.` : ""}` })}
   </div>
 
   <details class="kz-fold"${moreOpen ? " open" : ""}><summary><span>More detail <small>pages, tagged links, devices, slides, payments</small></span></summary>
@@ -413,6 +482,7 @@ function paintStats(el) {
   el.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { setupSrc = b.dataset.src; paintStats(el); });
   el.querySelectorAll("[data-student]").forEach(b => b.onclick = () => openStudent(b.dataset.student));
   wireCharts(el);
+  runCounts(el);
 }
 
 // ---------- Users tab ----------
@@ -429,6 +499,18 @@ const STAGE = {
 };
 const stagePill = k => `<span class="kz-pill t-${STAGE[k]?.tone || "mute"}">${STAGE[k]?.label || esc(k)}</span>`;
 const dots = k => { const at = FLOW.indexOf(k); return `<span class="kz-dots t-${STAGE[k]?.tone || "mute"}" aria-hidden="true">${FLOW.map((_, i) => `<i${i <= at ? ' class="on"' : ""}></i>`).join("")}</span>`; };
+// The Users tab's numbers: what an account does with Kvizoo. Active = a minute in the app or an answer that Prague day
+// (users.js dailyOf: study time from progress, session time from the activity log, last 60 days).
+const activeDay = d => !!d && (Math.max(d.study || 0, d.app || 0) >= 60e3 || d.items > 0);
+const activeDays = u => Object.values(u.daily || {}).filter(activeDay).length;
+const UMET = [
+  { k: "a1", label: "Active today", tone: "k2", hint: "in the app today", test: u => activeDay(u.daily?.[pragueDay(Date.now())]) },
+  { k: "a7", label: "Active this week", tone: "k1", hint: "last 7 days", test: u => !!u.lastActive && Date.now() - Date.parse(u.lastActive) < 7 * 864e5 },
+  { k: "back", label: "Came back", tone: "k1", hint: "active on 2+ days", test: u => activeDays(u) >= 2 },
+  { k: "l1", label: "Finished level 1", tone: "k1", hint: "played it to the end", test: u => u.levels >= 1 || ["l1_done", "levels"].includes(u.stage) },
+  { k: "stop", label: "Stopped early", tone: "kd", hint: "≤ level 1, away 2+ days", test: u => !!u.stopped },
+  { k: "plan", label: "On a plan", tone: "k3", hint: "Plus or Max, paid or given", test: u => !!u.plan },
+];
 const ORDER_STATUS = { free_queued: "free lessons queued", building: "building", free_ready: "free lessons ready", paid_test: "paid, rest queued", ready: "full course ready", failed: "failed" };
 const SORTS = {
   name: u => (u.name || "").toLowerCase(), study: u => u.studyMs || 0, stage: u => Object.keys(STAGE).indexOf(u.stage), levels: u => u.levels, slides: u => u.slides,
@@ -438,18 +520,19 @@ const SORTS = {
 function paintUsers(el) {
   if (!users) { el.innerHTML = `<p class="${usersErr ? "kz-err" : "kz-muted"}" style="margin-top:20px">${esc(usersErr || "Loading…")}</p>`; return; }
   const U = users, all = U.users.length;
-  const reached = k => U.users.filter(u => FLOW.indexOf(u.stage) >= FLOW.indexOf(k)).length;
   const costs = U.users.filter(u => u.cost != null), costSum = costs.reduce((a, u) => a + u.cost, 0);
-  const step = k => `<button class="kz-step t-${STAGE[k].tone}" data-step="${k}" aria-pressed="${stepFilter === k}" title="${STAGE[k].hint}">
-    <span class="k"><i></i>${STAGE[k].label}</span><span class="v">${num(U.stages[k] || 0)}</span>
-    <span class="r">${k === "generating" ? "now" : `${num(reached(k))} reached it · ${all ? Math.round(reached(k) / all * 100) : 0}%`}</span>
-    <span class="m"><i style="width:${all ? reached(k) / all * 100 : 0}%"></i></span></button>`;
+  // 2026-12-09 (Marek: "change these tracked metrics to more relevant for me"): what the accounts do, not where their build is.
+  const step = m => { const n = U.users.filter(m.test).length, p = all ? n / all * 100 : 0;
+    return `<button class="kz-step t-${m.tone}" data-step="${m.k}" aria-pressed="${stepFilter === m.k}" title="${m.hint}">
+    <span class="k"><i></i>${m.label}</span><span class="v">${count("u." + m.k, n)}</span>
+    <span class="r">${Math.round(p)}% of ${num(all)} · ${m.hint}</span>
+    <span class="m"><i style="width:${p}%"></i></span></button>`; };
   const chip = (k, label) => `<button class="kz-chip" data-step="${k}" aria-pressed="${stepFilter === k}">${label}</button>`;
   const leak = U.noAccount;
   el.innerHTML = `
-  <div class="kz-bar"><div><h2 style="margin:8px 0 2px">${num(all)} accounts</h2><span class="kz-muted">Each sits at the furthest step any of its courses reached. Tap a step to list who is there.</span></div>
+  <div class="kz-bar"><div><h2 style="margin:8px 0 2px">${num(all)} accounts</h2><span class="kz-muted">Tap a number to list those accounts. The Step column still shows how far each course got.</span></div>
     <button class="kz-btn" data-reload>Refresh</button></div>
-  <div class="kz-steps" role="group" aria-label="Steps">${FLOW.map(step).join("")}</div>
+  <div class="kz-steps" role="group" aria-label="What accounts do">${UMET.map(step).join("")}</div>
   ${leak.orders ? `<div class="kz-callout"><span>⚠</span><span><b>${num(leak.orders)} uploads never became an account</b>: they left at the sign-up step${leak.generated ? `, and ${num(leak.generated)} of them had their free lessons built anyway` : ""}. ${num(leak.slides)} slides${leak.cost != null ? `, ${usd(leak.cost)} API cost recorded` : ""}. Some may be your own tests.</span></div>` : ""}
   <div class="kz-chips">${chip("all", `All ${num(all)}`)}${U.stages.failed ? chip("failed", `Build failed ${num(U.stages.failed)}`) : ""}${U.stages.signed_up ? chip("signed_up", `Nothing queued ${num(U.stages.signed_up)}`) : ""}
     <input class="kz-search" id="uq" type="search" placeholder="Search name, email or phone" aria-label="Search accounts" value="${esc(query)}"></div>
@@ -463,12 +546,13 @@ function paintUsers(el) {
   const q = el.querySelector("#uq");
   q.oninput = () => { query = q.value; usersTable(el.querySelector("#ut")); };
   usersTable(el.querySelector("#ut"));
+  runCounts(el);
 }
 
 function usersTable(box) {
   const q = query.trim().toLowerCase(), qd = q.replace(/\D/g, "");
   const list = users.users
-    .filter(u => stepFilter === "all" || u.stage === stepFilter)
+    .filter(u => stepFilter === "all" || (UMET.find(m => m.k === stepFilter)?.test(u) ?? u.stage === stepFilter))
     .filter(u => !q || [u.name, u.email].some(v => (v || "").toLowerCase().includes(q)) || (qd.length >= 3 && (u.phone || "").replace(/\D/g, "").includes(qd)))
     .sort((a, b) => { const x = SORTS[sort.k](a), y = SORTS[sort.k](b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
   const th = (k, label, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button data-sort="${k}"${sort.k === k ? ` aria-sort="${sort.dir > 0 ? "ascending" : "descending"}"` : ""}>${label}</button></th>`;
@@ -728,6 +812,7 @@ function paintLive(el) {
   el.innerHTML = `
   <div class="kz-bigcount"><b id="lsc">${num(shownSlides)}</b><span>slides turned into courses so far</span></div>
   <div class="kz-now" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b><span class="kz-pulse${L.activeNow ? "" : " off"}"></span>${num(L.activeNow)}</b>now</div><div><b>${num(L.last30 ?? 0)}</b>last 30 min</div><div><b>${num(L.today)}</b>today</div></div>
+  ${behHtml(behaviour(L.people))}
   <div class="kz-grid c2">
     ${card("In the app now", L.people.length ? `<ul class="kz-list">${L.people.map(p => `<li>${who(p.who)}<span class="sub">${where(p)} · ${p.app ? "iPhone app" : "web"}</span></li>`).join("")}</ul>` : `<p class="kz-muted">Nobody right now.</p>`)}
     ${card("What they do", L.feed.length ? `<ul class="kz-list kz-feed">${L.feed.map(e => `<li><span class="t">${clock(e.at)}</span>${who(e.who)} ${e.kind === "hide" ? `left the app <span class="kz-muted">on ${where(e)}</span>` : `opened <b>${where(e)}</b>`}${e.app ? ` <span class="kz-muted">· app</span>` : ""}</li>`).join("")}</ul>`
