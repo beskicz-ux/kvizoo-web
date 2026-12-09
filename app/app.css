@@ -219,6 +219,21 @@ body.plain .app{padding-bottom:0}
 /* the 6-digit sign-in code (2026-12-02) and the "notes on your computer?" link under the upload */
 .ob-code{text-align:center; font:700 28px var(--font); letter-spacing:.4em; padding-left:.4em; font-variant-numeric:tabular-nums}
 .ob-desk{display:block; margin:14px auto 0}
+/* "Nemám podklady" (2026-12-09): one quiet line under the upload, then a two-field form; the chapter list shows once written */
+.ob-notopic{display:flex; flex-wrap:wrap; justify-content:center; gap:4px 6px; margin:14px auto 0; padding:8px 12px; border:0; background:none; font:600 15px/1.3 var(--font); color:var(--muted); cursor:pointer}
+.ob-notopic b{color:var(--accent-ink); font-weight:800}
+.ob-notopic[hidden], .ob-topic[hidden], .ob-topic [hidden]{display:none}
+.ob-topic .ob-form{gap:10px}
+.ob-tlab{font:800 17px/1.25 var(--head); color:var(--ink-strong, var(--text)); margin:2px 0 2px}
+.ob-topic .btn-p{margin-top:6px}
+.ob-topic .btn-t{align-self:center}
+.ob-tbar{height:6px; margin:28px 8px 0; border-radius:3px; background:var(--fill); overflow:hidden}
+.ob-tbar i{display:block; height:100%; width:0; border-radius:3px; background:var(--accent); animation:ob-tfill 45s cubic-bezier(.2,.6,.3,1) forwards}
+@keyframes ob-tfill{to{width:92%}}
+@media (prefers-reduced-motion:reduce){.ob-tbar i{animation:none; width:50%}}
+.ob-outline{list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:8px}
+.ob-outline li{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:var(--r-sm); background:var(--fill); color:var(--ink); font:600 15px/1.3 var(--font)}
+.ob-on{flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--accent-soft); color:var(--accent-ink); font:800 14px var(--head)}
 #svBox{margin-top:6px}
 .ob-form .btn-p{margin-top:16px}
 .ob-two{display:grid; grid-template-columns:1fr 1fr; gap:10px}

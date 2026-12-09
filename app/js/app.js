@@ -632,6 +632,19 @@ function viewFiles() {
         <div class="ob-or" aria-hidden="true">${t("orWord")}</div>
         <button type="button" class="ob-tile ob-tcam" id="camBtn">${camIcon}<span><b>${t("filesSnap")}</b><small>${t("filesSnapSub")}</small></span><svg class="ob-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
+      <button type="button" class="ob-notopic" id="topicBtn"><span>${esc(t("topicNo"))}</span><b>${esc(t("topicNoGo"))}</b></button>
+      <div class="ob-topic" id="topicBox" hidden>
+        <form id="topicF" class="ob-form">
+          <label class="ob-tlab" for="topicQ">${esc(t("topicQ"))}</label>
+          <input class="ob-in" id="topicQ" maxlength="160" autocomplete="off" placeholder="${esc(t("topicQPh"))}">
+          <input class="ob-in" id="topicX" maxlength="300" autocomplete="off" placeholder="${esc(t("topicXPh"))}" aria-label="${esc(t("topicXPh"))}">
+          <button type="submit" class="btn-p" id="topicGo">${esc(t("topicGo"))}</button>
+          <button type="button" class="btn-t sm" id="topicBack">${esc(t("topicBack"))}</button>
+        </form>
+        <div class="ob-tbar" id="topicBar" hidden aria-hidden="true"><i></i></div>
+        <p class="ob-note c" id="topicSay" role="status" aria-live="polite" hidden></p>
+        <ol class="ob-outline" id="topicOut" hidden></ol>
+      </div>
       <div class="ob-shots" id="shots" hidden><span id="shotsN"></span><button type="button" class="btn-s" id="shotMore">${t("filesShotMore")}</button><button type="button" class="btn-p" id="shotDone">${t("filesShotDone")}</button></div>
       <input type="file" id="shot" accept="image/*" ${phone ? `capture="environment"` : "multiple"} hidden>
       <div class="ob-notes" id="notes" role="status" aria-live="polite"></div>
@@ -648,6 +661,7 @@ function viewFiles() {
   // When the in-app camera can't start, a phone falls back to its own camera, page by page. iOS replaces the input's files on
   // every shot, so the shots are kept here and become one photo PDF when the student taps Done. A computer picks photos of notes.
   const shots = [];
+  let topicOpen = draft().files.some(f => f.topic), topicBusy = false;
   const refresh = () => {
     const cur = draft();
     $("#list").innerHTML = fileRows(cur);
@@ -661,7 +675,13 @@ function viewFiles() {
     // Just what was uploaded (Marek, 2026-11-17): the free start is one lesson, so "x of 250" said nothing here. The cap speaks up only once it is passed.
     $("#total").innerHTML = `${over ? ic.book : ic.check}<span>${t(over ? "filesOver" : "filesSummary", { pages: `<b>${pagesTxt(n)}</b>`, max: MAX_PAGES })}</span>`;
     $("#nextBtn").disabled = !cur.files.length || uploading.size > 0 || over || shots.length > 0;
-    $("#deskBtn").hidden = !!(cur.files.length || uploading.size || shots.length); if ($("#trustBtn")) $("#trustBtn").hidden = $("#deskBtn").hidden;
+    $("#deskBtn").hidden = !!(cur.files.length || uploading.size || shots.length || topicOpen); if ($("#trustBtn")) $("#trustBtn").hidden = $("#deskBtn").hidden;
+    // "Nemám podklady" (2026-12-09): only before anything is uploaded; once the skripta is on the list it is a file like any other
+    const hasTopic = cur.files.some(f => f.topic);
+    $("#topicBtn").hidden = !!(cur.files.length || uploading.size || shots.length || topicOpen);
+    if (topicOpen) { $("#src").hidden = true; $("#topicBox").hidden = false; $("#topicF").hidden = hasTopic || topicBusy; $("#topicBar").hidden = !topicBusy; }
+    else $("#topicBox").hidden = true;
+    $("#nextBtn").hidden = topicOpen && !hasTopic; // one main button at a time: the form's own until the skripta is written
     $$("[data-rm]").forEach(b => b.onclick = async () => {
       let moved; try { moved = await reopen(); } catch (e) { return fail($("#err"), e); }
       const path = moved[b.dataset.rm] || b.dataset.rm, x = draft(); x.files = x.files.filter(f => f.path !== path); saveDraft(x); refresh();
@@ -733,6 +753,35 @@ function viewFiles() {
   drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
   drop.ondragleave = () => drop.classList.remove("over");
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); addAll(e.dataTransfer.files); };
+  // "Nemám podklady" (Marek, 2026-12-09: most visitors have no slides on their phone): the student types what they study,
+  // pc-api topic_course writes the Kvizoo skripta (about half a minute) and puts it on the order like an upload. The chapter
+  // titles show at once: the course exists. Next then builds it like any file.
+  const showOutline = (chapters, title) => {
+    const out = $("#topicOut"); if (!out || !chapters?.length) return;
+    out.innerHTML = chapters.map((c, i) => `<li><span class="ob-on">${i + 1}</span>${esc(c)}</li>`).join("");
+    out.hidden = false;
+    const say = $("#topicSay"); say.hidden = false; say.textContent = t("topicDone", { n: chapters.length, title: title || "" });
+  };
+  const td = draft().files.find(f => f.topic); if (td?.outline) showOutline(td.outline, td.title);
+  $("#topicBtn").onclick = () => { topicOpen = true; $("#err").hidden = true; refresh(); setTimeout(() => $("#topicQ")?.focus(), 50); };
+  $("#topicBack").onclick = () => { topicOpen = false; refresh(); };
+  $("#topicF").onsubmit = async e => {
+    e.preventDefault();
+    const topic = $("#topicQ").value.trim(), focus = $("#topicX").value.trim();
+    if (topic.length < 3) return $("#topicQ").focus();
+    const say = $("#topicSay"), go = $("#topicGo"), lines = ["topicWork1", "topicWork2", "topicWork3"];
+    topicBusy = true; refresh(); $("#err").hidden = true;
+    say.hidden = false; let k = 0; say.textContent = t(lines[0]);
+    const tick = setInterval(() => { k = Math.min(lines.length - 1, k + 1); if ($("#topicSay")) $("#topicSay").textContent = t(lines[k]); }, 9000);
+    try {
+      await reopen();
+      const r = await api("topic_course", { orderToken: draft().orderToken, topic, focus, lang: lang() });
+      const cur = draft(); cur.files = cur.files.filter(f => !f.topic);
+      cur.files.push({ ...r.file, estimated: true, outline: r.chapters, title: r.title }); saveDraft(cur);
+      showOutline(r.chapters, r.title);
+    } catch (err) { say.hidden = true; fail($("#err"), err); }
+    finally { clearInterval(tick); topicBusy = false; if ($("#list")) refresh(); }
+  };
   $("#nextBtn").onclick = async () => {
     const cur = draft(), btn = $("#nextBtn");
     if (!cur.files.length || uploading.size || reopening) return;
