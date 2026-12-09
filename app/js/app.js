@@ -6,7 +6,7 @@ import { isImage, isPhoto, imagesToPdfs } from "./images.js";
 import { openCamera, canCamera } from "./camera.js";
 import { countPages, daysBetween, ACCEPT, slidesOf, fileSlides, studyPlan } from "./forecast.js";
 import { checkFile, tooShort } from "./filecheck.js";
-import { SUBJECTS, subjectNames } from "./subjects.js";
+import { SUBJECTS, SUBJECT_ICONS, subjectNames } from "./subjects.js";
 import { phaseOf, QUEUED, barTarget, phaseStart, stageText, iconFor } from "./build.js";
 import { courseRoute, tutorArt, TUTORS, tutorWith, resetCourse, storeInfo, snapGoal, money, planWelcome } from "./course.js";
 import { skeleton, BACK, CLOSE, CHEV_DOWN, PACE_ICONS, calIcon, doneIcon, langSheet, applyTheme, sheet, closeSheet, yearWheel, COURSE_ICONS, LOOK_COLS, lookOf, sqHtml, levelIcon } from "./ui.js";
@@ -792,7 +792,7 @@ function viewFiles() {
     const b = e.target.closest("[data-l]"); if (!b) return;
     level = b.dataset.l; sfx.flip(); const x = draft(); x.topicLevel = level; saveDraft(x);
     const names = subjectNames(lang());
-    $("#tpSubj").innerHTML = SUBJECTS[level].map(id => `<button type="button" data-s="${esc(names[id])}">${esc(names[id])}</button>`).join("") + `<button type="button" class="other" data-s="">${esc(t("topicOther"))}</button>`;
+    $("#tpSubj").innerHTML = SUBJECTS[level].map(id => `<button type="button" data-s="${esc(names[id])}"><i aria-hidden="true">${SUBJECT_ICONS[id] || "📚"}</i>${esc(names[id])}</button>`).join("") + `<button type="button" class="other" data-s=""><i aria-hidden="true">✏️</i>${esc(t("topicOther"))}</button>`;
     topicStage = "subj"; refresh();
   };
   $("#tpSubj").onclick = e => {

@@ -1,6 +1,9 @@
 // Subjects to tap on the "no materials" path (Marek, 2026-12-09: "less things on one page, more steps, minimum writing").
 // One list per school level; "own" (the native language) is named by the app language. A language without its own names
 // uses the English ones, with the native-language subject in that language.
+// A symbol before each subject (Marek, 2026-12-09: "add some symbols next to the subjects").
+export const SUBJECT_ICONS = { math: "📐", own: "📖", eng: "🗣️", bio: "🧬", phys: "⚛️", chem: "🧪", hist: "🏛️", geo: "🗺️", civics: "🗳️", it: "💻",
+  micro: "🛒", macro: "🌍", stats: "📈", acc: "🧾", law: "⚖️", anat: "🫀", psych: "🧠", mkt: "📣" };
 export const SUBJECTS = {
   zs: ["math", "own", "eng", "bio", "hist"], // five each (Marek, 2026-12-09: twelve chips were "overwhelming"); the rest via "Jiný předmět"
   ss: ["math", "own", "eng", "bio", "chem"],
