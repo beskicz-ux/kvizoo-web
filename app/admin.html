@@ -119,6 +119,18 @@
 
   /* tables */
   .kz-scroll{overflow-x:auto}
+  /* Daily activity grid (2026-12-09): a square per day, the accent at --f strength; full colour = 20+ minutes. */
+  .kz table.kz-act{border-collapse:separate; border-spacing:3px 0; width:max-content; margin:8px 0}
+  .kz table.kz-act th, .kz table.kz-act td{padding:2px 0; border:0; background:none; vertical-align:middle; text-align:center; font-size:11px}
+  .kz table.kz-act th{color:var(--muted); font-weight:600; line-height:1.1; padding-bottom:6px; text-transform:none; letter-spacing:0} .kz table.kz-act th small{display:block; font-size:10px; text-transform:uppercase}
+  .kz-act .sq{display:grid; place-items:center; width:22px; height:22px; border-radius:6px; background:var(--fill); font-weight:800; font-size:11px; color:var(--text)}
+  .kz-act .sq.on{background:color-mix(in srgb, var(--accent) calc(var(--f) * 100%), var(--fill))}
+  .kz-act .sq.full{color:var(--accent-ink); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, var(--text))}
+  .kz table.kz-act .nm{position:sticky; left:0; z-index:1; background:var(--surface); text-align:left; padding:6px 12px 6px 16px; min-width:170px; max-width:220px}
+  .kz-act .nm b{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .kz-act .nm .sub{display:block; color:var(--muted); font-size:11px; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .kz table.kz-act .kz-n{padding:0 10px; font-size:12px; white-space:nowrap}
+  .kz-act tr.u{cursor:pointer} .kz-act tr.u:hover .nm b{color:var(--accent)}
+  .kz table.kz-act tr.tot td{color:var(--muted); font-weight:700; padding-top:6px}
   .kz table{border-collapse:collapse; width:100%; font-size:14px; color:var(--text)}
   .kz th{font:700 12px var(--font); text-transform:uppercase; letter-spacing:.04em; text-align:left; color:var(--muted); white-space:nowrap; background:var(--fill)}
   .kz th,.kz td{padding:10px 14px; border-bottom:1px solid var(--line); vertical-align:middle}

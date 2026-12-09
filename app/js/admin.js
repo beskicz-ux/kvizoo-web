@@ -20,7 +20,7 @@ const root = document.getElementById("kz");
 let key = null, data = null, stats = null, users = null, usersErr = "", note = "", busy = false;
 const pref = (k, ok, dflt) => { try { const v = localStorage.getItem("pc.admin." + k); return v != null && ok(v) ? v : dflt; } catch { return dflt; } };
 const keep = (k, v) => { try { localStorage.setItem("pc.admin." + k, String(v)); } catch { /* fine */ } };
-let tab = pref("tab", v => ["stats", "live", "users", "orders"].includes(v), "stats");
+let tab = pref("tab", v => ["stats", "live", "users", "activity", "orders"].includes(v), "stats");
 let days = +pref("days", v => [1, 7, 30, 90].includes(+v), 30);
 // A period of whole days instead of "the last N": Yesterday, or two dates picked by hand. null = the last `days` days.
 let range = null, setup = null, live = null, liveT = null, view = null, viewData = null, viewErr = "";
@@ -82,13 +82,13 @@ async function loadOrders() { try { data = await call("overview"); } catch (e) {
 // ---------- frame: title and tabs ----------
 function paint() {
   const tabBtn = (id, label, n) => `<button data-tab="${id}" aria-pressed="${tab === id}">${label}${n != null ? `<span class="kz-cnt">${num(n)}</span>` : ""}</button>`;
-  root.innerHTML = `<div class="kz-top"><h1>Kvizoo <span>admin</span></h1><div class="kz-tabs" role="group" aria-label="Sections">${tabBtn("stats", "Stats")}${tabBtn("live", "Live", live ? live.activeNow : null)}${tabBtn("users", "Users", users?.users.length)}${tabBtn("orders", "Orders &amp; courses")}</div></div>
+  root.innerHTML = `<div class="kz-top"><h1>Kvizoo <span>admin</span></h1><div class="kz-tabs" role="group" aria-label="Sections">${tabBtn("stats", "Stats")}${tabBtn("live", "Live", live ? live.activeNow : null)}${tabBtn("users", "Users", users?.users.length)}${tabBtn("activity", "Daily activity")}${tabBtn("orders", "Orders &amp; courses")}</div></div>
   ${note ? `<div class="kz-note">${note}</div>` : ""}<div id="body"></div>`;
   note = "";
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));
   const body = root.querySelector("#body");
   if (tab !== "live") stopLive();
-  if (tab === "stats") paintStats(body); else if (tab === "live") paintLive(body); else if (tab === "users") (view ? paintStudent(body) : paintUsers(body)); else paintOrders(body);
+  if (tab === "stats") paintStats(body); else if (tab === "live") paintLive(body); else if (tab === "users") (view ? paintStudent(body) : paintUsers(body)); else if (tab === "activity") paintActivity(body); else paintOrders(body);
 }
 async function go(t) {
   if (busy) return;
@@ -488,7 +488,7 @@ function usersTable(box) {
 // With a studentId (2026-12-07) the test student first gets a copy of that student's progress, so you see their own map and
 // levels; their real progress is still never touched, and a plain Test as student starts clean again.
 const testBtn = (slug, sid = null) => sid
-  ? `<button class="kz-btn" data-test="${esc(slug)}" data-sid="${esc(sid)}" title="Opens the course in a new tab as a test student with a copy of this student's progress. Theirs isn't touched.">Test as this student</button>`
+  ? `<button class="kz-btn" data-test="${esc(slug)}" data-sid="${esc(sid)}" title="Opens the course in a new tab as this student: a copy of their progress and their energy. Theirs isn't touched.">Test as student</button>`
   : `<button class="kz-btn" data-test="${esc(slug)}" title="Opens this course as a test student in a new tab, from the start. The student's own progress isn't touched.">Test as student</button>`;
 function wireTests(el) {
   el.querySelectorAll("[data-test]").forEach(b => b.onclick = async e => {
@@ -613,7 +613,7 @@ function courseView(c) {
     ${c.reasons?.length ? `<div class="kz-callout"><span>?</span><span><b>Why they may have stopped</b><br>${c.reasons.map(r => esc(r.t)).join("<br>")}</span></div>` : ""}
     <h4>Study time, last 30 days <span class="kz-muted">minutes</span></h4>${barChart(days, { h: 140 })}
     <h4>Sessions</h4>${sess}
-    ${c.slug ? `<div class="kz-acts">${testBtn(c.slug)}${testBtn(c.slug, c.studentId)}</div>` : ""}</div>`;
+    ${c.slug ? `<div class="kz-acts">${testBtn(c.slug, c.studentId)}</div>` : ""}</div>`; // one button: their map and energy (Marek, 2026-12-09)
 }
 const LV_WORD = { gold: "gold", done: "done", started: "started", opened: "opened", ready: "ready", planned: "not built", building: "building", failed: "failed", locked: "locked" };
 function wireStudent(el) {
@@ -658,6 +658,44 @@ function stopLive() { clearInterval(liveT); liveT = null; }
 const clock = v => new Date(v).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const whoName = w => w ? esc(w.name || w.email || "a student") : `<span class="kz-muted">someone in setup</span>`;
 let shownSlides = 0;
+// ---------- daily activity (Marek, 2026-12-09) ----------
+// One row per account, one column per day (Prague), coloured by time in the app that day: 20 minutes or more is a full day.
+// Time = the larger of study time saved in their progress and session time in the activity log (from 7 Dec 2026). The tip
+// says both, plus answers and levels finished. From pc-api admin users (users.js dailyOf), last 60 days.
+const FULL_MIN = 20;
+let actDays = +pref("actdays", v => [14, 30, 60].includes(+v), 30), actAll = false;
+function paintActivity(el) {
+  if (!users) { el.innerHTML = `<p class="${usersErr ? "kz-err" : "kz-muted"}" style="margin-top:20px">${esc(usersErr || "Loading…")}</p>`; return; }
+  const end = pragueDay(Date.now()), dayList = Array.from({ length: actDays }, (_, i) => addDays(end, i - actDays + 1));
+  const mins = d => d ? Math.max(d.study || 0, d.app || 0) / 60e3 : 0;
+  const rows = users.users.map(u => {
+    const ds = dayList.map(day => u.daily?.[day] || null), active = ds.filter(d => mins(d) >= 1 || d?.items || d?.levels).length;
+    return { u, ds, active, total: ds.reduce((a, d) => a + mins(d), 0) };
+  }).filter(r => actAll || r.active).sort((a, b) => b.active - a.active || b.total - a.total);
+  const hidden = users.users.length - rows.length;
+  const today = dayList.map(day => rows.filter(r => { const d = r.u.daily?.[day]; return mins(d) >= 1 || d?.items; }).length);
+  const cell = (d, day) => {
+    const m = mins(d), f = Math.min(1, m / FULL_MIN);
+    const tip = `${dayLabel(day)}: ${Math.round(m)} min${d ? ` · ${num(d.items)} answers · ${num(d.levels)} levels finished${d.app ? ` · ${Math.round(d.app / 60e3)} min in the app log` : ""}` : ""}`;
+    const bg = !m && !d?.items ? "" : ` style="--f:${Math.max(.12, f).toFixed(2)}"`;
+    return `<td class="d" title="${esc(tip)}"><span class="sq${!m && !d?.items ? "" : f >= 1 ? " on full" : " on"}"${bg}>${d?.levels ? d.levels : ""}</span></td>`;
+  };
+  const opt = n => `<button class="kz-chip" data-ad="${n}" aria-pressed="${actDays === n}">${n} days</button>`;
+  el.innerHTML = `<div class="kz-bar"><div><h2 style="margin:8px 0 2px">Daily activity</h2><span class="kz-muted">Darker = more time that day; full colour = ${FULL_MIN}+ minutes. A number = levels finished that day. Hover a square for the details.</span></div>
+    <button class="kz-btn" data-reload>Refresh</button></div>
+    <div class="kz-chips">${opt(14)}${opt(30)}${opt(60)}<button class="kz-chip" data-aall aria-pressed="${actAll}">Show inactive too${hidden && !actAll ? ` (${num(hidden)})` : ""}</button></div>
+    <div class="kz-card flush" style="margin-top:12px"><div class="kz-scroll"><table class="kz-act">
+      <tr><th class="nm">Student</th>${dayList.map(day => `<th title="${esc(dayLabel(day))}"><span>${Number(day.slice(8))}</span>${day.slice(8) === "01" || day === dayList[0] ? `<small>${esc(dayLabel(day).split(" ")[1] || "")}</small>` : ""}</th>`).join("")}<th class="kz-n">Days</th><th class="kz-n">Time</th></tr>
+      ${rows.map(r => `<tr class="u" data-u="${esc(r.u.id)}" tabindex="0"><td class="nm"><b>${esc(r.u.name || "–")}</b><span class="sub">${esc(r.u.email || "")}</span></td>${r.ds.map((d, i) => cell(d, dayList[i])).join("")}
+        <td class="kz-n">${num(r.active)}</td><td class="kz-n">${dur(r.total * 60e3)}</td></tr>`).join("")}
+      <tr class="tot"><td class="nm"><b>Active students</b></td>${today.map(n => `<td>${n || ""}</td>`).join("")}<td></td><td></td></tr>
+    </table></div>${rows.length ? "" : `<p class="kz-muted" style="padding:0 20px 16px">Nobody was active in these ${actDays} days.</p>`}</div>`;
+  el.querySelectorAll("[data-ad]").forEach(b => b.onclick = () => { actDays = +b.dataset.ad; keep("actdays", actDays); paintActivity(el); });
+  el.querySelector("[data-aall]").onclick = () => { actAll = !actAll; paintActivity(el); };
+  el.querySelector("[data-reload]").onclick = async () => { await loadUsers(); paint(); };
+  el.querySelectorAll("tr.u").forEach(tr => { tr.onclick = () => { tab = "users"; keep("tab", tab); openStudent(tr.dataset.u); }; });
+}
+
 function paintLive(el) {
   if (!liveT) liveT = setInterval(async () => { if (document.hidden || tab !== "live" || busy) return; await loadLive(); if (tab === "live") paint(); }, 10e3);
   if (!live || live.error) { el.innerHTML = `<p class="${live?.error ? "kz-err" : "kz-muted"}" style="margin-top:20px">${esc(live?.error || "Loading…")}</p>`; return; }
