@@ -631,10 +631,12 @@ function viewFiles() {
         <label class="ob-tile ob-tfile" id="drop"><span class="ob-tic">${fileIcon("pptx")}${fileIcon("pdf")}${fileIcon("doc")}</span><b id="dropTxt"></b><small>PowerPoint · PDF · Word</small><input type="file" id="pick" accept="${ACCEPT}" multiple hidden></label>
         <div class="ob-or" aria-hidden="true">${t("orWord")}</div>
         <button type="button" class="ob-tile ob-tcam" id="camBtn">${camIcon}<span><b>${t("filesSnap")}</b><small>${t("filesSnapSub")}</small></span><svg class="ob-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="ob-tile ob-tcam" id="topicBtn"><i class="cami tpi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="2.2"/></svg></i><span><b>${esc(t("topicNoGo"))}</b><small>${esc(t("topicTileSub"))}</small></span><svg class="ob-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      <button type="button" class="ob-notopic" id="topicBtn"><span>${esc(t("topicNo"))}</span><b>${esc(t("topicNoGo"))}</b></button>
       <div class="ob-topic" id="topicBox" hidden>
         <form id="topicF" class="ob-form">
+          <p class="ob-tlab" id="topicLvL">${esc(t("topicLvQ"))}</p>
+          <div class="ob-lv" id="topicLv" role="radiogroup" aria-labelledby="topicLvL">${["zs", "ss", "vs"].map(l => `<button type="button" role="radio" aria-checked="false" data-l="${l}">${esc(t("topicLv_" + l))}</button>`).join("")}</div>
           <label class="ob-tlab" for="topicQ">${esc(t("topicQ"))}</label>
           <input class="ob-in" id="topicQ" maxlength="160" autocomplete="off" placeholder="${esc(t("topicQPh"))}">
           <input class="ob-in" id="topicX" maxlength="300" autocomplete="off" placeholder="${esc(t("topicXPh"))}" aria-label="${esc(t("topicXPh"))}">
@@ -678,7 +680,7 @@ function viewFiles() {
     $("#deskBtn").hidden = !!(cur.files.length || uploading.size || shots.length || topicOpen); if ($("#trustBtn")) $("#trustBtn").hidden = $("#deskBtn").hidden;
     // "Nemám podklady" (2026-12-09): only before anything is uploaded; once the skripta is on the list it is a file like any other
     const hasTopic = cur.files.some(f => f.topic);
-    $("#topicBtn").hidden = !!(cur.files.length || uploading.size || shots.length || topicOpen);
+    $("#topicBtn").hidden = !!(cur.files.length || uploading.size || shots.length);
     if (topicOpen) { $("#src").hidden = true; $("#topicBox").hidden = false; $("#topicF").hidden = hasTopic || topicBusy; $("#topicBar").hidden = !topicBusy; }
     else $("#topicBox").hidden = true;
     $("#nextBtn").hidden = topicOpen && !hasTopic; // one main button at a time: the form's own until the skripta is written
@@ -765,6 +767,11 @@ function viewFiles() {
   const td = draft().files.find(f => f.topic); if (td?.outline) showOutline(td.outline, td.title);
   $("#topicBtn").onclick = () => { topicOpen = true; $("#err").hidden = true; refresh(); setTimeout(() => $("#topicQ")?.focus(), 50); };
   $("#topicBack").onclick = () => { topicOpen = false; refresh(); };
+  // primary, high school or university (Marek, 2026-12-09): the notes are written for that level
+  let level = draft().topicLevel || "";
+  const showLv = () => $$("#topicLv [data-l]").forEach(b => b.setAttribute("aria-checked", b.dataset.l === level));
+  showLv();
+  $("#topicLv").onclick = e => { const b = e.target.closest("[data-l]"); if (!b) return; level = b.dataset.l; sfx.flip(); showLv(); const x = draft(); x.topicLevel = level; saveDraft(x); };
   $("#topicF").onsubmit = async e => {
     e.preventDefault();
     const topic = $("#topicQ").value.trim(), focus = $("#topicX").value.trim();
@@ -775,8 +782,9 @@ function viewFiles() {
     const tick = setInterval(() => { k = Math.min(lines.length - 1, k + 1); if ($("#topicSay")) $("#topicSay").textContent = t(lines[k]); }, 9000);
     try {
       await reopen();
-      const r = await api("topic_course", { orderToken: draft().orderToken, topic, focus, lang: lang() });
+      const r = await api("topic_course", { orderToken: draft().orderToken, topic, focus, level, lang: lang() });
       const cur = draft(); cur.files = cur.files.filter(f => !f.topic);
+      if (level === "ss" && !cur.school) cur.school = "ss"; // the school step starts on it
       cur.files.push({ ...r.file, estimated: true, outline: r.chapters, title: r.title }); saveDraft(cur);
       showOutline(r.chapters, r.title);
     } catch (err) { say.hidden = true; fail($("#err"), err); }
@@ -1341,7 +1349,7 @@ function viewSave() {
   // Two steps on one screen, like Duolingo's profile screen (Marek, 2026-12-06: no scrolling in the onboarding): first only
   // the result and the ways in (Apple in the iPhone app, Google on the web, Continue with email); the form opens on its tap.
   view().innerHTML = frame("save", { say: d.tutor || "penny", title: t("saveTitle"), btn: t("saveEmail"), btnId: "svGo",
-    pre: isApp() ? A_BOX(true) : inAppBrowser() ? "" : G_BOX(true), skip: t("saveLater"),
+    pre: isApp() ? A_BOX(true) : inAppBrowser() ? "" : G_BOX(true),
     body: `<div class="sv-pick">${rows.map(([i, b, sm]) => `<div class="cal-plan sv-row">${i}<div class="t"><b>${esc(b)}</b><span>${esc(sm)}</span></div></div>`).join("")}
       <p class="ob-sub">${esc(t("saveSub"))}</p></div>
       <div id="svBox"><form id="f" class="ob-form" novalidate>
@@ -1359,7 +1367,9 @@ function viewSave() {
   // the form: Back returns to the choices; Apple's sign-up opens it too when it still needs the year or the tick
   const openForm = () => { if (formOpen()) return; root.classList.add("sv-form"); $("#stepBack").innerHTML = BACK; go.onclick = send; label(); window.pcHit?.("/app/save-email"); $("#aName").focus({ preventScroll: true }); };
   const closeForm = () => { root.classList.remove("sv-form"); $("#stepBack").innerHTML = CLOSE; $("#err").hidden = true; go.onclick = openForm; go.textContent = t("saveEmail"); };
-  $("#stepBack").onclick = () => formOpen() ? closeForm() : later(); $("#skipBtn").onclick = later;
+  // No "Later" (Marek, 2026-12-09: "make the account just before their first lesson, so we at least have the contact"; 9 of 21
+  // visitors in a week skipped it). The cross goes back a step instead of on to the course.
+  $("#stepBack").onclick = () => formOpen() ? closeForm() : (window.pcHit?.("/app/save-back"), history.length > 1 ? history.back() : nav("#/"));
   const show = c => { if (!formOpen() && $("#svBox #aName")) openForm(); const el = $("#err"); el.textContent = errText(c); el.hidden = false; sfx.wrong(); el.scrollIntoView({ block: "center" }); };
   const maxY = y - MIN_AGE, minY = y - 100, ok = v => v >= minY && v <= maxY;
   let year = ok(Math.round(+a.year)) ? Math.round(+a.year) : 0;
