@@ -495,7 +495,7 @@ const STAGE = {
   generated: { label: "Course generated", tone: "acc", hint: "lessons are out, nothing studied" },
   l1_started: { label: "Level 1 started", tone: "gold", hint: "answered or read something" },
   l1_done: { label: "Level 1 completed", tone: "good", hint: "played a level to its end" },
-  levels: { label: "2+ levels completed", tone: "good2", hint: "two or more levels in one course" },
+  levels: { label: "2+ levels completed", tone: "good2", hint: "two or more levels, all courses together" },
 };
 const stagePill = k => `<span class="kz-pill t-${STAGE[k]?.tone || "mute"}">${STAGE[k]?.label || esc(k)}</span>`;
 const dots = k => { const at = FLOW.indexOf(k); return `<span class="kz-dots t-${STAGE[k]?.tone || "mute"}" aria-hidden="true">${FLOW.map((_, i) => `<i${i <= at ? ' class="on"' : ""}></i>`).join("")}</span>`; };
@@ -503,10 +503,12 @@ const dots = k => { const at = FLOW.indexOf(k); return `<span class="kz-dots t-$
 // (users.js dailyOf: study time from progress, session time from the activity log, last 60 days).
 const activeDay = d => !!d && (Math.max(d.study || 0, d.app || 0) >= 60e3 || d.items > 0);
 const activeDays = u => Object.values(u.daily || {}).filter(activeDay).length;
+// Days visited, all time (users.js visitDays). A pc-api from before it: the active days.
+const visited = u => u.visitDays ?? activeDays(u);
 const UMET = [
   { k: "a1", label: "Active today", tone: "k2", hint: "in the app today", test: u => activeDay(u.daily?.[pragueDay(Date.now())]) },
   { k: "a7", label: "Active this week", tone: "k1", hint: "last 7 days", test: u => !!u.lastActive && Date.now() - Date.parse(u.lastActive) < 7 * 864e5 },
-  { k: "back", label: "Came back", tone: "k1", hint: "active on 2+ days", test: u => activeDays(u) >= 2 },
+  { k: "back", label: "Came back", tone: "k1", hint: "visited on 2+ days", test: u => visited(u) >= 2 },
   { k: "l1", label: "Finished level 1", tone: "k1", hint: "played it to the end", test: u => u.levels >= 1 || ["l1_done", "levels"].includes(u.stage) },
   { k: "stop", label: "Stopped early", tone: "kd", hint: "≤ level 1, away 2+ days", test: u => !!u.stopped },
   { k: "plan", label: "On a plan", tone: "k3", hint: "Plus or Max, paid or given", test: u => !!u.plan },
@@ -514,6 +516,7 @@ const UMET = [
 const ORDER_STATUS = { free_queued: "free lessons queued", building: "building", free_ready: "free lessons ready", paid_test: "paid, rest queued", ready: "full course ready", failed: "failed" };
 const SORTS = {
   name: u => (u.name || "").toLowerCase(), study: u => u.studyMs || 0, stage: u => Object.keys(STAGE).indexOf(u.stage), levels: u => u.levels, slides: u => u.slides,
+  days: visited, energy: u => !u.energy ? -1 : u.energy.unlimited ? 1e9 : u.energy.energy,
   cost: u => u.cost ?? -1, created_at: u => u.created_at || "", lastActive: u => u.lastActive || "",
 };
 
@@ -540,7 +543,7 @@ function paintUsers(el) {
     <p class="kz-foot" style="padding-top:12px">${U.costRecorded
       ? `API cost = what building their courses cost on Anthropic (lessons, quality pass, photo reads). ${costs.length ? `${usd(costSum)} recorded across ${num(costs.length)} accounts. ` : ""}Builds before cost recording started show –; a * means some of that account's builds weren't recorded.`
       : `API cost isn't recorded yet: it needs migration 017 and the new builder (each build then adds its dollars to its order, the same number as runs.jsonl). Until then every cost shows –, never a guess.`}
-      Levels = levels finished, all courses together. Studied = study time from their saved progress. Tap a row for the student view.</p></div>`;
+      Days = different days they visited Kvizoo, counting the day they joined; visits without studying are logged since 7 Dec. Energy = what they have right now, ∞ = no limit (a plan or a paid course). Levels = levels finished, all courses together. Studied = study time from their saved progress. Tap a row for the student view.</p></div>`;
   el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { stepFilter = stepFilter === b.dataset.step ? "all" : b.dataset.step; paintUsers(el); });
   el.querySelector("[data-reload]").onclick = async () => { await loadUsers(); paint(); };
   const q = el.querySelector("#uq");
@@ -549,6 +552,7 @@ function paintUsers(el) {
   runCounts(el);
 }
 
+const energyCell = e => !e ? "–" : e.unlimited ? `<span title="No limit: a plan or a paid course">∞</span>` : `${num(e.energy)}<span class="kz-muted"> / ${num(e.cap)}</span>`;
 function usersTable(box) {
   const q = query.trim().toLowerCase(), qd = q.replace(/\D/g, "");
   const list = users.users
@@ -558,15 +562,15 @@ function usersTable(box) {
   const th = (k, label, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button data-sort="${k}"${sort.k === k ? ` aria-sort="${sort.dir > 0 ? "ascending" : "descending"}"` : ""}>${label}</button></th>`;
   const row = u => {
     return `<tr class="u" data-u="${esc(u.id)}" tabindex="0" role="link" aria-label="Open ${esc(u.name || u.email || "account")}">
-      <td><b>${esc(u.name || "–")}</b>${u.plan ? ` <span class="kz-pill t-acc" style="padding:1px 8px">${planName(u.plan)}</span>` : ""}${u.stopped ? ` <span class="kz-pill t-bad" style="padding:1px 8px" title="at most level 1, away 2+ days">stopped</span>` : ""}<span class="sub">${esc(u.email || "no email")}</span></td>
-      <td class="nw">${esc(u.phone || "–")}</td>
-      <td class="st">${stagePill(u.stage)}${dots(u.stage)}</td>
+      <td><b>${esc(u.name || "–")}</b>${u.plan ? ` <span class="kz-pill t-acc" style="padding:1px 8px">${planName(u.plan)}</span>` : ""}${u.stopped ? ` <span class="kz-pill t-bad" style="padding:1px 8px" title="at most level 1, away 2+ days">stopped</span>` : ""}<span class="sub">${esc(u.email || "no email")}${u.phone ? `<br>${esc(u.phone)}` : ""}</span></td>
+      <td class="st">${u.stage === "levels" ? `<span class="kz-pill t-${STAGE.levels.tone}">${num(u.levels)} levels completed</span>` : stagePill(u.stage)}${dots(u.stage)}</td>
+      <td class="kz-n" data-l="Days">${num(visited(u))}</td><td class="kz-n nw" data-l="Energy">${energyCell(u.energy)}</td>
       <td class="kz-n" data-l="Levels">${num(u.levels)}</td><td class="kz-n" data-l="Studied" title="${num(u.sessions || 0)} sessions logged${u.lastScreen ? ` · last screen: ${esc(screenLabel(u.lastScreen.screen))}` : ""}">${u.studyMs ? dur(u.studyMs) : "–"}</td><td class="kz-n" data-l="Slides">${num(u.slides)}</td>
       <td class="kz-n" data-l="API cost" title="${u.cost == null ? "not recorded" : u.costPartial ? "some builds not recorded" : "recorded"}">${usd(u.cost)}${u.costPartial ? "*" : ""}</td>
       <td class="nw" data-l="Joined">${agoCell(u.created_at)}</td><td class="nw" data-l="Active">${agoCell(u.lastActive)}</td></tr>`;
   };
-  box.innerHTML = `<table class="kz-users"><thead><tr>${th("name", "Name and email")}<th>Phone</th>${th("stage", "Step")}${th("levels", "Levels", "kz-n")}${th("study", "Studied", "kz-n")}${th("slides", "Slides", "kz-n")}${th("cost", "API cost", "kz-n")}${th("created_at", "Joined")}${th("lastActive", "Last active")}</tr></thead>
-    <tbody>${list.length ? list.map(row).join("") : `<tr><td colspan="9" class="kz-muted">Nobody here${q ? " for that search" : ""}.</td></tr>`}</tbody></table>`;
+  box.innerHTML = `<table class="kz-users"><thead><tr>${th("name", "Name and email")}${th("stage", "Step")}${th("days", "Days", "kz-n")}${th("energy", "Energy", "kz-n")}${th("levels", "Levels", "kz-n")}${th("study", "Studied", "kz-n")}${th("slides", "Slides", "kz-n")}${th("cost", "API cost", "kz-n")}${th("created_at", "Joined")}${th("lastActive", "Last active")}</tr></thead>
+    <tbody>${list.length ? list.map(row).join("") : `<tr><td colspan="10" class="kz-muted">Nobody here${q ? " for that search" : ""}.</td></tr>`}</tbody></table>`;
   box.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { const k = b.dataset.sort; sort = { k, dir: sort.k === k ? -sort.dir : (k === "name" ? 1 : -1) }; usersTable(box); });
   box.querySelectorAll("tr.u").forEach(tr => {
     tr.onclick = () => openStudent(tr.dataset.u);
