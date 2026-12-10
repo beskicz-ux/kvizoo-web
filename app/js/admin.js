@@ -20,7 +20,8 @@ const root = document.getElementById("kz");
 let key = null, data = null, stats = null, users = null, usersErr = "", note = "", busy = false;
 const pref = (k, ok, dflt) => { try { const v = localStorage.getItem("pc.admin." + k); return v != null && ok(v) ? v : dflt; } catch { return dflt; } };
 const keep = (k, v) => { try { localStorage.setItem("pc.admin." + k, String(v)); } catch { /* fine */ } };
-let tab = pref("tab", v => ["stats", "live", "users", "activity", "orders"].includes(v), "stats");
+let tab = pref("tab", v => ["stats", "live", "users", "fleet", "activity", "orders"].includes(v), "stats");
+let fleet = null; // the Fleet tab (pc-api admin fleet), loaded when the tab opens
 let days = +pref("days", v => [1, 7, 30, 90].includes(+v), 30);
 // A period of whole days instead of "the last N": Yesterday, or two dates picked by hand. null = the last `days` days.
 let range = null, setup = null, live = null, liveT = null, view = null, viewData = null, viewErr = "";
@@ -64,6 +65,7 @@ function login(err = "") {
     await Promise.all([loadUsers(), loadSetup(), loadLive()]);
     if (tab === "orders") await loadOrders();
     if (tab === "live") await loadLive();
+    if (tab === "fleet") await loadFleet();
     paint();
   };
   countSlides();
@@ -82,13 +84,13 @@ async function loadOrders() { try { data = await call("overview"); } catch (e) {
 // ---------- frame: title and tabs ----------
 function paint() {
   const tabBtn = (id, label, n) => `<button data-tab="${id}" aria-pressed="${tab === id}">${label}${n != null ? `<span class="kz-cnt">${num(n)}</span>` : ""}</button>`;
-  root.innerHTML = `<div class="kz-top"><h1>Kvizoo <span>admin</span></h1><div class="kz-tabs" role="group" aria-label="Sections">${tabBtn("stats", "Stats")}${tabBtn("live", "Live", live ? live.activeNow : null)}${tabBtn("users", "Users", users?.users.length)}${tabBtn("activity", "Daily activity")}${tabBtn("orders", "Orders &amp; courses")}</div></div>
+  root.innerHTML = `<div class="kz-top"><h1>Kvizoo <span>admin</span></h1><div class="kz-tabs" role="group" aria-label="Sections">${tabBtn("stats", "Stats")}${tabBtn("live", "Live", live ? live.activeNow : null)}${tabBtn("users", "Users", users?.users.length)}${tabBtn("fleet", "Fleet")}${tabBtn("activity", "Daily activity")}${tabBtn("orders", "Orders &amp; courses")}</div></div>
   ${note ? `<div class="kz-note">${note}</div>` : ""}<div id="body"></div>`;
   note = "";
   root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => go(b.dataset.tab));
   const body = root.querySelector("#body");
   if (tab !== "live") stopLive();
-  if (tab === "stats") paintStats(body); else if (tab === "live") paintLive(body); else if (tab === "users") (view ? paintStudent(body) : paintUsers(body)); else if (tab === "activity") paintActivity(body); else paintOrders(body);
+  if (tab === "stats") paintStats(body); else if (tab === "live") paintLive(body); else if (tab === "users") (view ? paintStudent(body) : paintUsers(body)); else if (tab === "fleet") paintFleet(body); else if (tab === "activity") paintActivity(body); else paintOrders(body);
 }
 async function go(t) {
   if (busy) return;
@@ -97,6 +99,7 @@ async function go(t) {
   tab = t; keep("tab", t);
   if (t === "orders" && !data) { busy = true; root.querySelector("#body").innerHTML = `<p class="kz-muted">Loading…</p>`; await loadOrders(); busy = false; }
   if (t === "live") { busy = true; await loadLive(); busy = false; }
+  if (t === "fleet") { busy = true; root.querySelector("#body").innerHTML = `<p class="kz-muted">Loading…</p>`; await loadFleet(); busy = false; }
   paint();
 }
 // d: a number of days back (1 = today), or r: { from, to } whole days (Yesterday, or picked dates).
@@ -207,7 +210,8 @@ const PAGE_NAMES = {
   "/app/upload-tap": "Tapped \"Upload slides\"", "/app/upload-cancel": "Closed the picker with no file", "/app/topic-tap": "Tapped \"No materials\"",
   "/app/save": "Save screen (account)", "/app/save-gate": "Tapped a lesson as a guest (account wall)",
   "/app/save-email": "Save screen: opened the form", "/app/save-back": "Save screen: went back", "/app/save-later": "Save screen: Later (old)",
-  "/klara/": "Klára bio link (kvizoo.com/klara)", "/josie/": "Josie bio link (kvizoo.com/josie)", "/app/q": "Quiz start", "/app/q/1": "Quiz: question 1 (exam date)", "/app/q/2": "Quiz: question 2 (how much)",
+  "/klara/": "Klára bio link (kvizoo.com/klara)", "/bara/": "Bára bio link (kvizoo.com/bara)", "/josie/": "Josie bio link (kvizoo.com/josie)", "/maya/": "Maya bio link (kvizoo.com/maya)", "/vale/": "Vale bio link (kvizoo.com/vale)", "/ines/": "Inès bio link (kvizoo.com/ines)",
+  "/lena/": "Lena bio link (kvizoo.com/lena)", "/bia/": "Bia bio link (kvizoo.com/bia)", "/salma/": "Salma bio link (kvizoo.com/salma)", "/app/q": "Quiz start", "/app/q/1": "Quiz: question 1 (exam date)", "/app/q/2": "Quiz: question 2 (how much)",
   "/app/q/3": "Quiz: question 3 (how they study)", "/app/q/4": "Quiz: question 4 (time a day)", "/app/q/5": "Quiz: question 5 (what annoys them)",
   "/app/q/contact": "Quiz: contact step", "/app/q/contact-email": "Quiz: left an email", "/app/q/contact-phone": "Quiz: left a phone number",
   "/app/q/plan": "Quiz: the plan", "/app/q/upload-tap": "Quiz: tapped \"Upload slides\"", "/app/q/upload-cancel": "Quiz: closed the picker with no file",
@@ -827,6 +831,48 @@ function paintLive(el) {
   countUp(el.querySelector("#lsc"), L.slides, shownSlides);
   shownSlides = L.slides;
   el.querySelectorAll("[data-student]").forEach(b => b.onclick = () => openStudent(b.dataset.student));
+}
+// ---------- Fleet tab (2026-12-10, Marek: "see the automation, all the channels, all the comments, whether the video is ready,
+// whether it's posted, the follower count, how many came through each link") ----------
+// One card per story account: today's episode and where it is (written by the daily automation: pc-api admin fleet_report into
+// pc_fleet, migration 037), followers and their change over the last 14 days, the last reel's numbers, the A/B vote, the
+// latest comments, and its bio link's visitors in the period (kvizoo.com/<link>) with how many reached the setup and the
+// account screen. Accounts without a report yet show with their link only.
+const FLEET = [
+  ["klara", "medicka.klara", "🇨🇿", "Klára"], ["bara", "ekonomka.bara", "🇨🇿", "Bára"], ["josie", "", "🇺🇸", "Josie"], ["maya", "maya.prenursing", "🇺🇸", "Maya"],
+  ["vale", "vale.derecho", "🇲🇽", "Vale"], ["ines", "ines.pass", "🇫🇷", "Inès"], ["lena", "lena.bwl", "🇩🇪", "Lena"], ["bia", "bia.oab", "🇧🇷", "Bia"], ["salma", "salma.tegara", "🇪🇬", "Salma"],
+];
+const FLEET_STEP = { planned: ["Planned", "mute"], scripted: ["Script written", "info"], pictures: ["Pictures made", "info"], voiced: ["Voiced", "info"], rendered: ["Video ready", "acc"],
+  scheduled: ["Scheduled", "gold"], posted: ["Posted", "good"], failed: ["Failed", "bad"], skipped: ["Skipped", "mute"] };
+async function loadFleet() {
+  try { fleet = await call("fleet", periodBody()); }
+  catch (e) { fleet = { error: e.code === "no_action" ? "The Fleet tab needs the new pc-api (admin fleet) and migration 037, which aren't deployed yet." : `Fleet didn't load: ${e.code || e.message}` }; }
+}
+function paintFleet(el) {
+  if (!fleet || fleet.error) { el.innerHTML = `<p class="${fleet?.error ? "kz-err" : "kz-muted"}" style="margin-top:20px">${esc(fleet?.error || "Loading…")}</p>`; return; }
+  const today = pragueDay(Date.now()), rows = fleet.rows || [], link = Object.fromEntries((fleet.links || []).map(l => [l.link, l]));
+  const pill = st => { const [label, tone] = FLEET_STEP[st] || [st, "mute"]; return `<span class="kz-pill t-${tone}">${esc(label)}</span>`; };
+  const posted = rows.filter(r => r.day === today && r.status === "posted").length, failed = rows.filter(r => r.day === today && r.status === "failed").length;
+  const cards = FLEET.map(([lk, handle, flag, name]) => {
+    const mine = rows.filter(r => r.link === lk || (handle && r.account === handle)).sort((a, b) => b.day.localeCompare(a.day));
+    const now = mine.find(r => r.day === today), last = mine.find(r => r.status === "posted"), first = mine[mine.length - 1];
+    const acct = mine[0]?.account || handle, L = link[lk] || { visitors: 0, setup: 0, account: 0 };
+    const grow = mine[0]?.followers != null && first?.followers != null && mine.length > 1 ? mine[0].followers - first.followers : null;
+    const votes = last && (last.votes_a || last.votes_b) ? `<p><b>Vote:</b> A ${num(last.votes_a)} · B ${num(last.votes_b)}</p>` : "";
+    const com = (last?.latest_comments || []).slice(0, 5).map(c => `<li>${esc(c.text)}</li>`).join("");
+    const inner = `
+      <p>${now ? `${pill(now.status)} <span class="kz-muted">today${now.episode ? ` · day ${num(now.episode)}` : ""}</span>${now.note ? `<br><span class="kz-err">${esc(now.note)}</span>` : ""}` : `<span class="kz-muted">No report today</span>`}</p>
+      <div class="kz-now" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${mine[0]?.followers != null ? num(mine[0].followers) : "–"}</b>followers${grow != null ? ` (${grow >= 0 ? "+" : ""}${num(grow)} in ${mine.length} days)` : ""}</div>
+        <div><b>${num(L.visitors)}</b>opened kvizoo.com/${esc(lk)}</div><div><b>${num(L.setup)} · ${num(L.account)}</b>setup · account screen</div></div>
+      ${last ? `<p><b>Last reel</b> (${esc(dayLabel(last.day))}${last.episode ? `, day ${num(last.episode)}` : ""}): ${num(last.views)} views · ${num(last.likes)} likes · ${num(last.comments)} comments${last.reel_url ? ` · <a href="${esc(last.reel_url)}" target="_blank" rel="noopener">open</a>` : ""}</p>${votes}` : ""}
+      ${com ? `<ul class="kz-list">${com}</ul>` : ""}`;
+    return card(`${flag} ${esc(name)}${acct ? ` <span class="kz-muted">@${esc(acct)}</span>` : ""}`, inner, { aside: mine.length ? `last report ${esc(dayLabel(mine[0].day))}` : "not reporting yet" });
+  }).join("");
+  el.innerHTML = `
+  <div class="kz-now" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px"><div><b>${num(posted)}</b>posted today</div><div><b>${num(failed)}</b>failed today</div>
+    <div><b>${num((fleet.links || []).reduce((n, l) => n + l.visitors, 0))}</b>bio-link visitors</div></div>
+  <div class="kz-grid c2" style="align-items:start">${cards}</div>
+  ${card("How to read this", `<p class="kz-muted">Status, followers, reel numbers, votes and comments come from the daily automation (one report per account per day, kept 14 days here). Bio-link numbers are for the period picked on the Stats tab: visitors who opened the link, and of them how many reached the app's setup and the account screen the same day. Visit counts have no names and no cookies; trials and payments per link aren't tracked yet.</p>`)}`;
 }
 // Counts a number up to `to`, easing out; straight to it when the system asks for less motion.
 let countRaf = 0;

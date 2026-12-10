@@ -1,7 +1,7 @@
 // All student-facing text. Czech is the default; English is built in; 18 more languages load from lang/<code>.js when picked.
 // Czech strings don't assume the student's gender. Course content stays in the language of the uploaded slides.
 import { store } from "./util.js";
-import { usOn, US_TEXT } from "./us.js";
+import { COUNTRIES, countryOf } from "./countries.js";
 
 export const LANG_CODES = ["cs", "en", "es", "zh", "hi", "ar", "pt", "fr", "de", "ru", "ja", "bn", "id", "tr", "ko", "vi", "it", "pl", "uk", "sk"];
 const RTL = ["ar"];
@@ -10,8 +10,11 @@ const D = { cs: null, en: null };
 const guess = () => { try { if (typeof window === "undefined") return "cs"; const ls = navigator.languages?.length ? navigator.languages : [navigator.language || "cs"]; return ls.some(l => /^(cs|sk)\b/i.test(l)) ? "cs" : "en"; } catch (e) { return "cs"; } };
 export const lang = () => { const l = store.get("lang", null) || guess(); return LANG_CODES.includes(l) ? l : "cs"; };
 // The app language, sent with the order as a fallback only: the builder writes the course in the uploaded material's language, any language, and uses this just for slides without words (Marek, 2026-11-13: never asked; 2026-11-19: never translated).
-// A visitor from the US link, in English (us.js): US words, dates and calendar.
-export const isUS = () => lang() === "en" && usOn();
+// A visitor from a country link (countries.js: kvizoo.com/josie, /vale, /ines, ...) in that country's language: its words,
+// dates, phone format and calendar. country() is the code ("us", "mx", ...) or null; cText is that country's own words.
+export const country = () => countryOf(lang());
+export const isUS = () => country() === "us";
+const cText = k => { const c = country(); return c ? COUNTRIES[c].text[k] : undefined; };
 export const courseLang = () => (lang() === "en" ? "en" : "cs");
 export async function loadLang(l = lang()) {
   if (!D[l]) { try { D[l] = (await import(`./lang/${l}.js`)).default; } catch (e) { D[l] = {}; } }
@@ -30,11 +33,11 @@ export const dicts = D;
 // A text missing or blank in the student's language falls back to English (Czech keeps its own), then Czech, never a blank.
 export const t = (k, vars) => {
   const l = lang();
-  let s = (isUS() && US_TEXT[k]) || dict()[k] || (l === "cs" ? undefined : D.en[k]) || D.cs[k] || k;
+  let s = cText(k) || dict()[k] || (l === "cs" ? undefined : D.en[k]) || D.cs[k] || k;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, v) => vars[v] ?? m);
   return s;
 };
-export const errText = code => (isUS() && US_TEXT["err" + code]) || dict()["err" + code] || (lang() !== "cs" && D.en["err" + code]) || dict().errserver || D.cs.errserver;
+export const errText = code => cText("err" + code) || dict()["err" + code] || (lang() !== "cs" && D.en["err" + code]) || dict().errserver || D.cs.errserver;
 // Plurals by the language's own rules (Intl.PluralRules), # is the number.
 export function pl(key, n) {
   const forms = dict()["pl_" + key] || D.en["pl_" + key] || D.cs["pl_" + key] || { other: "#" };
@@ -55,8 +58,8 @@ export const studyTime = ms => { const m = Math.round(ms / 60000), h = Math.floo
 const parseD = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 // The weekday in full: Czech "ne 20. prosince" reads as "not 20 December".
 // English dates in day-month order ("Wednesday 16 December", "16 Dec"), as Marek writes them (2026-12-06).
-// A US visitor gets the US order ("Wednesday, December 16").
-const dloc = () => isUS() ? "en-US" : lang() === "en" ? "en-GB" : lang();
+// A country visitor gets that country's order (US: "Wednesday, December 16"; Mexico: es-MX).
+const dloc = () => { const c = country(); return c ? COUNTRIES[c].loc : lang() === "en" ? "en-GB" : lang(); };
 export const fmtDay = iso => { try { return parseD(iso).toLocaleDateString(dloc(), { weekday: "long", day: "numeric", month: "long" }); } catch (e) { return iso; } };
 export const fmtDateLong = iso => { try { return parseD(iso).toLocaleDateString(dloc(), { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } };
 // The short date for where the full one doesn't fit (Marek, 2026-12-06): "16 Dec", "16. pro", "3 Mar 2028"; the year only when

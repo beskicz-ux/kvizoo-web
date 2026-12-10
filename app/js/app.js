@@ -1,6 +1,6 @@
 // Router, welcome, onboarding (slides → date → tutor, then the account), wait page, login, unlock (store), terms and privacy.
 import { $, $$, view, esc, store, api, markBusy, today, addDays, ic, I, toast, confetti, sfx, fileIcon, camIcon, haptic } from "./util.js";
-import { isUS, t, lang, setLang, courseLang, errText, pages as pagesTxt, lessonCount, minutesLeft, inDays, inWeeks, fmtDay, dayFit, fmtShortMonth, days as daysTxt } from "./i18n.js";
+import { country, t, lang, setLang, courseLang, errText, pages as pagesTxt, lessonCount, minutesLeft, inDays, inWeeks, fmtDay, dayFit, fmtShortMonth, days as daysTxt } from "./i18n.js";
 import { ham } from "./art.js";
 import { isImage, isPhoto, imagesToPdfs } from "./images.js";
 import { openCamera, canCamera } from "./camera.js";
@@ -27,7 +27,8 @@ const session = () => store.get("session", null);
 // "How did you hear about Penny": its own screen after the tutor (Marek, 2026-11-15, like Duolingo's). Same list in pc-api's accountFields.
 const SOURCES = ["tiktok", "instagram", "youtube", "google", "friend", "other"];
 import { SCHOOLS, SCHOOL_MORE, SCHOOL_SLUGS } from "./schools.js";
-import { usArrived, usClasses, usTopic, US_LEVELS, US_SCHOOLS, US_MORE, US_SLUGS } from "./us.js";
+import { COUNTRIES, countryArrived, classesOf, topicFor, levelOf, slugsOf, ALL_SLUGS } from "./countries.js";
+const C = () => { const c = country(); return c ? COUNTRIES[c] : null; }; // the country start in force (countries.js), or null
 import { zooScene, zooPlay, zooStop } from "./zoo.js";
 // The start (Marek, 2026-12-02: "first let the user actually try out their first lesson"): the files, the tutor, and the
 // first lesson starts building at once. Three questions, the exam date and "where did you hear" fill the build, then the
@@ -545,7 +546,7 @@ const uploading = new Map();
 const tooMany = () => Object.assign(new Error("too_many_pages"), { code: "too_many_pages" });
 const fileKind = name => /\.pptx?$/i.test(name) ? "pptx" : /\.(docx?|rtf)$/i.test(name) ? "doc" : /\.(txt|md)$/i.test(name) ? "txt" : "pdf";
 function fileRows(d) {
-  const rows = d.files.map(f => `<div class="ob-file"><span class="ob-fk">${f.photos ? camIcon : fileIcon(fileKind(f.name))}</span><div class="t"><b>${esc(isUS() && f.topic && f.title ? f.title : f.name)}</b><span>${pagesTxt(f.pages)}${slidesOf(f.name, 1, f.photos) > 1 ? ` ×${slidesOf(f.name, 1, f.photos)}` : ""}${f.estimated ? ` (${t("filesEst")})` : ""}</span></div><button class="ob-x" data-rm="${esc(f.path)}" aria-label="${t("filesRemove")}">${ic.x}</button></div>`).join("");
+  const rows = d.files.map(f => `<div class="ob-file"><span class="ob-fk">${f.photos ? camIcon : fileIcon(fileKind(f.name))}</span><div class="t"><b>${esc(country() && f.topic && f.title ? f.title : f.name)}</b><span>${pagesTxt(f.pages)}${slidesOf(f.name, 1, f.photos) > 1 ? ` ×${slidesOf(f.name, 1, f.photos)}` : ""}${f.estimated ? ` (${t("filesEst")})` : ""}</span></div><button class="ob-x" data-rm="${esc(f.path)}" aria-label="${t("filesRemove")}">${ic.x}</button></div>`).join("");
   const up = [...uploading.values()].map(u => `<div class="ob-file busy"><span class="ob-fk">${u.photos ? camIcon : fileIcon(fileKind(u.name))}</span><div class="t"><b>${esc(u.name)}</b><div class="ob-bar"><i style="width:${u.pct}%"></i></div></div></div>`).join("");
   return rows + up;
 }
@@ -641,7 +642,7 @@ function viewFiles() {
         <button type="button" class="ob-tile ob-tcam" id="topicBtn"><i class="cami tpi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="2.2"/></svg></i><span><b>${esc(t("topicNoGo"))}</b><small>${esc(t("topicTileSub"))}</small></span><svg class="ob-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <div class="ob-topic" id="topicBox" hidden>
-        <div class="ob-lvs" id="tpLv" role="list">${(isUS() ? US_LEVELS : [["zs", "🎒"], ["ss", "🏫"], ["vs", "🎓"]]).map(([l, e]) => `<button type="button" class="ob-tile ob-tcam" data-l="${l}"><i class="cami tpi" aria-hidden="true">${e}</i><span><b>${esc(t("topicLv_" + l))}</b></span>${CHEV}</button>`).join("")}</div>
+        <div class="ob-lvs" id="tpLv" role="list">${(C()?.levels || [["zs", "🎒"], ["ss", "🏫"], ["vs", "🎓"]]).map(([l, e]) => `<button type="button" class="ob-tile ob-tcam" data-l="${l}"><i class="cami tpi" aria-hidden="true">${e}</i><span><b>${esc(t("topicLv_" + l))}</b></span>${CHEV}</button>`).join("")}</div>
         <div class="ob-subj" id="tpSubj"></div>
         <form id="topicF" class="ob-form">
           <input class="ob-in" id="topicQ" maxlength="160" autocomplete="off" placeholder="${esc(t("topicQPh"))}" aria-label="${esc(t("topicQ"))}">
@@ -792,7 +793,7 @@ function viewFiles() {
   $("#tpLv").onclick = e => {
     const b = e.target.closest("[data-l]"); if (!b) return;
     level = b.dataset.l; sfx.flip(); const x = draft(); x.topicLevel = level; saveDraft(x);
-    const names = subjectNames(lang()), list = isUS() ? usClasses(level) : SUBJECTS[level].map(id => [id, names[id], names[id]]);
+    const names = subjectNames(lang()), list = levelOf(level) ? classesOf(level) : SUBJECTS[level].map(id => [id, names[id], names[id]]);
     $("#tpSubj").innerHTML = list.map(([id, name, topic]) => `<button type="button" data-s="${esc(topic)}"><i aria-hidden="true">${subjectIcon(id)}</i>${esc(name)}</button>`).join("") + `<button type="button" class="other" data-s=""><i aria-hidden="true">${subjectIcon("other")}</i>${esc(t("topicOther"))}</button>`;
     topicStage = "subj"; refresh();
   };
@@ -810,11 +811,13 @@ function viewFiles() {
     const tick = setInterval(() => { k = Math.min(lines.length - 1, k + 1); if ($("#topicSay")) $("#topicSay").textContent = t(lines[k]); }, 9000);
     try {
       await reopen();
-      const us = US_LEVELS.find(x => x[0] === level); // the writer gets "US college" in the topic and the level it knows
-      const r = await api("topic_course", { orderToken: draft().orderToken, topic: us ? usTopic(topic, level) : topic, level: us ? us[2] : level, lang: lang() });
+      const lv = levelOf(level)?.l; // a country level: the writer gets "US college" (etc.) in the topic and the level it knows
+      const r = await api("topic_course", { orderToken: draft().orderToken, topic: lv ? topicFor(topic, level) : topic, level: lv ? lv[2] : level, lang: lang() });
       const cur = draft(); cur.files = cur.files.filter(f => !f.topic);
-      if ((level === "ss" || level === "us_hs") && !cur.school) cur.school = "ss"; // the school step starts on it
-      if (level === "us_cc" && !cur.school) cur.school = "us-cc";
+      const cc = levelOf(level)?.c;
+      if ((level === "ss" || (cc && level === cc.hsLevel)) && !cur.school) cur.school = "ss"; // the school step starts on it
+      if (cc && level === cc.ccLevel && !cur.school) cur.school = "us-cc";
+      if (cc && level === cc.gradLevel && !cur.school) cur.school = "br-formado";
       cur.files.push({ ...r.file, estimated: true, outline: r.chapters, title: r.title }); saveDraft(cur);
       showOutline(r.chapters, r.title);
     } catch (err) { say.hidden = true; fail($("#err"), err); }
@@ -870,8 +873,9 @@ export const minutesFor = (pages, n) => snapGoal(Math.max(10, Math.min(90, Math.
 const p2 = n => String(n).padStart(2, "0");
 const ymd = (y, m, d) => `${y}-${p2(m + 1)}-${p2(d)}`;
 const monthName = (y, m) => { try { return new Date(y, m, 1, 12).toLocaleDateString(lang(), { month: "long", year: "numeric" }); } catch { return `${m + 1}/${y}`; } };
-// Monday first (Sunday first for a US visitor); 1 Jan 2024 was a Monday.
-const weekdays = () => Array.from({ length: 7 }, (_, i) => { try { return new Date(2024, 0, (isUS() ? 0 : 1) + i, 12).toLocaleDateString(lang(), { weekday: "short" }).replace(".", ""); } catch { return ""; } });
+// Monday first; a country start has its own (Sunday in the US, Mexico and Brazil, Saturday in Egypt). 1 Jan 2024 was a Monday.
+const weekStart = () => C()?.week ?? 1;
+const weekdays = () => Array.from({ length: 7 }, (_, i) => { try { return new Date(2024, 0, weekStart() - (weekStart() > 1 ? 7 : 0) + i, 12).toLocaleDateString(lang(), { weekday: "short" }).replace(".", ""); } catch { return ""; } });
 export function calHtml() {
   return `<div class="mcal"><div class="cal-hd"><button type="button" class="cal-nav" id="calPrev" aria-label="${esc(t("calPrev"))}">${BACK}</button><b id="calMonth" aria-live="polite"></b><button type="button" class="cal-nav nx" id="calNext" aria-label="${esc(t("calNext"))}">${BACK}</button></div>
     <div class="cal-wd" aria-hidden="true">${weekdays().map(w => `<span>${esc(w)}</span>`).join("")}</div><div class="cal-grid" id="calGrid"></div></div>`;
@@ -899,7 +903,7 @@ export function bindCal(startIso, onPick) {
     const cur = ymd(y, m, 1).slice(0, 7);
     $("#calMonth").textContent = monthName(y, m);
     $("#calPrev").disabled = cur <= first; $("#calNext").disabled = cur >= last;
-    const lead = (new Date(y, m, 1, 12).getDay() + (isUS() ? 0 : 6)) % 7, len = new Date(y, m + 1, 0).getDate(), rows = Math.ceil((lead + len) / 7);
+    const lead = (new Date(y, m, 1, 12).getDay() + 7 - weekStart()) % 7, len = new Date(y, m + 1, 0).getDate(), rows = Math.ceil((lead + len) / 7);
     const move = was !== undefined && !!sel && was !== sel && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dayAt = (r, c) => { const d = r * 7 + c - lead + 1; return d >= 1 && d <= len ? ymd(y, m, d) : null; };
     // [first, last] column of row r tinted when the exam is on `end`; null when none is
@@ -1161,10 +1165,10 @@ function viewSource() {
 const schoolLogo = (id, short) => `<span class="sch-i" aria-hidden="true"><img src="img/schools/${id}.png" alt="" loading="lazy" data-l="${esc(short[0])}"></span>`;
 function viewSchool() {
   const d = draft();
-  const us = isUS(), more = us ? US_MORE : SCHOOL_MORE;
-  let pick = (us ? US_SLUGS : SCHOOL_SLUGS).includes(d.school) ? d.school : "";
-  const rows = [...(us ? US_SCHOOLS : SCHOOLS).map(([id, short, name]) => [id, short, name, us ? `<span class="sch-i" aria-hidden="true"><b>${esc(short[0])}</b></span>` : schoolLogo(id, short)]),
-    ...more.map(id => [id, t("school_" + id), "", `<span class="sch-i sch-g" aria-hidden="true">${{ ss: "🏫", "us-cc": "📚" }[id] || "🎓"}</span>`])];
+  const cc = C(), more = cc ? cc.more : SCHOOL_MORE; // a country start: its own schools, with a letter instead of a logo
+  let pick = (cc ? slugsOf(country()) : SCHOOL_SLUGS).includes(d.school) ? d.school : "";
+  const rows = [...(cc ? cc.schools : SCHOOLS).map(([id, short, name]) => [id, short, name, cc ? `<span class="sch-i" aria-hidden="true"><b>${esc(short[0])}</b></span>` : schoolLogo(id, short)]),
+    ...more.map(id => [id, t("school_" + id), "", `<span class="sch-i sch-g" aria-hidden="true">${{ ss: "🏫", "us-cc": "📚", "br-formado": "⚖️" }[id] || "🎓"}</span>`])];
   view().innerHTML = frame("school", { say: d.tutor, title: t("schoolQ"), btn: t("next"),
     body: `<label class="sh-search sch-q"><input id="schQ" type="search" placeholder="${esc(t("schoolSearch"))}" aria-label="${esc(t("schoolSearch"))}" autocomplete="off"></label>
       <div class="sch-list" id="sch" role="radiogroup" aria-labelledby="obTitle">${rows.map(([id, short, name, ic]) => `<button type="button" class="sch" role="radio" aria-checked="${pick === id}" data-s="${id}" data-f="${esc((id + " " + short + " " + name).toLowerCase())}">${ic}<span class="sch-t"><b>${esc(short)}</b>${name ? `<small>${esc(name)}</small>` : ""}</span></button>`).join("")}</div>` });
@@ -1303,7 +1307,7 @@ function accDetails(d) {
     body: `<form id="f" class="ob-form" novalidate>${who}
       <label class="ob-lbl" id="aYearLbl" for="aYear">${t("accYear")} <span>${t("accYearHint")}</span></label>
       <button type="button" class="ob-in ob-pick" id="aYear" aria-haspopup="dialog"><span id="aYearV"></span>${CHEV_DOWN}</button>
-      <label class="ob-lbl" for="aPhone">${t("accPhone")} <span>${t("accOptional")}</span></label><input class="ob-in" id="aPhone" type="tel" autocomplete="tel" maxlength="20" placeholder="${isUS() ? "+1 555 123 4567" : "+420 777 123 456"}" value="${esc(store.get("quiz", null)?.contact?.kind === "phone" ? store.get("quiz").contact.v : "")}">
+      <label class="ob-lbl" for="aPhone">${t("accPhone")} <span>${t("accOptional")}</span></label><input class="ob-in" id="aPhone" type="tel" autocomplete="tel" maxlength="20" placeholder="${C()?.phone || "+420 777 123 456"}" value="${esc(store.get("quiz", null)?.contact?.kind === "phone" ? store.get("quiz").contact.v : "")}">
       <label class="ob-check"><input type="checkbox" id="aPrivacy"><span>${t("accPrivacy").replace("%", `<a href="#/privacy" target="_blank" rel="noopener">${t("accPrivacyLink")}</a>`)}</span></label>
       <label class="ob-check"><input type="checkbox" id="aMkt"><span>${t("accMarketing")}</span></label>
       <p class="ob-err" id="err" hidden role="alert"></p>
@@ -1418,7 +1422,7 @@ function viewSave() {
   const label = () => { if (!formOpen()) return; const e = $("#aEmail").value.trim(); go.innerHTML = `<span class="sv-to">${esc(EMAIL_RE.test(e) ? t("saveTo", { email: e }) : t("saveGo"))}</span>`; };
   $("#aName").oninput = () => keepAcc({ name: $("#aName").value });
   $("#aEmail").oninput = () => { keepAcc({ email: $("#aEmail").value }); label(); };
-  const source = SOURCES.includes(d.source) ? d.source : "", school = [...SCHOOL_SLUGS, ...US_SLUGS].includes(d.school) ? d.school : undefined;
+  const source = SOURCES.includes(d.source) ? d.source : "", school = [...SCHOOL_SLUGS, ...ALL_SLUGS].includes(d.school) ? d.school : undefined;
   const saved = async (r, email, name) => {
     const invite = store.get("invite");
     if (invite) giftSaid(r.gift);
@@ -2269,7 +2273,7 @@ if (first) {
     courseInviteArrived(); // a classmate's course link (?k=): its page opens first
     if (store.get("invite") && session()) await Promise.race([useInvite(), new Promise(r => setTimeout(r, 4000))]);
     // A ?c=<name> link from a bio opens on the quiz's first question instead of the landing page (only for a new visitor).
-    usArrived(location.search); // kvizoo.com/josie: US school levels, classes and dates (us.js)
+    countryArrived(location.search); // kvizoo.com/josie, /maya, /vale, /ines, /lena, /bia, /salma: that country's school levels, classes and dates (countries.js)
     quizArrived(location.search); // a ?c=<name> link from a bio: the name goes with the contact at save
     render();
   });
