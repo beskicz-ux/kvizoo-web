@@ -207,7 +207,7 @@ const PAGE_NAMES = {
   "/app/upload-tap": "Tapped \"Upload slides\"", "/app/upload-cancel": "Closed the picker with no file", "/app/topic-tap": "Tapped \"No materials\"",
   "/app/save": "Save screen (account)", "/app/save-gate": "Tapped a lesson as a guest (account wall)",
   "/app/save-email": "Save screen: opened the form", "/app/save-back": "Save screen: went back", "/app/save-later": "Save screen: Later (old)",
-  "/klara/": "Klára bio link (kvizoo.com/klara)", "/app/q": "Quiz start", "/app/q/1": "Quiz: question 1 (exam date)", "/app/q/2": "Quiz: question 2 (how much)",
+  "/klara/": "Klára bio link (kvizoo.com/klara)", "/josie/": "Josie bio link (kvizoo.com/josie)", "/app/q": "Quiz start", "/app/q/1": "Quiz: question 1 (exam date)", "/app/q/2": "Quiz: question 2 (how much)",
   "/app/q/3": "Quiz: question 3 (how they study)", "/app/q/4": "Quiz: question 4 (time a day)", "/app/q/5": "Quiz: question 5 (what annoys them)",
   "/app/q/contact": "Quiz: contact step", "/app/q/contact-email": "Quiz: left an email", "/app/q/contact-phone": "Quiz: left a phone number",
   "/app/q/plan": "Quiz: the plan", "/app/q/upload-tap": "Quiz: tapped \"Upload slides\"", "/app/q/upload-cancel": "Quiz: closed the picker with no file",
