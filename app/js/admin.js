@@ -38,8 +38,11 @@ const usd = v => v == null ? "–" : "$" + (v < 10 ? v.toFixed(2) : num(Math.rou
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const dayLabel = d => DAY.format(new Date(d + "T12:00:00Z"));
 const pragueDay = v => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" }).format(new Date(v));
-const money = m => Object.entries(m || {}).filter(([, v]) => v).map(([c, v]) =>
-  new Intl.NumberFormat(c === "czk" ? "cs-CZ" : "en-US", { style: "currency", currency: c.toUpperCase(), maximumFractionDigits: c === "czk" ? 0 : 2 }).format(v)).join(" + ") || "0 Kč";
+// Analytics shows every amount in US dollars (Marek, 2026-12-18): Kč turns into $ at the fixed rate pro.js uses (CZK_PER_USD).
+const CZK_PER_USD = 23;
+const toUsd = m => Object.entries(m || {}).reduce((t, [c, v]) => t + (c === "czk" ? (+v || 0) / CZK_PER_USD : +v || 0), 0);
+const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = m => USD.format(toUsd(m));
 // "3 h ago", "yesterday", "5 days ago"; the exact time sits in the title.
 const ago = v => {
   if (!v) return "–";
@@ -243,7 +246,7 @@ function deltaPts(cur, prev) {
 // so a new period rolls the numbers instead of jumping; a repaint with the same value doesn't move.
 const shown = {};
 const FMT = { n: v => num(Math.round(v)), p: v => pct1(v) };
-const fmtOf = f => FMT[f] || (v => new Intl.NumberFormat(f === "czk" ? "cs-CZ" : "en-US", { style: "currency", currency: f.toUpperCase(), maximumFractionDigits: f === "czk" ? 0 : 2 }).format(v));
+const fmtOf = f => FMT[f] || (v => USD.format(f === "czk" ? v / CZK_PER_USD : v));
 const count = (k, v, f = "n") => `<span class="kz-cnum" data-k="${esc(k)}" data-v="${+v || 0}" data-f="${esc(f)}">${fmtOf(f)(+v || 0)}</span>`;
 function runCounts(el) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -376,7 +379,6 @@ function paintStats(el) {
   // Shopify-style KPI cards (2026-12-09 v2): number, change vs the period before, sparkline; each one picks the big chart.
   const convNow = fullVisits && T.visitors ? (T.signups || 0) / T.visitors * 100 : null;
   const convPrev = prevVisits && P.visitors ? (P.signups || 0) / P.visitors * 100 : null;
-  const cur1 = noPay ? null : Object.entries(pay.cur.money || {}).filter(([, v]) => v);
   const KPI = {
     visitors: { label: "Visitors", n: T.visitors, d: delta(T.visitors, prevVisits ? P.visitors : null), sub: `${num(T.views)} page views · ${num(T.visits)} from outside`, of: d => off(d) ? 0 : d.visitors, title: "Visitors per day", foot: "A visitor is one browser on one address on one day; the same person tomorrow counts again." },
     ...(quizUsed ? { leads: { label: "Contacts", n: T.leads, d: delta(T.leads, P.leads), sub: "emails and phones left in the quiz", of: d => d.leads || 0, title: "Contacts per day", foot: "A contact is saved once: the same email or number a second time doesn't count again." } } : {}),
@@ -384,7 +386,7 @@ function paintStats(el) {
     conv: { label: "Conversion rate", n: convNow, f: "p", d: deltaPts(convNow, convPrev), sub: "visitors who made an account", c: "var(--k2)", unit: "%", rate: true,
       of: d => off(d) || !d.visitors ? 0 : Math.round(d.signups / d.visitors * 1000) / 10, title: "Conversion rate per day", foot: "New accounts ÷ visitors, the same day. Days before visit counting show 0." },
     sales: noPay ? { label: "Revenue", v: "?", d: "", sub: esc(pay.error), c: "var(--k3)", of: d => d.sales, title: "Sales per day", foot: esc(pay.error) }
-      : { label: "Revenue", ...(cur1.length === 1 ? { n: cur1[0][1], f: cur1[0][0] } : { v: money(pay.cur.money) }), c: "var(--k3)", d: delta(pay.cur.n, pay.prev.n), sub: `${num(pay.cur.n)} payments · ${num(pay.cur.fresh)} new · before ${money(pay.prev.money)}`, of: d => d.sales, title: "Sales per day", foot: "Paid invoices in Stripe; refunds are not taken off." },
+      : { label: "Revenue", n: toUsd(pay.cur.money), f: "usd", c: "var(--k3)", d: delta(pay.cur.n, pay.prev.n), sub: `${num(pay.cur.n)} payments · ${num(pay.cur.fresh)} new · before ${money(pay.prev.money)}`, of: d => d.sales, title: "Sales per day", foot: "Paid invoices in Stripe; refunds are not taken off." },
   };
   if (!KPI[metric]) metric = "visitors";
   const M = KPI[metric];
