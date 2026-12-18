@@ -17,7 +17,7 @@ import { friendCodeFrom, withFriend, withoutFriend, cleanCode, GIFT_TEXT } from 
 import { inviteCodeFrom, withoutInvite } from "./invite.js";
 import { initNative } from "./native.js";
 import { quizArrived, setupBar, viewAsk, saveLead } from "./quiz.js";
-import { iapProducts, iapBuy, iapRestore, iapWhy } from "./iap.js";
+import { iapProducts, iapBuy, iapRestore, iapWhy } from "./iap.js"; // iapWhy: why the store is empty, for the console only
 import { formatsHtml, bindFormats, cleanFormats } from "./formats.js";
 import { afterTrust, trustSheet } from "./trust.js";
 
@@ -383,7 +383,7 @@ async function appleAuth(reuse = false) {
   if (reuse && appleTok && Date.now() - appleTok.at < 540e3) return appleTok;
   try {
     const r = await applePlugin().authorize();
-    return appleTok = { token: r.identityToken, givenName: (r.givenName || "").trim(), at: Date.now() };
+    return appleTok = { token: r.identityToken, code: r.authorizationCode, givenName: (r.givenName || "").trim(), at: Date.now() };
   } catch (e) {
     if (e?.code === "cancelled" || /cancel|1001/i.test(e?.message || "")) return null;
     throw Object.assign(new Error("bad_apple"), { code: "bad_apple" });
@@ -413,7 +413,7 @@ function viewLogin() {
     if ($("#err")) $("#err").hidden = true;
     try {
       const a = await appleAuth(); if (!a) return;
-      const r = await api("apple", { apple: a.token, orderToken: guestOrder() }); appleTok = null;
+      const r = await api("apple", { apple: a.token, authorizationCode: a.code, orderToken: guestOrder() }); appleTok = null;
       store.set("session", { token: r.session, slug: r.student.slug }); await useInvite(); signedIn(r, r.email);
     } catch (er) { fail($("#err"), er); }
   });
@@ -1488,7 +1488,7 @@ function viewSave() {
     if (!$("#aName").value.trim() && a.givenName) { $("#aName").value = a.givenName; keepAcc({ name: a.givenName }); }
     const name = $("#aName").value.trim();
     try {
-      const r = await api("apple", { apple: a.token, orderToken: d.orderToken, name, birthYear: year || undefined, privacy: $("#aPrivacy").checked, marketing: $("#aMkt").checked, source, school, invite: store.get("invite") || undefined });
+      const r = await api("apple", { apple: a.token, authorizationCode: a.code, orderToken: d.orderToken, name, birthYear: year || undefined, privacy: $("#aPrivacy").checked, marketing: $("#aMkt").checked, source, school, invite: store.get("invite") || undefined });
       appleTok = null;
       await saved(r, r.email, name);
     } catch (er) {
@@ -1631,7 +1631,7 @@ async function viewUnlock() {
     : pro ? `<div class="st-proon"><h3 class="st-pname">${proName}</h3><p>${esc(t("stCapMax", { date: renew }))}</p>${slidesLine}</div>`
     : freeFits ? `<div class="st-proon"><h3 class="st-pname">${esc(t("stFreeTitle", { n: freeLeft }))}</h3><p>${esc(t("stFreeSub", { need: Math.max(20, need) }))}</p></div>
       <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p st-buy" data-free>${esc(t("stFreeBtn"))}</button>`
-    : noStore ? `<div class="st-proon"><h3 class="st-pname">${esc(plans.map(p => L(p.name) || p.id).join(" · "))}</h3><p>${esc(t("iapNoStore"))}</p><p class="st-perday">${esc(iapWhy)}</p></div>
+    : noStore ? `<div class="st-proon"><h3 class="st-pname">${esc(plans.map(p => L(p.name) || p.id).join(" · "))}</h3><p>${esc(t("iapNoStore"))}</p></div>
       <p class="ob-err" id="err" hidden role="alert"></p><button class="btn-p st-buy" id="iapRetry">${esc(t("iapRetry"))}</button>${appleTerms()}`
     : `<div class="st-seg" role="tablist" aria-label="${esc(t("stTitle"))}">${plans.map(p => `<button type="button" role="tab" data-tier="${esc(p.id)}" aria-selected="${p.id === pick}">${esc(L(p.name) || p.id)}</button>`).join("")}</div>
       <fieldset class="st-opts" id="opts"><legend class="sr">${esc(t("stTitle"))}</legend>${opts()}</fieldset><div id="trial">${trialHtml()}</div>
@@ -1790,12 +1790,14 @@ function legalFrame(html) {
 }
 async function viewTerms() { legalFrame(await termsHtml()); }
 async function viewPrivacy() { legalFrame(await privacyHtml()); }
+// In the iPhone app, price, delivery and refunds follow the App Store (3.1.1/3.1.2): no web prices, no Stripe, no EU withdrawal wording.
+const inApp = n => isApp() && (n === 2 || n === 4);
 async function termsHtml() {
   const cfg = await storeConfig().catch(() => ({})), planOf = id => (cfg.plans || []).find(p => p.id === id);
   const both = p => !p ? "" : p.price?.month?.usd != null ? `${money(p, "czk")} (${money(p, "usd")})` : money(p, "czk"); // USD: TODO until the App Store's equivalents are known
   return (`<h1 class="ob-h">${t("termsTitle")}</h1><p class="ob-note">${t("termsVersion")}</p>
     <h2>${t("termsSeller")}</h2><p>${operatorHtml(cfg.operator || {})}</p>
-    ${[1, 2, 3, 4, 5, 6, 7].map(n => `<h2>${t("termsH" + n)}</h2><p>${t("termsP" + n, { pro: both(planOf("pro")), max: both(planOf("max")) })}</p>`).join("")}`);
+    ${[1, 2, 3, 4, 5, 6, 7].map(n => `<h2>${t("termsH" + n)}</h2><p>${t("termsP" + n + (inApp(n) ? "App" : ""), { pro: both(planOf("pro")), max: both(planOf("max")) })}</p>`).join("")}`);
 }
 async function privacyHtml() {
   const who = operatorHtml((await storeConfig().catch(() => ({}))).operator || {});

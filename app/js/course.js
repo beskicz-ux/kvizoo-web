@@ -550,6 +550,8 @@ async function shrinkImage(f) {
 async function logOut() {
   if (!confirm(t("setLogoutQ"))) return;
   await SYNC.push();
+  const tok = store.get("session")?.token;
+  if (tok) api("logout", { session: tok }).catch(() => {}); // the server ends it too; offline, the token still leaves this device
   ["session", "code", "readySeen", "email", "name", lsKey()].forEach(k => store.del(k)); TOKEN = null; resetCourse(); widgetClear();
   location.hash = "#/";
 }

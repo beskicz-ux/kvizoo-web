@@ -90,7 +90,9 @@ async function apiCall(action, body) {
 // Course text is written by an AI from uploaded slides and shares an origin with Anna's Penny, so it never becomes live HTML:
 // raw HTML is shown as text, and links only go to web, mail or in-app addresses.
 if (globalThis.marked) marked.use({
-  renderer: { html: ({ text }) => esc(text) },
+  // An image in course text would load from any host and tell it who opened the course (security audit 2026-12-18, M5):
+  // slides come through signed URLs, never through markdown, so an image shows as its alt text.
+  renderer: { html: ({ text }) => esc(text), image: ({ text }) => esc(text || "") },
   walkTokens(tok) { if ((tok.type === "link" || tok.type === "image") && !/^(https?:|mailto:|#)/i.test(String(tok.href || "").trim())) tok.href = "#"; },
 });
 export function md(text, inline = false) {
