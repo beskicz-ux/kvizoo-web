@@ -9,7 +9,7 @@ import { daysBetween } from "./forecast.js";
 import { viewVoice } from "./voice.js";
 import { widgetSync, widgetOnOpen, widgetClear } from "./widget.js";
 import { persona } from "./persona.js";
-import { slideRef } from "./slides.js";
+import { slideRef, isDoc } from "./slides.js";
 import { formatsHtml, bindFormats, cleanFormats, allOn } from "./formats.js";
 import { cardTest } from "./cardtest.js";
 import { asFormat } from "./asformat.js";
@@ -232,7 +232,7 @@ function armSlides(root, thumb = true) {
     const url = SL.get(el.dataset.ref)?.url;
     if (!url || !el.isConnected) return;
     if (!thumb) {
-      $(".pc-source", el).insertAdjacentHTML("beforeend", ` <button type="button" class="pc-slide-link">${t("slideShow")}</button>`);
+      $(".pc-source", el).insertAdjacentHTML("beforeend", ` <button type="button" class="pc-slide-link">${t(isDoc(el.dataset.file) ? "docShow" : "slideShow")}</button>`);
       $(".pc-slide-link", el).onclick = e => openSlide(el, e.currentTarget);
       return;
     }
@@ -240,7 +240,7 @@ function armSlides(root, thumb = true) {
     img.alt = ""; img.decoding = "async";
     img.onload = () => {
       if (!el.isConnected) return;
-      el.innerHTML = `<button type="button" class="pc-slide" aria-label="${esc(t("slideAlt", { n: page, file }))}"><span class="pc-slide-pic"><i>${esc(page)}</i></span><span class="pc-slide-t"><b>${t("slideSee")}</b><small>${esc(file)} · ${t("srcPage")} ${esc(page)}</small></span><span class="pc-slide-go">${EXPAND}</span></button>`;
+      el.innerHTML = `<button type="button" class="pc-slide" aria-label="${esc(t(isDoc(file) ? "docAlt" : "slideAlt", { n: page, file }))}"><span class="pc-slide-pic"><i>${esc(page)}</i></span><span class="pc-slide-t"><b>${t(isDoc(file) ? "docSee" : "slideSee")}</b><small>${esc(file)} · ${t("srcPage")} ${esc(page)}</small></span><span class="pc-slide-go">${EXPAND}</span></button>`;
       $(".pc-slide-pic", el).prepend(img);
       $(".pc-slide", el).onclick = e => openSlide(el, e.currentTarget);
       cheerSit();
@@ -253,11 +253,12 @@ let SLV = null;
 async function openSlide(src, opener) {
   closeSlide();
   const { ref, file, page, q } = src.dataset;
+  const doc = isDoc(file); // the skripta written for a typed subject, or a Word file: a page, not a slide
   const el = document.createElement("div");
-  el.className = "slv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", t("slideAlt", { n: page, file }));
-  el.innerHTML = `<div class="slv-top"><div class="slv-cap"><b>${esc(t("slideN", { n: page }))}</b><small>${esc(file)}</small></div><button type="button" class="slv-x" aria-label="${t("close")}">${CLOSE}</button></div>
-    <div class="slv-img"><img alt="${esc(t("slideAlt", { n: page, file }))}"></div>
-    <div class="slv-foot">${q ? `<p class="slv-q"><span>${t("slideQuote")}</span>„${esc(q)}“</p>` : ""}<p class="slv-hint">${t("slideZoom")}</p></div>`;
+  el.className = "slv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", t(doc ? "docAlt" : "slideAlt", { n: page, file }));
+  el.innerHTML = `<div class="slv-top"><div class="slv-cap"><b>${esc(t(doc ? "docN" : "slideN", { n: page }))}</b><small>${esc(file)}</small></div><button type="button" class="slv-x" aria-label="${t("close")}">${CLOSE}</button></div>
+    <div class="slv-img"><img alt="${esc(t(doc ? "docAlt" : "slideAlt", { n: page, file }))}"></div>
+    <div class="slv-foot">${q ? `<p class="slv-q"><span>${t(doc ? "docQuote" : "slideQuote")}</span>„${esc(q)}“</p>` : ""}<p class="slv-hint">${t("slideZoom")}</p></div>`;
   const box = $(".slv-img", el), img = $("img", el);
   const key = e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); closeSlide(); } }; // the answer bar underneath must not hear Enter
   const onPop = () => closeSlide(true);
@@ -376,6 +377,7 @@ export async function courseRoute(parts, nav, render) {
   if (isGuest() && !["lesson", "test", "gold", "review", "endless"].includes(sub)) setTimeout(() => { if (!document.querySelector(".session-top")) guestAsk(); }, 400);
   if (!sub) { viewMap(); return inviteAfter(); }
   if (sub === "notes") return viewNotes(arg);
+  if (sub === "materials") return viewMaterials();
   if (sub === "practice") return viewPractice();
   if (sub === "progress") return viewProfile();
   if (sub === "ready") { viewReady(); return sheetIn(ghost); }
@@ -432,7 +434,7 @@ function setTabs(slug, sub) {
   // the app's name above the menu; CSS shows it from 768px up, where the tab bar is a rail on the left (Marek, 2026-11-17)
   if (!$(".nav-brand", n)) $(".nav-in", n).insertAdjacentHTML("afterbegin", `<b class="nav-brand"></b>`);
   $(".nav-brand", n).textContent = t("brand");
-  const on = { "": "home", notes: "notes", practice: "review", progress: "progress", ready: "progress", exam: "progress", settings: "more", contact: "more" }[sub || ""];
+  const on = { "": "home", notes: "notes", practice: "review", progress: "progress", ready: "progress", exam: "progress", settings: "more", contact: "more", materials: "notes" }[sub || ""];
   $$("a", n).forEach(a => {
     const k = a.dataset.k;
     // More (like Duolingo's): settings, contact and log out live here, not on the progress page (Marek, 2026-11-12)
@@ -1279,7 +1281,8 @@ function viewNotes(arg) {
     const line = secs.length ? ` · <span class="nr">${t("notesRead", { x: nRead, y: secs.length })}</span>` : "";
     return `<section class="nch" id="nch${ui}" style="--chc:${col}"><div class="nch-h"><div><small>${t("chapter", { n: ui + 1 })}${line}</small><b>${esc(u.title)}</b></div><span class="nch-ic">${NOTES_ICON}</span></div>${rows || lockRows ? `<div class="sgrp nlist">${rows}${lockRows}</div>` : ""}${empty}</section>`;
   }).join("");
-  const banner = tabTop("c-blue tt-notes", esc(t("notesTitle")), esc(t("notesBanner")), all ? `<span class="nb-count">${t("notesRead", { x: read, y: all })}</span>` : "", tutorArt(curTutor()));
+  const mats = (C.meta.sourceFiles || []).length ? `<a class="nb-mat" href="#/s/${SLUG}/materials">${MAT_IC}<span>${esc(t("matLink"))}</span></a>` : "";
+  const banner = tabTop("c-blue tt-notes", esc(t("notesTitle")), esc(t("notesBanner")), (all ? `<span class="nb-count">${t("notesRead", { x: read, y: all })}</span>` : "") + mats, tutorArt(curTutor()));
   view().innerHTML = framed("notes", `${banner}<div class="pg notes-pg">${C.units.length ? chapters : `<p class="note-empty">${t("notesNone")}</p>`}</div>`);
   bindTopbar();
   $$("details.note").forEach(d => d.addEventListener("toggle", () => { if (d.open) armSlides(d, false); })); // its slide, once opened
@@ -1295,6 +1298,48 @@ function viewNotes(arg) {
   if (arg != null && $("#nch" + arg)) { const x = $("#nch" + arg); x.querySelector("details")?.setAttribute("open", ""); requestAnimationFrame(() => x.scrollIntoView({ block: "start" })); }
 }
 
+/* ---------- materials: the files the course was made from (Anna, 2026-12-11) ----------
+   "Clicking opens the slide it draws from; it would be good to have a designated place for these slides / notes." One page per
+   course: every source file, and under each the pages the questions and notes cite (the pictures the builder stored). A tap
+   opens the page big, like after a wrong answer. "Add materials" (more.js) puts new files on the course as new levels. */
+const MAT_IC = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 3v5h5M10 13h6M10 17h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const isTopicFile = name => /^Kvizoo (skripta|notes)\b/i.test(String(name || ""));
+function citedPages() { // file name (NFC) -> page -> a quote, for every page a built question or notes section points to
+  const by = new Map();
+  const add = src => {
+    if (!slideRef(src)) return;
+    const f = String(src.file).normalize("NFC"), m = by.get(f) || by.set(f, new Map()).get(f);
+    if (!m.has(src.page) || (!m.get(src.page) && src.quote)) m.set(src.page, src.quote || "");
+  };
+  for (const u of C.units) for (const l of u.lessons) { if (l.locked) continue; (l.items || []).forEach(it => add(it.source)); (l.reading || []).forEach(x => add(x.source)); }
+  return by;
+}
+function viewMaterials() {
+  const files = (C.meta.sourceFiles || []).map(n => String(n).normalize("NFC")), cited = citedPages();
+  const rows = files.map((name, i) => {
+    const ps = [...(cited.get(name) || new Map())].sort((a, b) => a[0] - b[0]), doc = isDoc(name), ai = isTopicFile(name);
+    const tiles = ps.map(([page, q]) => `<button type="button" class="mat-pg" data-ref="${slideRef({ file: name, page })}" data-file="${esc(name)}" data-page="${page}" data-q="${esc(q)}"><i>${page}</i></button>`).join("");
+    const sub = ai ? t("matAi") : ps.length ? t("matCited", { n: ps.length }) : t("matNone");
+    return `<details class="note mat"${i === 0 ? " open" : ""}><summary><span class="nn">${MAT_IC}</span><b>${esc(ai ? name.replace(/\.txt$/i, "") : name)}<small>${esc(sub)}</small></b>${CHEV}</summary>
+      ${ps.length ? `<p class="mat-h">${esc(t(doc ? "matPagesDoc" : "matPages"))}</p><div class="mat-grid">${tiles}</div>` : `<p class="note-empty">${esc(t("matLater"))}</p>`}</details>`;
+  }).join("");
+  view().innerHTML = `<div class="set mat-wrap"><header class="set-h"><a class="set-x" href="#/s/${SLUG}/notes" aria-label="${t("back")}">${BACKCH}</a><h1>${t("matTitle")}</h1><span></span></header>
+    <p class="mat-intro">${esc(t("matIntro"))}</p>
+    ${files.length ? `<div class="sgrp nlist">${rows}</div>` : `<p class="note-empty">${esc(t("matEmpty"))}</p>`}
+    ${C.meta.levels ? `<button type="button" class="btn-p mat-add" id="matAdd">${esc(t("moreAdd"))}</button><p class="mat-foot">${esc(t("moreSub"))}</p><div id="moreBox"></div>` : ""}</div>`;
+  const arm = d => { // the pictures load only when a file is opened
+    const tiles = $$(".mat-pg:not([data-armed])", d); if (!tiles.length) return;
+    tiles.forEach(b => b.dataset.armed = "1");
+    slideLinks(tiles.map(b => b.dataset.ref)).then(() => tiles.forEach(b => {
+      const url = SL.get(b.dataset.ref)?.url; if (!b.isConnected) return;
+      if (!url) { b.classList.add("nopic"); return; }
+      const img = new Image(); img.alt = ""; img.decoding = "async"; img.onload = () => b.prepend(img); img.src = url;
+    }));
+  };
+  $$("details.mat").forEach(d => { if (d.open) arm(d); d.addEventListener("toggle", () => d.open && arm(d)); });
+  $$(".mat-pg").forEach(b => b.onclick = () => { if (!b.classList.contains("nopic")) openSlide(b, b); });
+  if ($("#matAdd")) $("#matAdd").onclick = () => import("./more.js").then(m => m.addMaterials({ box: $("#moreBox"), btn: $("#matAdd"), token: TOKEN, onDone: () => { resetCourse(); dispatchEvent(new HashChangeEvent("hashchange")); } }));
+}
 
 /* ---------- session runner ---------- */
 const ROUND = 10;
@@ -2131,6 +2176,7 @@ function viewSettings() {
       <button class="srow" data-s="tutor"><span class="s-ic stut">${tutorArt(curTutor())}</span><b>${t("setTutor")}</b><span class="sv">${esc(tutorOf(curTutor()).name)}</span>${CHEV}</button>
       ${isApp() && !appRemindSupported() ? "" : row("remind", "bell", t("setRemind"), `<span id="remindV"></span>`)}
       <button class="srow" data-s="clook">${courseSq(SLUG, courseTitle(), "s-ic")}<b>${t("setCourseLook")}</b><span class="sv"></span>${CHEV}</button>
+      ${(C.meta.sourceFiles || []).length ? `<button class="srow" data-s="mat"><span class="s-ic">${MAT_IC}</span><b>${t("matTitle")}</b><span class="sv">${(C.meta.sourceFiles || []).length}</span>${CHEV}</button>` : ""}
       ${C.meta.voice ? row("voice", "voice", t("setVoice")) : ""}</div>
     <h2 class="grp">${t("grpApp")}</h2><div class="sgrp">
       ${row("lang", "lang", t("setLang"), esc(langName(lang())))}
@@ -2154,6 +2200,7 @@ function viewSettings() {
     tutor: tutorSheet, look: lookSheet, pay: paySheet, clook: courseLookSheet, formats: formatsSheet,
     remind: remindSheet,
     voice: () => ctx.nav(`#/s/${SLUG}/voice`),
+    mat: () => ctx.nav(`#/s/${SLUG}/materials`),
     lang: () => langSheet(l => { if (l === "cs" || l === "en") api("update_student", { session: TOKEN, lang: courseLang() }).catch(() => { }); viewSettings(); }),
     out: logOut,
   };

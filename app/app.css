@@ -215,6 +215,7 @@ body.plain .app{padding-bottom:0}
 .ob-in{width:100%; box-sizing:border-box; min-height:52px; border:1.5px solid var(--line); border-radius:14px; background:var(--surface); color:var(--text); font:500 17px var(--font); padding:0 14px; outline:none}
 .ob-in:focus{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent)}
 .ob-in.code{text-align:center; letter-spacing:.2em; text-transform:uppercase; font-weight:800; font-size:22px}
+.ob-ta{min-height:112px; padding:12px 14px; line-height:1.4; resize:none}
 .ob-form .ob-in + .ob-in{margin-top:10px}
 /* the 6-digit sign-in code (2026-12-02) and the "notes on your computer?" link under the upload */
 .ob-code{text-align:center; font:700 28px var(--font); letter-spacing:.4em; padding-left:.4em; font-variant-numeric:tabular-nums}
@@ -1209,6 +1210,30 @@ body .pc-rest.slim .rest-bar{height:5px; margin-top:6px}
 .note.nlk b{color:var(--muted)}
 .note.nlk .nn{background:var(--fill); color:var(--muted)}
 .nlk-go{flex:none; font:800 12px var(--font); font-style:normal; text-transform:uppercase; letter-spacing:.04em; color:var(--accent); padding:6px 10px; border-radius:10px; border:2px solid var(--edge)}
+/* materials (Anna, 2026-12-11): every source file, the pages the course cites as tiles; a tap opens the page big */
+.nb-mat{display:inline-flex; align-items:center; gap:6px; margin:12px 0 0 6px; padding:4px 12px 4px 8px; border-radius:99px; background:#ffffff33; color:inherit; font:800 13px var(--font); text-decoration:none}
+.nb-mat svg{width:16px; height:16px}
+.mat-wrap .sgrp.nlist{background:none; border:0; box-shadow:none}
+.mat-intro{color:var(--muted); font-size:15px; margin:14px 2px 12px}
+.note.mat{--chc:var(--accent)}
+.note.mat summary b small{display:block; margin-top:2px; font:600 13px var(--font); color:var(--muted)}
+.mat-h{margin:12px 16px 8px; font:800 12px var(--font); text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
+.mat-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:10px; padding:0 16px 16px}
+.mat-pg{position:relative; aspect-ratio:4/3; border-radius:12px; border:2px solid var(--edge); background:var(--fill); padding:0; overflow:hidden; cursor:pointer; color:var(--muted)}
+.mat-pg img{width:100%; height:100%; object-fit:cover; object-position:top; display:block; background:#fff}
+.mat-pg i{position:absolute; left:6px; bottom:6px; font:800 12px var(--font); font-style:normal; padding:2px 7px; border-radius:8px; background:var(--surface); color:var(--text)}
+.mat-pg:not(:has(img)) i{position:static; display:grid; place-items:center; height:100%; background:none}
+.mat-pg.nopic{cursor:default; opacity:.6}
+.mat-add{display:block; width:100%; margin-top:18px}
+.mat-foot{color:var(--muted); font-size:14px; text-align:center; margin:8px 4px 0}
+.more-say{margin:14px 2px 0; font-size:15px; text-align:center}
+.more-say.bad{color:var(--bad, #E5484D)}
+.more-list{margin:8px 0 0; padding-left:20px; font-size:14px; color:var(--muted)}
+.more-busy{display:flex; align-items:center; gap:12px; margin-top:14px; padding:14px 16px; border-radius:16px; border:2px solid var(--edge); background:var(--surface)}
+.more-busy p{margin:0; font-size:15px}
+.more-spin{flex:none; width:22px; height:22px; border-radius:50%; border:3px solid var(--edge); border-top-color:var(--accent); animation:more-spin .9s linear infinite}
+@keyframes more-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.more-spin{animation-duration:3s}}
 
 /* ---------- hover cards on the top bar (mouse only): subjects, readiness, countdown ---------- */
 /* Our own look: a chunky card on a lip like the rest of the app; readiness is the brain filling with pink, the countdown a tear-off

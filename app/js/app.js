@@ -646,7 +646,12 @@ function viewFiles() {
         <div class="ob-subj" id="tpSubj"></div>
         <form id="topicF" class="ob-form">
           <input class="ob-in" id="topicQ" maxlength="160" autocomplete="off" placeholder="${esc(t("topicQPh"))}" aria-label="${esc(t("topicQ"))}">
-          <button type="submit" class="btn-p" id="topicGo">${esc(t("topicGo"))}</button>
+          <button type="submit" class="btn-p" id="topicGo">${esc(t("next"))}</button>
+        </form>
+        <form id="topicFx" class="ob-form" hidden>
+          <textarea class="ob-in ob-ta" id="topicX" maxlength="300" rows="4" placeholder="${esc(t("topicFocusPh"))}" aria-label="${esc(t("topicFocusQ"))}"></textarea>
+          <button type="submit" class="btn-p" id="topicXGo">${esc(t("topicGo"))}</button>
+          <button type="button" class="btn-t sm" id="topicXSkip">${esc(t("topicFocusSkip"))}</button>
         </form>
         <button type="button" class="btn-t sm" id="topicBack">${esc(t("topicBack"))}</button>
         <div class="ob-tbar" id="topicBar" hidden aria-hidden="true"><i></i></div>
@@ -696,9 +701,9 @@ function viewFiles() {
     if (topicOpen) {
       const st = hasTopic ? "done" : topicBusy ? "busy" : topicStage;
       $("#src").hidden = true; $("#topicBox").hidden = false; $("#topicBar").hidden = st !== "busy";
-      $("#tpLv").hidden = st !== "lv"; $("#tpSubj").hidden = st !== "subj"; $("#topicF").hidden = st !== "type";
+      $("#tpLv").hidden = st !== "lv"; $("#tpSubj").hidden = st !== "subj"; $("#topicF").hidden = st !== "type"; $("#topicFx").hidden = st !== "focus";
       $("#topicBack").hidden = st === "busy" || st === "done"; $("#topicBack").textContent = t("back");
-      $("#obTitle").textContent = st === "lv" ? t("topicLvQ") : st === "subj" || st === "type" ? t("topicQ") : st === "busy" ? t("topicWait") : t("topicReady");
+      $("#obTitle").textContent = st === "lv" ? t("topicLvQ") : st === "subj" || st === "type" ? t("topicQ") : st === "focus" ? t("topicFocusQ") : st === "busy" ? t("topicWait") : t("topicReady");
     } else { $("#topicBox").hidden = true; $("#obTitle").innerHTML = ask ? esc(t("nhQ")) : t("filesTitle"); }
     $("#nextBtn").hidden = ask || (topicOpen && !hasTopic); // one main button at a time: the form's own until the skripta is written
     $$("[data-rm]").forEach(b => b.onclick = async () => {
@@ -784,7 +789,7 @@ function viewFiles() {
   const td = draft().files.find(f => f.topic); if (td?.outline) showOutline(td.outline, td.title);
   let level = draft().topicLevel || "";
   $("#topicBtn").onclick = () => { window.pcHit?.("/app/topic-tap"); topicOpen = true; topicStage = "lv"; $("#err").hidden = true; refresh(); };
-  $("#topicBack").onclick = () => { topicStage = { lv: "", subj: "lv", type: "subj" }[topicStage]; if (!topicStage) { topicOpen = false; notes = null; } $("#err").hidden = true; refresh(); };
+  $("#topicBack").onclick = () => { topicStage = { lv: "", subj: "lv", type: "subj", focus: topicTyped ? "type" : "subj" }[topicStage]; if (!topicStage) { topicOpen = false; notes = null; } $("#err").hidden = true; refresh(); };
   $("#notesHave").onclick = () => { window.pcHit?.("/app/notes-have"); notes = "have"; refresh(); };
   $("#notesNone").onclick = () => $("#topicBtn").click();
   // Back in the header from the upload choice (nothing uploaded yet) goes to the question, not to the step before.
@@ -801,10 +806,19 @@ function viewFiles() {
     const b = e.target.closest("[data-s]"); if (!b) return;
     sfx.flip();
     if (!b.dataset.s) { topicStage = "type"; refresh(); return setTimeout(() => $("#topicQ")?.focus(), 50); }
-    make(b.dataset.s);
+    askFocus(b.dataset.s, false);
   };
-  $("#topicF").onsubmit = e => { e.preventDefault(); const v = $("#topicQ").value.trim(); if (v.length < 3) return $("#topicQ").focus(); make(v); };
-  const make = async topic => {
+  $("#topicF").onsubmit = e => { e.preventDefault(); const v = $("#topicQ").value.trim(); if (v.length < 3) return $("#topicQ").focus(); askFocus(v, true); };
+  // What the class covers (Anna, 2026-12-11: "it only asked for the name; I'd like to describe what we cover in more detail than
+  // 'účetnictví'"). Optional, one screen after the subject; the writer plans the chapters around it (pc-api topic_course "focus").
+  let topicPick = "", topicTyped = false;
+  const askFocus = (topic, typed) => {
+    topicPick = topic; topicTyped = typed; topicStage = "focus"; refresh();
+    setTimeout(() => $("#topicX")?.focus(), 50);
+  };
+  $("#topicFx").onsubmit = e => { e.preventDefault(); window.pcHit?.($("#topicX").value.trim() ? "/app/topic-focus" : "/app/topic-focus-empty"); make(topicPick, $("#topicX").value.trim()); };
+  $("#topicXSkip").onclick = () => { window.pcHit?.("/app/topic-focus-skip"); make(topicPick, ""); };
+  const make = async (topic, focus = "") => {
     const say = $("#topicSay"), lines = ["topicWork1", "topicWork2", "topicWork3"];
     topicBusy = true; refresh(); $("#err").hidden = true;
     say.hidden = false; let k = 0; say.textContent = t(lines[0]);
@@ -812,7 +826,7 @@ function viewFiles() {
     try {
       await reopen();
       const lv = levelOf(level)?.l; // a country level: the writer gets "US college" (etc.) in the topic and the level it knows
-      const r = await api("topic_course", { orderToken: draft().orderToken, topic: lv ? topicFor(topic, level) : topic, level: lv ? lv[2] : level, lang: lang() });
+      const r = await api("topic_course", { orderToken: draft().orderToken, topic: lv ? topicFor(topic, level) : topic, focus, level: lv ? lv[2] : level, lang: lang() });
       const cur = draft(); cur.files = cur.files.filter(f => !f.topic);
       const cc = levelOf(level)?.c;
       if ((level === "ss" || (cc && level === cc.hsLevel)) && !cur.school) cur.school = "ss"; // the school step starts on it

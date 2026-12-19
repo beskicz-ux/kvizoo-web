@@ -11,3 +11,6 @@ export function slideKey(name) { // FNV-1a over code points, 8 hex digits
 // "<key>/<page>" for an item's or reading's source, or "" when it names no file and page.
 export const slideRef = s => s?.file && Number.isInteger(s.page) && s.page >= 1 && s.page <= 9999 ? `${slideKey(s.file)}/${s.page}` : "";
 export const SLIDE_REF = /^[0-9a-f]{8}\/[1-9]\d{0,3}$/; // pc-api checks the same shape
+// A text file rather than slides: Word, plain text, and the "Kvizoo skripta" the app writes for a typed subject. The viewer says
+// "page" there, never "slide" (Anna, 2026-12-11: "which slides? I didn't upload any").
+export const isDoc = name => /\.(txt|md|docx?|rtf|odt)$/i.test(String(name || "")) || /^Kvizoo (skripta|notes)\b/i.test(String(name || ""));
