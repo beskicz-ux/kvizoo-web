@@ -2190,7 +2190,7 @@ const proLine = p => !p.active ? t("proOff") : p.forever ? t("giftForever") : p.
 // The plan: slides used this month, a switch up or down, and cancel. Cancelling MAX offers PRO first (one tap, never in the way).
 async function proSheet(p) {
   const all = await plans(), of = id => all.find(x => x.id === id), name = of(p.plan)?.name?.["en"] || p.plan.toUpperCase();
-  const price = id => `${money(of(id), p.currency, p.interval)} / ${t(p.interval === "year" ? "stYearShort" : "stMonthShort")}`;
+  const price = id => { const i = p.interval === "week" && !of(id)?.price?.week ? "month" : p.interval; return `${money(of(id), p.currency, i)} / ${t(i === "year" ? "stYearShort" : i === "week" ? "stWeekShort" : "stMonthShort")}`; }; // Max has no week: a weekly Plus moves to Max monthly
   const pct = p.slides ? Math.min(100, Math.round(p.slidesUsed / p.slides * 100)) : 0;
   // A web plan changes on the web; an App Store plan only in Apple's own sheet (Apple ID > Subscriptions), never here or on the web.
   const apple = p.store === "apple";

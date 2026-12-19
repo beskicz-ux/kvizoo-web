@@ -14,10 +14,15 @@
     {
       "id": "pro",
       "slides": {
+        "week": 100,
         "month": 300,
         "year": 300
       },
       "price": {
+        "week": {
+          "czk": 99,
+          "usd": null
+        },
         "month": {
           "czk": 179,
           "usd": null

@@ -1598,7 +1598,9 @@ async function viewUnlock() {
   // A yearly price as a month's share (999 Kč → 83 Kč): StoreKit's number in its own currency in the app.
   const perMonth = p => { if (!apple) return money(p, cur, "year", 12); const x = appleOf(p, "year"); try { return x ? new Intl.NumberFormat(lang(), { style: "currency", currency: x.currency, maximumFractionDigits: x.currency === "CZK" ? 0 : 2 }).format(Math.round(x.price / 12 * (x.currency === "CZK" ? 1 : 100)) / (x.currency === "CZK" ? 1 : 100)) : ""; } catch { return ""; } };
   const hasYear = p => apple ? !!appleOf(p, "year") : !!p?.price?.year;
-  const amount = (p, i = pro?.interval || "month") => `${priceOf(p, i)} / ${t(i === "year" ? "stYearShort" : "stMonthShort")}`;
+  const amount = (p, i = pro?.interval || "month") => { if (i === "week" && !p?.price?.week) i = "month"; return `${priceOf(p, i)} / ${t(i === "year" ? "stYearShort" : i === "week" ? "stWeekShort" : "stMonthShort")}`; };
+  // Price test (pro.js PRICE_TEST): group B sees Yearly + Weekly instead of Yearly + Monthly, on the web only (no App Store product).
+  const weekOn = p => !apple && st.pro?.priceTest === "B" && !!p?.price?.week;
   const trialOk = !st.pro || st.pro.trialOk !== false; // Apple decides for itself in the app; the web gives it to an account that never had a plan
   const trialNow = () => pick === "pro" && per === "year" && trialOk && hasYear(planOf("pro"));
   // The free start: 100 slides once. A subject that fits in what's left opens with no plan at all.
@@ -1613,11 +1615,11 @@ async function viewUnlock() {
   const est = n => Math.max(10, Math.round(n / 10) * 10);
   const what = info?.units.length ? `<h2 class="st-h">${t("stWhat")}</h2>${info.pages ? `<p class="st-est">${esc(t("unlockEst", { items: est(info.pages * 3), exam: est(info.pages * .25) }))}</p>` : ""}<ul class="st-units${info.units.length > UNITS_SHOWN + 1 ? " cut" : ""}" id="units">${info.units.map(u => `<li style="--chc:var(--ch${u.ci % 6 + 1})"><i>${ic.lock}</i><span class="st-u"><b>${esc(u.title)}</b>${u.titles?.length ? `<span class="st-ul">${esc(u.titles.join(" · "))}</span>` : ""}</span><small>${esc(lessonCount(u.n))}</small></li>`).join("")}</ul>${info.units.length > UNITS_SHOWN + 1 ? `<button class="st-all" id="unitsAll" type="button">${esc(t("stAll", { n: info.units.length }))}</button>` : ""}` : "";
   // Yearly first and pre-picked, priced per month; Monthly under it. Little text: the price, and the slides it gives.
-  const opt = i => { const p = planOf(pick), year = i === "year";
+  const opt = i => { const p = planOf(pick), year = i === "year", week = i === "week";
     return `<label class="st-opt" data-per="${i}"><input type="radio" name="per" value="${i}"${i === per ? " checked" : ""}><i class="st-dot">${ic.check}</i>
-      <span class="st-o-t">${year ? `<em>${esc(t("stPopular"))}</em>` : ""}<b>${esc(t(year ? "stYearly" : "stMonthly"))}</b><small>${esc(year ? t("stYearSub", { price: priceOf(p, "year"), n: fmtN(p.slides?.year) }) : t("stMonthSub", { n: fmtN(p.slides?.month) }))}</small></span>
-      <span class="st-o-p"><b>${esc(year ? perMonth(p) : priceOf(p, "month"))}</b><small>${esc("/ " + t("stMonthShort"))}</small></span></label>`; };
-  const opts = () => `${(hasYear(planOf(pick)) ? ["year", "month"] : ["month"]).map(opt).join("")}`;
+      <span class="st-o-t">${year ? `<em>${esc(t("stPopular"))}</em>` : ""}<b>${esc(t(year ? "stYearly" : week ? "stWeekly" : "stMonthly"))}</b><small>${esc(year ? t("stYearSub", { price: priceOf(p, "year"), n: fmtN(p.slides?.year) }) : week ? t("stWeekSub", { n: fmtN(p.slides?.week) }) : t("stMonthSub", { n: fmtN(p.slides?.month) }))}</small></span>
+      <span class="st-o-p"><b>${esc(year ? perMonth(p) : priceOf(p, week ? "week" : "month"))}</b><small>${esc("/ " + t(week ? "stWeekShort" : "stMonthShort"))}</small></span></label>`; };
+  const opts = () => { const p = planOf(pick), other = weekOn(p) ? "week" : "month"; return `${(hasYear(p) ? ["year", other] : [other]).map(opt).join("")}`; };
   const trialHtml = () => trialNow() ? `<ol class="st-trial"><li><b>${esc(t("stTrialToday"))}</b><small>${esc(t("stTrialTodaySub"))}</small></li><li><b>${esc(t("stTrialEnd"))}</b><small>${esc(t("stTrialEndSub", { price: priceOf(planOf("pro"), "year") }))}</small></li></ol>` : "";
   const feats = () => { const p = planOf(pick); return p ? `<h2 class="st-h">${esc(t("stGet").replace("%", L(p.name) || ""))}</h2><ul class="st-feats">${L(p.features).map(x => `<li>${ic.check}<span>${esc(x)}</span></li>`).join("")}</ul>` : ""; };
   // Subscribed: this subject opens from the month's slides. PRO without room: MAX, priced, in one tap. MAX without room: the date.
@@ -1675,7 +1677,7 @@ async function viewUnlock() {
     $("#err").hidden = true; waiting(upBtn, true);
     try {
       if (apple) { if (!await appleBought(pro.interval === "year" ? "max_year" : "max", upBtn)) waiting(upBtn, false); return; }
-      const r = await api("checkout", { session: s.token, plan: "max", interval: pro.interval || "month", terms: true });
+      const r = await api("checkout", { session: s.token, plan: "max", interval: pro.interval === "year" ? "year" : "month", terms: true });
       if (r.url) { location.href = r.url; return; } // the card needs the student (3-D Secure): Stripe's invoice page
       resetCourse(); welcomeOr(s, () => { confetti(); sfx.done(); toast(t("planMaxOn")); }); nav("#/s/" + s.slug);
     } catch (e) { fail($("#err"), e); waiting(upBtn, false); }
@@ -1725,7 +1727,9 @@ async function viewUnlock() {
   const label = () => trialNow() ? t("stTrialBtn") : `${t(testMode && !apple ? "storeBuyTest" : "storeBuy")} · ${amount(planOf(pick), per)}`;
   const bindOpts = () => $$(".st-opt input").forEach(r => r.onchange = () => { per = r.value; $("#err").hidden = true; sync(); });
   const sync = () => {
-    if (!hasYear(planOf(pick))) per = "month";
+    const p = planOf(pick), other = weekOn(p) ? "week" : "month";
+    if (!hasYear(p)) per = other;
+    else if (per !== "year" && per !== other) per = other; // Plus weekly → Max: Max has no week
     buy.textContent = label(); $$(".st-opt").forEach(o => o.classList.toggle("on", o.dataset.per === per));
     $$(".st-seg button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tier === pick)));
     $("#trial").innerHTML = trialHtml(); $("#feats").innerHTML = feats();
