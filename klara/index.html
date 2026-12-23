@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The bio link of the Klára Instagram series (2026-11-26, Marek: "make the link kvizoo.com/klara"): the quiz start with the
-     campaign tag klara. Written by hand, not by a generator. -->
+     campaign tag klara. An iPhone goes to the App Store instead (Marek, 2026-12-23: test the app version more), like maya/. Written by hand, not by a generator. -->
 <title>Kolik minut denně ti stačí na zkoušku? · Kvizoo</title>
 <meta name="description" content="5 otázek, minuta. Penny ti řekne, kolik minut denně stačí, a udělá ti plán z tvých slidů.">
 <meta name="robots" content="noindex">
@@ -22,10 +22,13 @@
 <script src="/app/hit.js"></script><!-- counts this visit with the site it came from, before the forward to the app drops it -->
 <script>
 try { if (!localStorage.getItem("pc.lang")) localStorage.setItem("pc.lang", JSON.stringify("cs")); } catch (e) { /* storage blocked: the app guesses */ }
-location.replace("/app/?c=klara");
+var APP_STORE = "https://apps.apple.com/cz/app/id6841718275"; // Kvizoo in the Czech App Store
+if (/iPhone|iPad|iPod/.test(navigator.userAgent)) setTimeout(function () { location.replace(APP_STORE); }, 300); // let hit.js count the visit first
+else location.replace("/app/?c=klara");
 </script>
 </head>
 <body style="font-family:system-ui,sans-serif;background:#F5F5FA;color:#2D2A3E;text-align:center;padding:48px 16px">
-<a href="/app/?c=klara">Kvizoo</a>
+<p><a href="https://apps.apple.com/cz/app/id6841718275">Stáhnout Kvizoo pro iPhone</a></p>
+<p><a href="/app/?c=klara">Pokračovat v prohlížeči</a></p>
 </body>
 </html>
