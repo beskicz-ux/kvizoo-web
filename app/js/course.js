@@ -538,7 +538,9 @@ function viewContact() {
   go.onclick = async () => {
     const text = ta.value.trim(); if (text.length < 2 && !img) return ta.focus();
     go.disabled = true;
-    try { await api("feedback", { session: TOKEN, text, where: ask ? "lesson" : "contact", image: img || undefined }); toast(t("fbThanks")); ctx.nav(`#/s/${SLUG}`); }
+    const send = image => api("feedback", { session: TOKEN, text, where: ask ? "lesson" : "contact", image });
+    // A picture the server can't store must not lose the message (Monta, 2026-12-31): the words go again without it.
+    try { await send(img || undefined).catch(e => { if (!img || text.length < 2 || ["rate", "session"].includes(e.code)) throw e; return send(); }); toast(t("fbThanks")); ctx.nav(`#/s/${SLUG}`); }
     catch (e) { go.disabled = false; toast(errText(e.code)); }
   };
 }
