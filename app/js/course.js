@@ -1489,6 +1489,9 @@ function step(st) {
 }
 function dock(html) { return `<div class="dock" id="qdock"><div class="dock-in">${html}</div></div>`; }
 // A new idea arrives on the question it belongs to, like Duolingo's "new word": one line, the first time only.
+// A question that starts with its assignment ("Zadání: …", a blank line, the question; 2027-01-01): the assignment shows
+// smaller above it, so a calculation carries all its numbers and the question still stands out.
+const qHtml = q => { const i = String(q).indexOf("\n\n"); return i > 0 ? `<span class="q-ctx">${mdi(q.slice(0, i))}</span>${mdi(q.slice(i + 2))}` : mdi(q); };
 const tipHtml = (st, it) => st.fresh && it.teach ? `<div class="pc-tip"><span class="pc-new">${t("newTip")}</span><p>${mdi(it.teach)}</p></div>` : "";
 // An older course's reading section, shown after the answer it belongs to; that counts as reading it (the Notes tab ticks it).
 function takeNote(st, it) {
@@ -1618,7 +1621,7 @@ function cardTestOf(it) {
 function playCard(st, it) {
   const s = S.cards[it.id] || {};
   view().innerHTML = `${sessionTop(st)}<div class="flash"><div class="face" id="face"><div class="lbl"><span>${esc(LESSON[it._l]?.title || "")}</span><span>${s.reps ? t("cardRepeat") : t("cardNew")}</span></div>
-    ${tipHtml(st, it)}<div class="q">${mdi(it.front)}</div>
+    ${tipHtml(st, it)}<div class="q">${qHtml(it.front)}</div>
     <div class="a" id="ans" hidden><div class="md">${md(it.back)}</div>${it.explanation && it.explanation !== it.back ? `<div class="md pc-expl">${md(it.explanation)}</div>` : ""}${srcBlock(it)}</div>
     <div style="flex:1"></div></div></div>
     ${dock(`<div id="ctrl"><button class="btn blue block big" id="reveal">${t("showAns")}</button>${cardTestOf(it) && FMT.includes(cardTestOf(it).test.type) ? `<button class="btn-t tryme" id="tryMe">${t("tryMe")}</button>` : ""}</div>`)}`;
@@ -1654,7 +1657,7 @@ function playCard(st, it) {
 // A tap is the answer, like Duolingo's picture and word choices: no CHECK step for a one-tap question (Marek, 2026-12-03).
 // The CHECK button stays for answers that are built or typed (the word bank, typed gaps). Keys 1-6 answer too.
 function optionScreen(st, it, { label, q, opts, isRight, rightHtml }) {
-  view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${esc(label)}</div><div class="q">${mdi(q)}</div>${opts}</div>`;
+  view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${esc(label)}</div><div class="q">${qHtml(q)}</div>${opts}</div>`;
   const btns = $$(".opt");
   let done = false;
   const pick = b => {
@@ -1733,7 +1736,7 @@ function playFill(st, it) {
   const words = shuffle([...gaps.map(g => g[0]), ...fillWrong(it, extra)]);
   const parts = it.text.split("___");
   view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${t(k > 1 ? "fillQn" : "fillQ")}</div>
-    <div class="pc-fill bank">${parts.map((part, i) => `<span>${mdi(part)}</span>${i < k ? `<button class="gap" data-g="${i}" aria-label="${t("fillPh")}"></button>` : ""}`).join("")}</div>
+    <div class="pc-fill bank">${parts.map((part, i) => `<span>${qHtml(part)}</span>${i < k ? `<button class="gap" data-g="${i}" aria-label="${t("fillPh")}"></button>` : ""}`).join("")}</div>
     <div class="wbank">${words.map((w, i) => `<button class="wch" data-w="${i}"><span>${mdi(w)}</span></button>`).join("")}</div></div>
     ${dock(`<button class="btn block big off" id="qcheck">${t("check")}</button>`)}`;
   const put = Array(k).fill(null), gapsEl = $$(".pc-fill .gap"), chips = $$(".wbank .wch");
@@ -1770,7 +1773,7 @@ function playFillTyped(st, it) {
   const gaps = gapAnswers(it), k = gaps.length, parts = it.text.split("___");
   const max = Math.max(FILL_MAX, ...it.answers.map(a => a.length)); // never cut off a right answer the course itself gives
   view().innerHTML = `${sessionTop(st)}<div class="qcard">${tipHtml(st, it)}<div class="lbl">${t(k > 1 ? "fillQn" : "fillQ")}</div>
-    <form id="ff" class="pc-fill">${parts.map((part, i) => `<span>${mdi(part)}</span>${i < k ? `<input class="pc-gap" data-g="${i}" maxlength="${max}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i === k - 1 ? "done" : "next"}" placeholder="${t("fillPh")}" aria-label="${t("fillPh")}">` : ""}`).join("")}</form></div>
+    <form id="ff" class="pc-fill">${parts.map((part, i) => `<span>${qHtml(part)}</span>${i < k ? `<input class="pc-gap" data-g="${i}" maxlength="${max}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${i === k - 1 ? "done" : "next"}" placeholder="${t("fillPh")}" aria-label="${t("fillPh")}">` : ""}`).join("")}</form></div>
     ${dock(`<button class="btn block big off" id="qcheck">${t("check")}</button>`)}`;
   const ins = $$("#ff .pc-gap");
   const vals = () => ins.map(x => x.value.trim().slice(0, max));

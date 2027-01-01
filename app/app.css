@@ -2845,3 +2845,4 @@ body:has(.pl){background:radial-gradient(120% 55% at 50% 0%, #7a5cff 0%, transpa
 .exam.gold .c:after{left:16px; top:12px; --g-d:2.4s}
 @keyframes gSpark{0%,82%,100%{opacity:0; scale:.2; rotate:0deg}88%{opacity:1; scale:1; rotate:45deg}94%{opacity:0; scale:.35; rotate:90deg}}
 @media (prefers-reduced-motion:reduce){ .n.gold .c:after, .exam.gold .c:after{animation:none; opacity:0} }
+.q-ctx{display:block; font-family:var(--font); font-weight:500; font-size:16px; line-height:1.45; color:var(--muted); margin:0 0 10px; text-align:start}
