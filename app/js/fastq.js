@@ -1,5 +1,5 @@
 // Fast learning mode (fast.js), the parts without a screen, tested in tests/fast.test.mjs: any stored question turned into
-// one tap (A-D, or A/B), and what was said turned into one of those letters.
+// one tap (A S D F, or A/S), and what was said turned into one of those letters.
 import { asFormat } from "./asformat.js";
 
 const clean = s => String(s ?? "").trim();
@@ -27,7 +27,7 @@ export function toChoice(it, { cardTest = () => null, wrongFor = () => [], pick 
   if (it.type === "tf") return { id: it.id, src: it, kind: "tf", q: it.statement, options: [yes, no], correct: it.answer ? 0 : 1 };
   const test = it.type === "flashcard" ? cardTest(it)?.test : null;
   const mc = test?.type === "mc" ? test : it.type === "mc" || it.type === "match" ? asFormat(it, ["mc"], { pick }) : null;
-  if (mc?.type === "mc") { // at most four answers, so it is always A to D
+  if (mc?.type === "mc") { // at most four answers, so it is always A, S, D or F
     const c = made(mc.question, mc.options[mc.correct], mix(mc.options.filter((_, i) => i !== mc.correct)));
     if (c) return c;
   }
@@ -50,9 +50,9 @@ const bare = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u030
 // What a Czech recogniser writes for a lone letter, the numbers, and the spelling names for a noisy room.
 const WORDS = [
   "a aa ah acko adam prvni jedna jednicka 1",
-  "b be bee bi becko bozena druha druhe druhy dva dve dvojka 2",
-  "c ce cee se ze cecko cyril treti tri trojka 3",
-  "d de dee te decko david ctvrta ctvrte ctvrty ctyri ctyrka 4",
+  "s es ess esko se druha druhe druhy dva dve dvojka 2",
+  "d de dee te decko david treti tri trojka 3",
+  "f ef eff efko ctvrta ctvrte ctvrty ctyri ctyrka 4",
 ].map(l => new Set(l.split(" ")));
 const YES = new Set("ano jo pravda pravdiva true vim umim".split(" ")), NO = new Set("ne nepravda nepravdiva lez false nevim neumim".split(" "));
 const FILLER = new Set("za je to moznost odpoved pismeno pismenko spravne asi myslim rikam volim beru dam tak takze ehm hmm no".split(" "));
@@ -60,7 +60,7 @@ const NEXT = new Set("dal dalsi dale pokracuj pokracovat next".split(" "));
 const ofWord = (w, n, yesNo) => { const i = WORDS.slice(0, n).findIndex(s => s.has(w)); return i >= 0 ? i : yesNo ? (YES.has(w) ? 0 : NO.has(w) ? 1 : -1) : -1; };
 
 // said: the recogniser's guesses, best first. → the option's index, "next", or null when it isn't clear. Words that point to two
-// different answers count as nothing ("á nebo bé" is thinking aloud). whole: the sentence is finished, so the answer's own
+// different answers count as nothing ("á nebo es" is thinking aloud). whole: the sentence is finished, so the answer's own
 // words count too.
 export function spoken(said, options, { yesNo = false, whole = true } = {}) {
   for (const text of [].concat(said)) {

@@ -1,11 +1,12 @@
 // Fast learning (Marek, 2027-01-01, "only for Anna"): the whole course as one long run. No map between levels, one tap per
-// question (A-D or A/B), five seconds with the right answer, then the next question by itself. Optional: answering only by voice.
+// question (A S D F, the keys under the left hand), then the next one by itself: at once after a right answer, after three
+// seconds with the explanation after a wrong one. Optional: answering only by voice.
 // Loaded by course.js for her account alone (fastOn); everything about the course comes in through d, so what is answered here is
 // saved exactly like in a normal lesson. Czech only, on purpose: nobody else sees it.
 import { $, $$, view, esc, store, shuffle, md, mdi, sfx, ic, haptic } from "./util.js";
 import { toChoice, spoken } from "./fastq.js";
 
-const SHOW_MS = 5000, RETRIES = 2, L = "ABCD";
+const WRONG_MS = 3000, RIGHT_MS = 300, RETRIES = 2, L = "ASDF";
 const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>`;
 const PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`;
 const plain = s => String(s ?? "").replace(/[*_`$\\]/g, "");
@@ -14,7 +15,7 @@ let stopLast = null;
 export function startFast(d) {
   stopLast?.();
   const run = { on: true, stage: null, q: null, state: "", flash: "" };
-  let tick = null, poll = null, soon = null, left = 0, held = false, at = Date.now(), asked = 0, settle = null, wake = null, ear = null;
+  let tick = null, poll = null, soon = null, left = 0, held = false, flew = false, at = Date.now(), asked = 0, settle = null, wake = null, ear = null;
   let voice = store.get("fastVoice", false) && canHear();
 
   const stop = () => {
@@ -111,7 +112,7 @@ export function startFast(d) {
   function ask() {
     if (!run.on) return;
     const st = run.stage, it = st.queue[0], q = run.q = toChoice(it, { ...d.choice, pick: Math.floor(Math.random() * 12) });
-    run.state = "ask"; clearTimeout(settle); asked = at = Date.now();
+    run.state = "ask"; clearTimeout(settle); asked = at = Date.now(); const quick = flew; flew = false;
     const long = q.options.some(o => o.length > 60), said = q.kind === "tf" ? "Pravda, nebo ne?" : q.kind === "self" ? "Víš to?" : "";
     view().innerHTML = `${top(st)}<div class="qcard fast-q">${run.flash ? `<div class="ft-done" role="status">${ic.check}<span>${esc(run.flash)}</span></div>` : ""}${said ? `<div class="lbl">${said}</div>` : ""}<div class="q">${d.qHtml(q.q)}</div>
       <div class="opts${long ? " long" : ""}">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${L[i]}</span><span>${mdi(o)}</span></button>`).join("")}</div></div>
@@ -120,15 +121,16 @@ export function startFast(d) {
     view().classList.toggle("fast-voice", voice);
     window.scrollTo({ top: 0, behavior: "instant" });
     bindTop();
-    $$(".opt").forEach(b => b.onclick = () => { if (!voice) answer(+b.dataset.i); });
+    // right after a right answer the next question lands under the same finger: the second tap of a double tap is not an answer
+    $$(".opt").forEach(b => b.onclick = () => { if (!voice && !(quick && Date.now() - asked < 150)) answer(+b.dataset.i); });
     window.onkeydown = e => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || voice) return;
-      const k = e.key.toLowerCase(), i = Math.max("abcd".indexOf(k), "1234".indexOf(k));
+      const k = e.key.toLowerCase(), i = Math.max("asdf".indexOf(k), "1234".indexOf(k));
       if (k.length === 1 && i >= 0 && i < q.options.length) { e.preventDefault(); answer(i); }
     };
     ear?.fresh();
   }
-  const hint = q => q.kind === "tf" ? "Řekni pravda, nebo nepravda" : q.kind === "self" ? "Řekni vím, nebo nevím" : `Řekni ${["á", "bé", "cé", "dé"].slice(0, q.options.length).join(", ").replace(/, ([^,]+)$/, " nebo $1")}`;
+  const hint = q => q.kind === "tf" ? "Řekni pravda, nebo nepravda" : q.kind === "self" ? "Řekni vím, nebo nevím" : `Řekni ${["á", "es", "dé", "ef"].slice(0, q.options.length).join(", ").replace(/, ([^,]+)$/, " nebo $1")}`;
 
   function answer(i) {
     if (!run.on || run.state !== "ask") return;
@@ -142,6 +144,10 @@ export function startFast(d) {
     if (!ok && n < RETRIES) { st.retried.set(it.id, n + 1); st.queue.splice(Math.min(st.queue.length, 5), 0, it); st.total++; } // comes back a few questions later
     ok ? sfx.right() : sfx.wrong();
     const why = q.kind === "self" ? q.answer : it.explanation, more = q.kind === "self" && it.explanation && it.explanation !== it.back ? it.explanation : "";
+    clearInterval(tick);
+    if (ok && q.kind !== "self") { // right: a green flash and on (a card she only said she knew still shows its answer)
+      flew = true; held = false; window.onkeydown = null; run.show = left = RIGHT_MS; ear?.fresh(); return clock();
+    }
     $(".fast-ear")?.remove();
     const fb = document.createElement("div");
     fb.className = "feedback fast-fb " + (ok ? "good" : "badf");
@@ -150,23 +156,24 @@ export function startFast(d) {
       <div class="row"><button class="ft-hold" id="hold" aria-label="Zastavit čas" aria-pressed="false">${PAUSE}</button><button class="btn big ${ok ? "ok" : "bad"} ft-next" id="next"><i></i><span>Další</span></button></div></div>`;
     view().appendChild(fb);
     $(".opt.right, .opt.picked")?.scrollIntoView({ block: "nearest" });
-    left = SHOW_MS; held = false;
+    run.show = left = WRONG_MS; held = false;
     const hold = v => { held = v; $("#hold").setAttribute("aria-pressed", v); fb.classList.toggle("held", v); };
     $("#hold").onclick = () => hold(!held);
     const text = $(".fb-x", fb); if (text) text.onclick = () => hold(true); // reading on: a tap on the text stops the clock
     $("#next").onclick = next;
     window.onkeydown = null;
     setTimeout(() => { if (run.state === "shown") window.onkeydown = e => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); next(); } }; }, 60);
-    clearInterval(tick);
+    clock(); ear?.fresh();
+  }
+  function clock() {
     let t0 = performance.now();
     tick = setInterval(() => {
       const now = performance.now(), gone = now - t0; t0 = now;
       if (held || document.hidden) return;
       left -= Math.min(gone, 500);
-      $(".ft-next i")?.style.setProperty("transform", `scaleX(${Math.max(0, left / SHOW_MS)})`);
+      $(".ft-next i")?.style.setProperty("transform", `scaleX(${Math.max(0, left / run.show)})`);
       if (left <= 0) next();
     }, 50);
-    ear?.fresh();
   }
   function next() {
     if (!run.on || run.state !== "shown") return;
