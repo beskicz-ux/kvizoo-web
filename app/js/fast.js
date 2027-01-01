@@ -4,30 +4,30 @@
 // Loaded by course.js for her account alone (fastOn); everything about the course comes in through d, so what is answered here is
 // saved exactly like in a normal lesson. Czech only, on purpose: nobody else sees it.
 import { $, $$, view, esc, store, shuffle, md, mdi, sfx, ic, haptic } from "./util.js";
-import { toChoice, spoken } from "./fastq.js";
+import { toChoice } from "./fastq.js";
+import { words, match, limitOf, distance } from "./ear.js";
 
-const WRONG_MS = 3000, RIGHT_MS = 300, RETRIES = 2, L = "ASDF";
+const WRONG_MS = 3000, RIGHT_MS = 300, RETRIES = 2, L = "ASDF", SAY = ["á", "es", "dé", "ef"], TRIES = 3;
 const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>`;
 const PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`;
-const plain = s => String(s ?? "").replace(/[*_`$\\]/g, "");
 
 let stopLast = null;
 export function startFast(d) {
   stopLast?.();
   const run = { on: true, stage: null, q: null, state: "", flash: "" };
-  let tick = null, poll = null, soon = null, left = 0, held = false, flew = false, at = Date.now(), asked = 0, settle = null, wake = null, ear = null;
+  let tick = null, poll = null, soon = null, left = 0, held = false, flew = false, at = Date.now(), asked = 0, settle = null, wake = null, ear = null, from = 0;
   let voice = store.get("fastVoice", false) && canHear();
 
   const stop = () => {
     if (!run.on) return;
     run.on = false; stopLast = null;
     clearInterval(tick); clearInterval(poll); clearTimeout(soon); clearTimeout(settle);
-    ear?.stop(); ear = null; wake?.release?.().catch(() => { }); window.onkeydown = null;
+    hush(); window.onkeydown = null;
     removeEventListener("hashchange", stop); document.removeEventListener("visibilitychange", seen);
     view().classList.remove("fast-voice"); $(".ft-note")?.remove();
     d.leave();
   };
-  const seen = () => { at = Date.now(); if (document.hidden) ear?.stop(); else if (voice && run.on) { ear?.start(); awake(); } };
+  const seen = () => { at = Date.now(); if (document.hidden) hush(); else if (voice && run.on) listen(); };
   stopLast = stop;
   addEventListener("hashchange", stop);
   document.addEventListener("visibilitychange", seen);
@@ -71,7 +71,7 @@ export function startFast(d) {
   function advance() {
     const st = run.stage;
     if (st.queue.length && !(st.review && st.ready)) return ask();
-    if (!st.review) { d.finish(st); sfx.done(); haptic("done"); }
+    if (!st.review) { d.finish(st); ring("done"); }
     begin(st);
   }
   // While the next levels are being written, look for them every few seconds and take them into the course without a reload.
@@ -111,12 +111,13 @@ export function startFast(d) {
   }
   function ask() {
     if (!run.on) return;
+    if (voice && !taught()) return teach();
     const st = run.stage, it = st.queue[0], q = run.q = toChoice(it, { ...d.choice, pick: Math.floor(Math.random() * 12) });
     run.state = "ask"; clearTimeout(settle); asked = at = Date.now(); const quick = flew; flew = false;
     const long = q.options.some(o => o.length > 60), said = q.kind === "tf" ? "Pravda, nebo ne?" : q.kind === "self" ? "Víš to?" : "";
     view().innerHTML = `${top(st)}<div class="qcard fast-q">${run.flash ? `<div class="ft-done" role="status">${ic.check}<span>${esc(run.flash)}</span></div>` : ""}${said ? `<div class="lbl">${said}</div>` : ""}<div class="q">${d.qHtml(q.q)}</div>
       <div class="opts${long ? " long" : ""}">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${L[i]}</span><span>${mdi(o)}</span></button>`).join("")}</div></div>
-      ${voice ? `<div class="dock fast-ear"><div class="dock-in"><i class="ear">${MIC}</i><p id="heard" aria-live="polite">${hint(q)}</p></div></div>` : ""}`;
+      ${voice ? earDock(q) : ""}`;
     run.flash = "";
     view().classList.toggle("fast-voice", voice);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -128,9 +129,10 @@ export function startFast(d) {
       const k = e.key.toLowerCase(), i = Math.max("asdf".indexOf(k), "1234".indexOf(k));
       if (k.length === 1 && i >= 0 && i < q.options.length) { e.preventDefault(); answer(i); }
     };
-    ear?.fresh();
+    if (voice) bindEar();
+    from = ear?.now() || 0;
   }
-  const hint = q => q.kind === "tf" ? "Řekni pravda, nebo nepravda" : q.kind === "self" ? "Řekni vím, nebo nevím" : `Řekni ${["á", "es", "dé", "ef"].slice(0, q.options.length).join(", ").replace(/, ([^,]+)$/, " nebo $1")}`;
+  const hint = q => `Řekni ${SAY.slice(0, q.options.length).join(", ").replace(/, ([^,]+)$/, " nebo $1")}`;
 
   function answer(i) {
     if (!run.on || run.state !== "ask") return;
@@ -142,11 +144,11 @@ export function startFast(d) {
     st.queue.shift();
     const n = st.retried.get(it.id) || 0;
     if (!ok && n < RETRIES) { st.retried.set(it.id, n + 1); st.queue.splice(Math.min(st.queue.length, 5), 0, it); st.total++; } // comes back a few questions later
-    ok ? sfx.right() : sfx.wrong();
+    ring(ok ? "right" : "wrong");
     const why = q.kind === "self" ? q.answer : it.explanation, more = q.kind === "self" && it.explanation && it.explanation !== it.back ? it.explanation : "";
     clearInterval(tick);
     if (ok && q.kind !== "self") { // right: a green flash and on (a card she only said she knew still shows its answer)
-      flew = true; held = false; window.onkeydown = null; run.show = left = RIGHT_MS; ear?.fresh(); return clock();
+      flew = true; held = false; window.onkeydown = null; run.show = left = RIGHT_MS; return clock();
     }
     $(".fast-ear")?.remove();
     const fb = document.createElement("div");
@@ -163,7 +165,7 @@ export function startFast(d) {
     $("#next").onclick = next;
     window.onkeydown = null;
     setTimeout(() => { if (run.state === "shown") window.onkeydown = e => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); next(); } }; }, 60);
-    clock(); ear?.fresh();
+    clock();
   }
   function clock() {
     let t0 = performance.now();
@@ -181,39 +183,70 @@ export function startFast(d) {
     advance();
   }
 
-  /* ---------- by voice ---------- */
+  /* ---------- by voice: the letters, learnt once from her own voice (ear.js) ---------- */
+  const ring = k => voice ? haptic(k) : (sfx[k](), k === "done" && haptic(k)); // no tones while the microphone is open: it would hear them
+  const taught = () => { const t = store.get("fastEar", null); return t?.v === 1 && t.words?.length === L.length ? t.words : null; };
   async function awake() { try { wake = await navigator.wakeLock?.request("screen"); } catch (e) { /* not supported */ } }
-  function say(msg) { const h = $("#heard"); if (h) h.textContent = msg; }
-  function heard(said, whole) {
-    if (!run.on) return;
-    const q = run.q, r = spoken(said, q.options.map(plain), { yesNo: q.kind !== "mc", whole });
-    clearTimeout(settle);
-    if (run.state === "shown") { if (r === "next") whole ? next() : settle = setTimeout(next, 350); return; }
-    if (run.state !== "ask" || Date.now() - asked < 250) return;
-    say(`Slyším: ${said[0].trim()}`);
-    if (typeof r !== "number") { if (whole) settle = setTimeout(() => { if (run.state === "ask") say(hint(q)); }, 1800); return; }
-    // half a sentence may still grow ("bé" into "během"), so it has to stand for a moment
-    whole ? answer(r) : settle = setTimeout(() => answer(r), 450);
+  function hush() { ear?.stop(); ear = null; wake?.release?.().catch(() => { }); wake = null; }
+  function say(msg, bad) { const h = $("#heard"); if (h) { h.textContent = msg; h.classList.toggle("no", !!bad); } }
+  const earDock = q => `<div class="dock fast-ear"><div class="dock-in"><i class="ear">${MIC}</i><p id="heard" aria-live="polite">${hint(q)}</p><button class="ft-again" id="again">Naučit znovu</button></div></div>`;
+  const bindEar = () => { $("#again").onclick = () => { store.set("fastEar", null); teach(); }; };
+  function heard(w) {
+    if (!run.on || w.start + 60 < from) return; // it began before this question was there
+    if (run.state === "teach") return learn(w);
+    if (run.state !== "ask" || w.ms < 90) return;
+    const q = run.q, words = taught(); clearTimeout(settle);
+    if (w.ms > 1000) return say("Řekni jen písmeno.", true);
+    const m = match(w.rows, words, limitOf(words));
+    if (m.sure && m.i < q.options.length) return answer(m.i);
+    say(m.sure ? `${L[m.i]} tu není. ${hint(q)}` : "Nerozumím. Řekni to ještě jednou.", true);
+    settle = setTimeout(() => { if (run.state === "ask") say(hint(q)); }, 2500);
   }
-  function listen(tapped) {
-    ear = listener({ on: heard, fail: why => {
-      voice = false; ear?.stop(); ear = null; store.set("fastVoice", false);
-      if (run.state === "ask") ask(); else paintMic();
-      note(why === "denied" && !tapped ? "Klepni na mikrofon a hlas se zapne." : why === "denied" ? "Povol mikrofon v nastavení prohlížeče a zkus to znovu." : "Hlas teď nefunguje. Odpovídej klepnutím.");
+  // The first time: each letter three times, in turn. Kept on this device only, as sound features, never as a recording.
+  let lesson = null;
+  function teach() {
+    clearTimeout(settle); lesson = { words: L.split("").map(() => []), n: 0, no: 0 }; run.state = "teach"; window.onkeydown = null;
+    view().innerHTML = `${top(run.stage)}<div class="qcard fast-q ft-teach"><div class="lbl">Nauč mě svůj hlas</div><div class="q">Řekni nahlas</div>
+      <div class="ft-letter" aria-live="polite"><b></b><span></span></div><div class="ft-dots" aria-hidden="true">${"<i></i>".repeat(L.length * TRIES)}</div>
+      <p class="ft-say" id="heard" role="status"></p></div><div class="dock fast-ear"><div class="dock-in"><i class="ear">${MIC}</i><p>Stačí to jednou. Nic se neposílá, zůstane to jen v tomhle zařízení.</p></div></div>`;
+    view().classList.add("fast-voice"); window.scrollTo({ top: 0, behavior: "instant" }); bindTop(); prompt();
+  }
+  function prompt() {
+    const i = lesson.n % L.length; $(".ft-letter b").textContent = L[i]; $(".ft-letter span").textContent = `„${SAY[i]}“`;
+    $$(".ft-dots i").forEach((d, k) => { d.className = k < lesson.n ? "on" : k === lesson.n ? "now" : ""; });
+    from = ear?.now() || 0;
+  }
+  function learn(w) {
+    const i = lesson.n % L.length, own = lesson.words[i], rest = lesson.words.filter((_, k) => k !== i).flat(), far = ws => Math.min(...ws.map(x => distance(w.rows, x)));
+    if (w.ms < 120 || w.ms > 1000) return say(w.ms > 1000 ? "Řekni jen to jedno písmeno." : "Řekni to trochu víc nahlas.", true);
+    if (own.length && far(rest) < far(own) && lesson.no++ < 2) return say("Ještě jednou, prosím.", true); // closer to another letter than to its own
+    own.push(w.rows.map(r => r.map(v => Math.round(v * 20) / 20))); lesson.n++; lesson.no = 0; say(""); haptic("select");
+    if (lesson.n < L.length * TRIES) return prompt();
+    store.set("fastEar", { v: 1, words: lesson.words }); run.state = ""; ask();
+  }
+  function listen() {
+    hush();
+    const me = ear = microphone({ on: heard, level: v => $(".fast-ear .ear")?.style.setProperty("--lv", v.toFixed(2)), fail: why => {
+      if (me !== ear) return;
+      if (why === "asleep") return note("Klepni kamkoli a začnu poslouchat.");
+      voice = false; hush(); store.set("fastVoice", false);
+      if (run.state === "ask" || run.state === "teach") ask(); else paintMic();
+      note(why === "denied" ? "Povol mikrofon v nastavení prohlížeče a zkus to znovu." : "Mikrofon teď nefunguje. Odpovídej klepnutím.");
     } });
-    ear.start(); awake();
+    from = 0; awake();
   }
   const paintMic = () => { const m = $("#mic"); if (m) { m.classList.toggle("on", voice); m.setAttribute("aria-pressed", voice); } };
   function note(msg) { $(".ft-note")?.remove(); const n = document.createElement("div"); n.className = "ft-note"; n.setAttribute("role", "status"); n.textContent = msg; document.body.appendChild(n); setTimeout(() => n.remove(), 4200); }
   function toggleVoice() {
     if (!voice && !canHear()) return note("Hlas tady nejde. Otevři Kvizoo v Chromu nebo v Safari.");
     voice = !voice; store.set("fastVoice", voice);
-    if (voice) listen(true); else { ear?.stop(); ear = null; wake?.release?.().catch(() => { }); }
-    if (run.state === "ask") { const q = run.q; redrawVoice(q); } else paintMic();
+    voice ? listen() : hush();
+    if (run.state === "teach" || (run.state === "ask" && voice && !taught())) ask();
+    else if (run.state === "ask") redrawVoice(run.q); else paintMic();
   }
   function redrawVoice(q) { // the same question stays; only the way to answer changes
     paintMic(); view().classList.toggle("fast-voice", voice); $(".fast-ear")?.remove();
-    if (voice) view().insertAdjacentHTML("beforeend", `<div class="dock fast-ear"><div class="dock-in"><i class="ear">${MIC}</i><p id="heard" aria-live="polite">${hint(q)}</p></div></div>`);
+    if (voice) { view().insertAdjacentHTML("beforeend", earDock(q)); bindEar(); }
   }
 
   if (voice) listen();
@@ -221,37 +254,30 @@ export function startFast(d) {
   return stop;
 }
 
-/* ---------- the browser's own speech recognition, in Czech ---------- */
-const Rec = () => window.SpeechRecognition || window.webkitSpeechRecognition;
-const canHear = () => !!Rec() && !window.Capacitor?.isNativePlatform?.(); // the iPhone app has no microphone permission
-function listener({ on, fail }) {
-  let r = null, live = false, res = null, mark = 0, tail = "", bad = 0, again = null;
-  const open = () => {
-    if (!live) return;
-    r = new (Rec())(); res = null; mark = 0; tail = "";
-    Object.assign(r, { lang: "cs-CZ", continuous: true, interimResults: true, maxAlternatives: 4 });
-    const me = r;
-    r.onresult = e => {
-      if (!live || me !== r) return;
-      bad = 0; res = e.results;
-      const i = res.length - 1, x = res[i];
-      if (i < mark) return;
-      let said = [...x].map(a => a.transcript);
-      if (i === mark && tail) said = said.filter(s => s.startsWith(tail)).map(s => s.slice(tail.length)); // only what came after this question appeared
-      said = said.filter(s => s.trim());
-      if (said.length) on(said, !!x.isFinal);
-    };
-    r.onerror = e => {
-      if (!live || me !== r) return;
-      if (["not-allowed", "service-not-allowed"].includes(e.error)) { live = false; fail("denied"); }
-      else if (["audio-capture", "language-not-supported"].includes(e.error) || (e.error === "network" && ++bad >= 3)) { live = false; fail("broken"); }
-    };
-    r.onend = () => { if (live && me === r) { clearTimeout(again); again = setTimeout(open, 250); } }; // the browser stops after a silence: listen again
-    try { r.start(); } catch (e) { live = false; fail("broken"); }
-  };
-  return {
-    start() { if (live) return; live = true; open(); },
-    stop() { live = false; clearTimeout(again); try { r?.abort(); } catch (e) { /* not running */ } },
-    fresh() { const x = res?.[res.length - 1]; if (!res) { mark = 0; tail = ""; } else if (x && !x.isFinal) { mark = res.length - 1; tail = x[0].transcript; } else { mark = res.length; tail = ""; } },
-  };
+/* ---------- the microphone ---------- */
+const canHear = () => !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.AudioWorkletNode) && !window.Capacitor?.isNativePlatform?.(); // the iPhone app has no microphone permission
+const TAP = `registerProcessor("ear", class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(1024); this.n = 0; }
+  process([i]) { const x = i[0]; if (x) for (let k = 0; k < x.length; k++) { this.b[this.n++] = x[k]; if (this.n === 1024) { this.port.postMessage(this.b); this.n = 0; } } return true; } });`;
+function microphone({ on, level, fail }) {
+  let live = true, stream = null, ac = null, ears = null;
+  const wakeUp = () => ac?.resume().catch(() => { });
+  const stop = () => { live = false; stream?.getTracks().forEach(t => t.stop()); ac?.close().catch(() => { }); ac = null; removeEventListener("pointerdown", wakeUp); removeEventListener("keydown", wakeUp); };
+  (async () => {
+    try {
+      ac = new AudioContext(); // made inside the tap, so the browser lets it run
+      // the browser's own clean-up is off: it takes the hiss of "es" and "ef" for noise
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!live) return stream.getTracks().forEach(t => t.stop());
+      const url = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
+      await ac.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      if (!live) return;
+      ears = words({ rate: ac.sampleRate, on, level });
+      const node = new AudioWorkletNode(ac, "ear", { numberOfOutputs: 0 }); node.port.onmessage = e => live && ears.push(e.data);
+      ac.createMediaStreamSource(stream).connect(node);
+      stream.getAudioTracks()[0].onended = () => { if (live) { stop(); fail("broken"); } };
+      addEventListener("pointerdown", wakeUp); addEventListener("keydown", wakeUp); wakeUp();
+      setTimeout(() => { if (live && ac.state !== "running") fail("asleep"); }, 800);
+    } catch (e) { await 0; if (live) { stop(); fail(e?.name === "NotAllowedError" ? "denied" : "broken"); } }
+  })();
+  return { stop, now: () => ears?.now() || 0 };
 }

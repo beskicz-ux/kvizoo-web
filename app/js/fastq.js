@@ -1,5 +1,5 @@
 // Fast learning mode (fast.js), the parts without a screen, tested in tests/fast.test.mjs: any stored question turned into
-// one tap (A S D F, or A/S), and what was said turned into one of those letters.
+// one tap (A S D F, or A/S).
 import { asFormat } from "./asformat.js";
 
 const clean = s => String(s ?? "").trim();
@@ -43,38 +43,4 @@ export function toChoice(it, { cardTest = () => null, wrongFor = () => [], pick 
   }
   const card = it.type === "flashcard" ? it : asFormat(it, ["flashcard"], { pick });
   return { id: it.id, src: it, kind: "self", q: card.front, options: [know, dont], correct: 0, answer: card.back };
-}
-
-/* ---------- speech ---------- */
-const bare = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-// What a Czech recogniser writes for a lone letter, the numbers, and the spelling names for a noisy room.
-const WORDS = [
-  "a aa ah acko adam prvni jedna jednicka 1",
-  "s es ess esko se druha druhe druhy dva dve dvojka 2",
-  "d de dee te decko david treti tri trojka 3",
-  "f ef eff efko ctvrta ctvrte ctvrty ctyri ctyrka 4",
-].map(l => new Set(l.split(" ")));
-const YES = new Set("ano jo pravda pravdiva true vim umim".split(" ")), NO = new Set("ne nepravda nepravdiva lez false nevim neumim".split(" "));
-const FILLER = new Set("za je to moznost odpoved pismeno pismenko spravne asi myslim rikam volim beru dam tak takze ehm hmm no".split(" "));
-const NEXT = new Set("dal dalsi dale pokracuj pokracovat next".split(" "));
-const ofWord = (w, n, yesNo) => { const i = WORDS.slice(0, n).findIndex(s => s.has(w)); return i >= 0 ? i : yesNo ? (YES.has(w) ? 0 : NO.has(w) ? 1 : -1) : -1; };
-
-// said: the recogniser's guesses, best first. → the option's index, "next", or null when it isn't clear. Words that point to two
-// different answers count as nothing ("á nebo es" is thinking aloud). whole: the sentence is finished, so the answer's own
-// words count too.
-export function spoken(said, options, { yesNo = false, whole = true } = {}) {
-  for (const text of [].concat(said)) {
-    const all = bare(text).split(" ").filter(Boolean);
-    if (!all.length) continue;
-    if (yesNo && all.includes("neni") && all.includes("pravda")) return 1;
-    if (all.every(w => NEXT.has(w))) return "next";
-    const words = all.filter(w => !FILLER.has(w)), hits = words.map(w => ofWord(w, options.length, yesNo));
-    if (words.length && hits.every(h => h >= 0 && h === hits[0])) return hits[0];
-  }
-  if (!whole || yesNo) return null;
-  const s = " " + bare([].concat(said)[0]) + " ", opts = options.map(bare);
-  const in_ = opts.map((o, i) => o.length >= 3 && s.includes(" " + o + " ") ? i : -1).filter(i => i >= 0);
-  if (in_.length) { const long = Math.max(...in_.map(i => opts[i].length)), best = in_.filter(i => opts[i].length === long && in_.every(j => opts[i].includes(opts[j]))); return best.length === 1 ? best[0] : null; }
-  const part = s.trim().length >= 5 ? opts.map((o, i) => (" " + o + " ").includes(s) ? i : -1).filter(i => i >= 0) : [];
-  return part.length === 1 ? part[0] : null;
 }
