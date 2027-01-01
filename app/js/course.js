@@ -324,6 +324,12 @@ function lessonTags() {
 }
 
 /* ---------- load ---------- */
+function indexCourse() {
+  for (const l of allLessons()) l.items ||= [];
+  ITEM = {}; LESSON = {}; CARDTESTS.clear();
+  for (const l of allLessons()) { LESSON[l.id] = l; for (const it of l.items) { it._l = l.id; ITEM[it.id] = it; } }
+  TAGS = lessonTags();
+}
 async function loadCourse(slug) {
   const sess = store.get("session");
   if (!sess) throw Object.assign(new Error("no_session"), { status: 401 });
@@ -342,12 +348,9 @@ async function loadCourse(slug) {
   const cr = await fetch(r.url);
   if (!cr.ok) throw new Error("server");
   C = await cr.json(); SLUG = slug; STUDENT = r.student; FMT = cleanFormats(r.formats); ACCESS = r.access || { paid: true, building: false, status: "ready" };
-  for (const l of allLessons()) l.items ||= [];
   if (voice) C.meta.voice = voice.enabled;
   if (isApp()) C.meta.voice = false; // no voice tutor in the iPhone app (dropped 2026-11-11; no microphone permission there)
-  ITEM = {}; LESSON = {}; CARDTESTS.clear();
-  for (const l of allLessons()) { LESSON[l.id] = l; for (const it of l.items) { it._l = l.id; ITEM[it.id] = it; } }
-  TAGS = lessonTags();
+  indexCourse();
   S = Object.assign(defaults(), store.get(lsKey(), {}));
   await SYNC.pull(prog);
   appRemindPlan(remindPlan());
@@ -385,6 +388,7 @@ export async function courseRoute(parts, nav, render) {
   if (sub === "settings") return viewSettings();
   if (sub === "contact") return viewContact();
   if (sub === "voice" && !isApp()) return viewVoice({ token: TOKEN, art: tutorArt(curTutor(), "bob"), topbar: "", onOut: () => { store.del("session"); widgetClear(); nav("#/login"); } });
+  if ((sub === "lesson" || sub === "test") && store.get("fastMode", false) && !fastOn()) await acctFetch().catch(() => { }); // a round opened by its address, in a course she added later
   if (sub === "lesson") return startLesson(arg === "first" ? openLessons()[0]?.id ?? arg : arg); // "first": the ready screen's button
   if (sub === "test") return startTest(+arg);
   if (sub === "gold") return startGold(arg);
@@ -1371,6 +1375,65 @@ function viewMaterials() {
   if ($("#matAdd")) $("#matAdd").onclick = () => import("./more.js").then(m => m.addMaterials({ box: $("#moreBox"), btn: $("#matAdd"), token: TOKEN, onDone: () => { resetCourse(); dispatchEvent(new HashChangeEvent("hashchange")); } }));
 }
 
+/* ---------- fast learning (fast.js): Anna's account only ----------
+   Marek, 2027-01-01: "a fast learning mode for Anna … make only for Anna". The levels run on without the map, one tap per
+   question, five seconds with the answer, or answers by voice. Her account is known by its courses, so a course she adds
+   later has the mode too; nobody else ever loads fast.js. "A switch inside the level on a top corner" (Marek, same day): it sits
+   in the same corner in both modes, stays as she left it, and turning it keeps her on the same level. */
+const FAST_FOR = ["c-af38718a39", "c-b89168c2ae", "c-fa3eddaf45"];
+const fastOn = () => FAST_FOR.includes(SLUG) || (ACCT?.token === TOKEN && !!ACCT.a?.courses?.some(c => FAST_FOR.includes(c.slug)));
+const fastNow = () => fastOn() && store.get("fastMode", false);
+const fastSw = on => `<button class="fast-sw" id="fastSw" role="switch" aria-checked="${on}" aria-label="Rychlé učení"><span>Rychle</span><i></i></button>`;
+function fastFlip(go) { // the knob moves first, then the level changes
+  const b = $("#fastSw"); if (!b) return;
+  b.onclick = () => { b.onclick = null; const on = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", on); store.set("fastMode", on); setTimeout(() => { if (b.isConnected) go(); }, 190); };
+}
+// A level's questions as the app would save them in a normal lesson, its end too (finish), only without the result screen.
+async function openFast(from) { // { lesson } or { ui } (a chapter's test): where the run starts
+  const slug = SLUG, hash = location.hash, { startFast } = await import("./fast.js");
+  if (location.hash !== hash) return;
+  const near = () => {
+    const { list, cur } = nodes(mapCut());
+    return cur < 0 ? [] : list.slice(cur).filter(n => n.kind === "lesson" && !n.done && !n.locked).slice(0, 4).filter(n => n.l.pending).map(n => levelNoOf(n.l.id));
+  };
+  noTabs();
+  startFast({
+    nodes: () => nodes(mapCut()), units: () => C.units, lessons: allLessons, showable, played, mastered, reviewPicks, readiness, qHtml, brain: brainIcon, from,
+    sw: fastSw(true), flip: fastFlip,
+    at(st) { const to = st.lesson ? `lesson/${st.lesson.id}` : st.ui != null ? `test/${st.ui}` : ""; if (to) history.replaceState(history.state, "", `#/s/${slug}/${to}`); }, // a reload stays on the level she is at
+    normal: st => st.lesson ? startLesson(st.lesson.id) : st.ui != null ? startTest(st.ui) : ctx.nav("#/s/" + slug),
+    choice: { cardTest: cardTestOf, wrongFor: fillWrong },
+    weakest: n => shuffle([...new Set([...mistakeIds(), ...dueIds()])]).concat(shuffle(Object.keys(ITEM).filter(id => played(ITEM[id])))).filter((id, i, a) => a.indexOf(id) === i).slice(0, n).map(id => ITEM[id]),
+    keep(it, ok, first, ms) { // the same records as answered()
+      record(it, ok, first);
+      if (it.type === "flashcard") grade(it.id, ok ? 2 : 0);
+      this.study(ms); addXP(ok ? 10 : 1);
+    },
+    study(ms) { doneToday().ms = (doneToday().ms || 0) + ms; },
+    finish(st) {
+      const l = st.lesson;
+      if (l && !l.items.length) reviewed(l.id);
+      if (l) S.lessons[l.id] = { ts: Date.now(), best: Math.max(S.lessons[l.id]?.best || 0, lessonPct(l)) };
+      if (st.test != null) { const k = "test:" + st.test; S.lessons[k] = { ts: Date.now(), best: Math.max(S.lessons[k]?.best || 0, st.firstN ? st.firstRight / st.firstN : 0) }; }
+      keepDone(); save(); SYNC.push(); pushWidget(); appRemindPlan(remindPlan());
+    },
+    // opens the level on the server, which has the next ones written in time; a refusal changes nothing here
+    ping(l) { const no = levelNoOf(l?.id); if (C.meta?.levels && no) api("level_open", { session: TOKEN, level: no }).catch(() => { }); },
+    pendingNear: () => C?.meta?.levels ? near() : [],
+    async refresh(nos) { // a level near her is written now: take the new course in place, the answers so far stay as they are
+      const r = await api("levels", { session: TOKEN });
+      if (!(r.levels || []).some(x => nos.includes(x.no) && x.status === "ready")) return false;
+      const c = await api("course", { session: TOKEN }), f = await fetch(c.url);
+      if (!f.ok || SLUG !== slug) return false;
+      const voice = C.meta.voice; C = await f.json(); C.meta.voice = voice; ACCESS = c.access || ACCESS;
+      indexCourse(); SHOWN.clear();
+      return true;
+    },
+    leave() { if (TOKEN) { save(); SYNC.push(); } },
+    exit: () => ctx.nav("#/s/" + slug),
+  });
+}
+
 /* ---------- session runner ---------- */
 const ROUND = 10;
 function startLesson(id) {
@@ -1380,6 +1443,7 @@ function startLesson(id) {
   if (l?.pending) { toast(t("levelBuilding")); return ctx.nav("#/s/" + SLUG); }
   if (!l || l.locked) return ctx.nav(l && !ACCESS.paid && sells() ? "#/unlock" : "#/s/" + SLUG);
   if (enGate()) return;
+  if (fastNow()) return openFast({ lesson: l });
   // new questions first, then the ones missed so far (they top up the last round and come back until right), then any
   const can = showable(l), fresh = can.filter(it => !played(it)), weak = can.filter(it => played(it) && !mastered(it));
   const pool = fresh.length || weak.length ? [...fresh, ...weak] : can;
@@ -1413,7 +1477,8 @@ function startTest(ui) {
   const items = shuffle(u.lessons.flatMap(l => l.items)).slice(0, 12);
   if (!items.length) return ctx.nav("#/s/" + SLUG);
   if (enGate()) return;
-  runSession({ title: `${t("testTitle")}: ${u.title}`, items, test: u.id || ui, back: "#/s/" + SLUG });
+  if (fastNow()) return openFast({ ui });
+  runSession({ title: `${t("testTitle")}: ${u.title}`, items, test: u.id || ui, ui, back: "#/s/" + SLUG });
 }
 // Gold (like Duolingo's Legendary): a finished level, every question once, no tips. 90 % on first tries turns it gold.
 const GOLD_AT = 90;
@@ -1451,7 +1516,7 @@ function sessionTop(st) {
   // Like Duolingo's: during a run the whole bar takes the accent and "×4" rides above the end of the fill.
   const w = 12 + 88 * done / Math.max(1, st.total), on = st.en && st.erun >= 3;
   const combo = on ? `<em class="combo${st.erun % ENERGY.combo === 0 ? " hit" : ""}" style="left:${w}%">×${st.erun}</em>` : "";
-  return `<div class="session-top${x ? "" : " nox"}${en ? " has-en" : ""}">${x}<div class="bar${on ? " combo-on" : ""}"><i style="width:${w}%"></i>${combo}</div>${en}</div>`;
+  return `<div class="session-top${x ? "" : " nox"}${en ? " has-en" : ""}">${x}<div class="bar${on ? " combo-on" : ""}"><i style="width:${w}%"></i>${combo}</div>${en}${fastOn() && (st.lesson || st.ui != null) ? fastSw(false) : ""}</div>`;
 }
 function runSession(cfg) {
   const st = { ...cfg, notes: cfg.notes || new Map(), queue: [...cfg.items], total: cfg.items.length, right: 0, answered: 0, ready0: readiness(),retried: new Map(), firstSeen: new Set(), firstN: 0, firstRight: 0, run: 0, miss: 0, started: Date.now(), tick: Date.now() };
@@ -1485,7 +1550,11 @@ function step(st) {
   }
   ({ flashcard: playCard, mc: playMc, tf: playTf, fill: playFill, match: playMatch })[play.type](st, play);
   cheerSit();
+  topBind(st);
+}
+function topBind(st) {
   const q = $("#quit"); if (q) q.onclick = () => { if (st.en && enLimited() && st.buf?.length) return quitAsk(st); SYNC.push(); ctx.nav(st.back); };
+  fastFlip(() => { clearCheer(); window.onkeydown = null; st.buf?.forEach(f => f()); save(); SYNC.push(); st.lesson ? startLesson(st.lesson.id) : startTest(st.ui); });
 }
 function dock(html) { return `<div class="dock" id="qdock"><div class="dock-in">${html}</div></div>`; }
 // A new idea arrives on the question it belongs to, like Duolingo's "new word": one line, the first time only.
@@ -1649,7 +1718,7 @@ function playCard(st, it) {
   };
   $("#reveal").onclick = reveal;
   // "Test me": the same card as a question instead of a self-rating; its answer counts like any question's
-  const tm = $("#tryMe"); if (tm) tm.onclick = () => { const x = cardTestOf(it).test; window.onkeydown = null; (x.type === "mc" ? playMc : playFill)(st, x); cheerSit(); };
+  const tm = $("#tryMe"); if (tm) tm.onclick = () => { const x = cardTestOf(it).test; window.onkeydown = null; (x.type === "mc" ? playMc : playFill)(st, x); cheerSit(); topBind(st); };
   window.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); reveal(); } };
 }
 

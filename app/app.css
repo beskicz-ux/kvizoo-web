@@ -2846,3 +2846,46 @@ body:has(.pl){background:radial-gradient(120% 55% at 50% 0%, #7a5cff 0%, transpa
 @keyframes gSpark{0%,82%,100%{opacity:0; scale:.2; rotate:0deg}88%{opacity:1; scale:1; rotate:45deg}94%{opacity:0; scale:.35; rotate:90deg}}
 @media (prefers-reduced-motion:reduce){ .n.gold .c:after, .exam.gold .c:after{animation:none; opacity:0} }
 .q-ctx{display:block; font-family:var(--font); font-weight:500; font-size:16px; line-height:1.45; color:var(--muted); margin:0 0 10px; text-align:start}
+
+/* ---------- fast learning (fast.js, Anna's account only, 2027-01-01) ---------- */
+.fast-sw{flex:none; display:flex; align-items:center; gap:7px; min-height:44px; margin:-8px 0; padding:0; border:0; background:none; color:var(--muted); font:700 14px var(--head); cursor:pointer}
+.fast-sw i{position:relative; width:46px; height:28px; border-radius:28px; background:var(--line); transition:background .18s}
+.fast-sw i:before{content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0003; transition:transform .18s}
+.fast-sw[aria-checked=true]{color:var(--text)}
+.fast-sw[aria-checked=true] i{background:var(--good)}
+.fast-sw[aria-checked=true] i:before{transform:translateX(18px)}
+.session-top.fast-top{flex-wrap:wrap; row-gap:2px}
+.ft-m{flex:0 0 100%; min-width:0; display:flex; align-items:center; gap:10px}
+.ft-l{display:flex; align-items:baseline; gap:6px; flex:1; min-width:0; white-space:nowrap; font-family:var(--head)}
+.ft-l b{font-size:16px; font-weight:800; color:var(--text)}
+.ft-l small{font-size:13px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums}
+.ft-l span{min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:13px; font-weight:500; color:var(--muted)}
+.session-top .ft-r{margin:0; padding:0; font-size:15px; gap:4px}
+.session-top .ft-r svg{width:24px; height:24px}
+.ft-mic{flex:none; width:44px; height:44px; margin-right:-8px; border:0; border-radius:50%; background:none; color:var(--muted); display:grid; place-items:center; cursor:pointer}
+.ft-mic svg{width:24px; height:24px}
+.ft-mic.on{background:var(--accent); color:var(--on-accent)}
+.ft-done{display:inline-flex; align-items:center; gap:6px; margin:0 0 12px; padding:6px 12px 6px 8px; border-radius:999px; background:var(--green-soft); color:var(--green-ink); font:700 14px var(--head)}
+.ft-done svg{width:18px; height:18px}
+.fast-q .opt{min-height:60px}
+.fast-fb .fb-x{cursor:pointer}
+.fast-fb .in > .row{display:flex; align-items:stretch; gap:10px}
+.ft-hold{flex:none; align-self:stretch; width:56px; min-height:52px; height:auto; padding:0; border:0; border-radius:14px; background:color-mix(in srgb, currentColor 10%, transparent); color:var(--text); display:grid; place-items:center; cursor:pointer}
+.ft-hold svg{width:22px; height:22px}
+.ft-hold[aria-pressed=true]{background:var(--text); color:var(--bg)}
+.ft-next{position:relative; overflow:hidden; flex:1}
+.ft-next i{position:absolute; inset:0; background:#fff3; transform-origin:left; pointer-events:none}
+.ft-next span{position:relative}
+.fast-fb.held .ft-next i{opacity:0}
+.fast-voice .fast-q .opt{cursor:default; pointer-events:none}
+.fast-ear .dock-in{display:flex; align-items:center; gap:12px; min-height:48px}
+.fast-ear p{margin:0; font:600 16px/1.35 var(--head); color:var(--text)}
+.fast-ear .ear{flex:none; width:44px; height:44px; border-radius:50%; background:var(--accent); color:var(--on-accent); display:grid; place-items:center}
+.fast-ear .ear svg{width:22px; height:22px}
+.ft-note{position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 72px); translate:-50% 0; z-index:60; max-width:min(340px, calc(100vw - 32px)); width:max-content; padding:12px 16px; border-radius:14px; background:var(--text); color:var(--bg); font:600 15px/1.35 var(--head); text-align:center}
+@media (prefers-reduced-motion:no-preference){
+  .ft-l.up b{animation:ftUp .5s var(--ease) both}
+  .fast-ear .ear{animation:ftEar 1.6s ease-in-out infinite}
+}
+@keyframes ftUp{from{transform:translateY(8px); opacity:0}}
+@keyframes ftEar{50%{box-shadow:0 0 0 8px color-mix(in srgb, var(--accent) 22%, transparent)}}

@@ -1,0 +1,250 @@
+// Fast learning (Marek, 2027-01-01, "only for Anna"): the whole course as one long run. No map between levels, one tap per
+// question (A-D or A/B), five seconds with the right answer, then the next question by itself. Optional: answering only by voice.
+// Loaded by course.js for her account alone (fastOn); everything about the course comes in through d, so what is answered here is
+// saved exactly like in a normal lesson. Czech only, on purpose: nobody else sees it.
+import { $, $$, view, esc, store, shuffle, md, mdi, sfx, ic, haptic } from "./util.js";
+import { toChoice, spoken } from "./fastq.js";
+
+const SHOW_MS = 5000, RETRIES = 2, L = "ABCD";
+const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>`;
+const PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`;
+const plain = s => String(s ?? "").replace(/[*_`$\\]/g, "");
+
+let stopLast = null;
+export function startFast(d) {
+  stopLast?.();
+  const run = { on: true, stage: null, q: null, state: "", flash: "" };
+  let tick = null, poll = null, soon = null, left = 0, held = false, at = Date.now(), asked = 0, settle = null, wake = null, ear = null;
+  let voice = store.get("fastVoice", false) && canHear();
+
+  const stop = () => {
+    if (!run.on) return;
+    run.on = false; stopLast = null;
+    clearInterval(tick); clearInterval(poll); clearTimeout(soon); clearTimeout(settle);
+    ear?.stop(); ear = null; wake?.release?.().catch(() => { }); window.onkeydown = null;
+    removeEventListener("hashchange", stop); document.removeEventListener("visibilitychange", seen);
+    view().classList.remove("fast-voice"); $(".ft-note")?.remove();
+    d.leave();
+  };
+  const seen = () => { at = Date.now(); if (document.hidden) ear?.stop(); else if (voice && run.on) { ear?.start(); awake(); } };
+  stopLast = stop;
+  addEventListener("hashchange", stop);
+  document.addEventListener("visibilitychange", seen);
+
+  /* ---------- which level, and its questions ---------- */
+  // The same order as the map: the first unfinished level after the furthest finished one, then the ones left behind. A level
+  // still being written is asked for and waited out with review questions, never with an empty screen.
+  function nextStage() {
+    const { list } = d.nodes(), last = list.reduce((a, n, i) => n.done ? i : a, -1);
+    const todo = [...list.slice(last + 1), ...list.slice(0, last + 1)].filter(n => !n.done && !n.locked && !(n.kind === "test" && n.pending));
+    const first = todo[0];
+    if (first?.pending) d.ping(first.l);
+    const n = first && !first.pending ? first : todo.find(x => !x.pending && list.indexOf(x) <= last);
+    return n ? (n.kind === "test" ? testStage(n.ui) : levelStage(n.l)) : reviewStage(!!first);
+  }
+  function levelStage(l) {
+    d.ping(l);
+    const can = d.showable(l), fresh = can.filter(it => !d.played(it)), weak = can.filter(it => d.played(it) && !d.mastered(it));
+    const own = fresh.length || weak.length ? [...fresh, ...weak] : [...can], items = [...own];
+    d.reviewPicks(l, 2).forEach((it, i) => items.splice(Math.min(items.length, 3 + i * 4), 0, it));
+    const all = d.lessons();
+    return { lesson: l, queue: items, had: can.length - own.length, name: `Úroveň ${all.indexOf(l) + 1}`, of: `z ${all.length}`, title: l.title };
+  }
+  const testStage = ui => { const u = d.units()[ui]; return { test: u.id || ui, ui, queue: shuffle(u.lessons.flatMap(l => l.items)).slice(0, 12), had: 0, name: "Test kapitoly", of: "", title: u.title }; };
+  const reviewStage = waiting => ({ review: true, waiting, queue: d.weakest(waiting ? 4 : 10), had: 0, name: "Opakování", of: "", title: waiting ? "Další se chystá" : "Všechny úrovně máš hotové" });
+
+  function begin(prev) {
+    let st;
+    for (let i = 0; i < 400; i++) { // a level without questions counts as done and the run goes on
+      st = !prev && !i && d.from ? (d.from.lesson ? levelStage(d.from.lesson) : testStage(d.from.ui)) : nextStage();
+      if (st.queue.length || st.review) break;
+      d.finish(st);
+    }
+    Object.assign(st, { total: st.had + st.queue.length, retried: new Map(), seen: new Set(), firstN: 0, firstRight: 0, bar: 0 });
+    run.stage = st; run.flash = prev && !prev.review ? `${prev.name} hotová`.replace("Test kapitoly hotová", "Test hotový") : "";
+    d.at(st);
+    watch();
+    if (!st.queue.length) return empty(st);
+    ask();
+  }
+  function advance() {
+    const st = run.stage;
+    if (st.queue.length && !(st.review && st.ready)) return ask();
+    if (!st.review) { d.finish(st); sfx.done(); haptic("done"); }
+    begin(st);
+  }
+  // While the next levels are being written, look for them every few seconds and take them into the course without a reload.
+  function watch() {
+    clearInterval(poll);
+    let busy = false;
+    const look = async () => {
+      if (!run.on || busy || document.hidden) return;
+      const near = d.pendingNear();
+      if (!near.length) { clearInterval(poll); return; }
+      busy = true;
+      try { if (await d.refresh(near) && run.on && run.stage.review) { run.stage.ready = true; if (run.state === "empty") advance(); } } catch (e) { /* offline: try again */ }
+      busy = false;
+    };
+    if (d.pendingNear().length) { poll = setInterval(look, 8000); soon = setTimeout(look, 1500); }
+  }
+
+  /* ---------- the screen ---------- */
+  function top(st) {
+    const r = d.readiness(), b = Math.max(st.bar, (st.had + Math.max(0, st.total - st.had - st.queue.length)) / Math.max(1, st.total)); st.bar = b;
+    return `<div class="session-top fast-top"><button class="x" id="quit" aria-label="Zavřít">${ic.x}</button>
+      <div class="bar" role="progressbar" aria-label="Tahle úroveň" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(b * 100)}"><i style="width:${4 + 96 * b}%"></i></div>${d.sw}
+      <div class="ft-m"><div class="ft-l${run.flash ? " up" : ""}"><b>${esc(st.name)}</b>${st.of ? `<small>${esc(st.of)}</small>` : ""}<span>${esc(st.title)}</span></div>
+      <div class="met ready ft-r" aria-label="Připravenost na zkoušku: ${r} %">${d.brain(r)}<span>${r}</span></div>
+      <button class="ft-mic${voice ? " on" : ""}" id="mic" aria-pressed="${voice}" aria-label="Odpovídat hlasem">${MIC}</button></div></div>`;
+  }
+  function bindTop() { $("#quit").onclick = () => { stop(); d.exit(); }; $("#mic").onclick = toggleVoice; d.flip(off); }
+  function off() { // back to the normal lesson, on the same level; one just answered to the end counts first
+    const st = run.stage, over = !st.queue.length && !st.review;
+    if (over) d.finish(st);
+    stop(); over ? d.exit() : d.normal(st);
+  }
+  function empty(st) { // nothing to review yet and the first level still being written
+    run.state = "empty";
+    view().innerHTML = `${top(st)}<div class="qcard fast-q"><div class="q">${st.waiting ? "Úroveň se připravuje. Za chvilku sama začne." : "Tady zatím nic není."}</div></div>`;
+    bindTop();
+  }
+  function ask() {
+    if (!run.on) return;
+    const st = run.stage, it = st.queue[0], q = run.q = toChoice(it, { ...d.choice, pick: Math.floor(Math.random() * 12) });
+    run.state = "ask"; clearTimeout(settle); asked = at = Date.now();
+    const long = q.options.some(o => o.length > 60), said = q.kind === "tf" ? "Pravda, nebo ne?" : q.kind === "self" ? "Víš to?" : "";
+    view().innerHTML = `${top(st)}<div class="qcard fast-q">${run.flash ? `<div class="ft-done" role="status">${ic.check}<span>${esc(run.flash)}</span></div>` : ""}${said ? `<div class="lbl">${said}</div>` : ""}<div class="q">${d.qHtml(q.q)}</div>
+      <div class="opts${long ? " long" : ""}">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${L[i]}</span><span>${mdi(o)}</span></button>`).join("")}</div></div>
+      ${voice ? `<div class="dock fast-ear"><div class="dock-in"><i class="ear">${MIC}</i><p id="heard" aria-live="polite">${hint(q)}</p></div></div>` : ""}`;
+    run.flash = "";
+    view().classList.toggle("fast-voice", voice);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    bindTop();
+    $$(".opt").forEach(b => b.onclick = () => { if (!voice) answer(+b.dataset.i); });
+    window.onkeydown = e => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || voice) return;
+      const k = e.key.toLowerCase(), i = Math.max("abcd".indexOf(k), "1234".indexOf(k));
+      if (k.length === 1 && i >= 0 && i < q.options.length) { e.preventDefault(); answer(i); }
+    };
+    ear?.fresh();
+  }
+  const hint = q => q.kind === "tf" ? "Řekni pravda, nebo nepravda" : q.kind === "self" ? "Řekni vím, nebo nevím" : `Řekni ${["á", "bé", "cé", "dé"].slice(0, q.options.length).join(", ").replace(/, ([^,]+)$/, " nebo $1")}`;
+
+  function answer(i) {
+    if (!run.on || run.state !== "ask") return;
+    run.state = "shown"; clearTimeout(settle);
+    const st = run.stage, q = run.q, it = q.src, ok = i === q.correct, first = !st.seen.has(it.id);
+    $$(".opt").forEach((b, k) => { b.disabled = true; if (q.kind !== "self" && k === q.correct) { b.classList.add("right"); $(".k", b).innerHTML = ic.check; } else if (k === i) b.classList.add(q.kind === "self" ? "picked" : "wrong"); });
+    st.seen.add(it.id); if (first) { st.firstN++; if (ok) st.firstRight++; }
+    d.keep(it, ok, first, Math.min(120e3, Date.now() - at)); at = Date.now();
+    st.queue.shift();
+    const n = st.retried.get(it.id) || 0;
+    if (!ok && n < RETRIES) { st.retried.set(it.id, n + 1); st.queue.splice(Math.min(st.queue.length, 5), 0, it); st.total++; } // comes back a few questions later
+    ok ? sfx.right() : sfx.wrong();
+    const why = q.kind === "self" ? q.answer : it.explanation, more = q.kind === "self" && it.explanation && it.explanation !== it.back ? it.explanation : "";
+    $(".fast-ear")?.remove();
+    const fb = document.createElement("div");
+    fb.className = "feedback fast-fb " + (ok ? "good" : "badf");
+    fb.innerHTML = `<div class="in"><h3><span class="ok-ico">${ok ? ic.check : ic.x}</span>${q.kind === "self" ? "Odpověď" : ok ? "Správně" : `Správně je ${L[q.correct]}`}</h3>
+      ${why ? `<div class="fb-x"><div class="md">${md(why)}</div>${more ? `<div class="md">${md(more)}</div>` : ""}</div>` : ""}
+      <div class="row"><button class="ft-hold" id="hold" aria-label="Zastavit čas" aria-pressed="false">${PAUSE}</button><button class="btn big ${ok ? "ok" : "bad"} ft-next" id="next"><i></i><span>Další</span></button></div></div>`;
+    view().appendChild(fb);
+    $(".opt.right, .opt.picked")?.scrollIntoView({ block: "nearest" });
+    left = SHOW_MS; held = false;
+    const hold = v => { held = v; $("#hold").setAttribute("aria-pressed", v); fb.classList.toggle("held", v); };
+    $("#hold").onclick = () => hold(!held);
+    const text = $(".fb-x", fb); if (text) text.onclick = () => hold(true); // reading on: a tap on the text stops the clock
+    $("#next").onclick = next;
+    window.onkeydown = null;
+    setTimeout(() => { if (run.state === "shown") window.onkeydown = e => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); next(); } }; }, 60);
+    clearInterval(tick);
+    let t0 = performance.now();
+    tick = setInterval(() => {
+      const now = performance.now(), gone = now - t0; t0 = now;
+      if (held || document.hidden) return;
+      left -= Math.min(gone, 500);
+      $(".ft-next i")?.style.setProperty("transform", `scaleX(${Math.max(0, left / SHOW_MS)})`);
+      if (left <= 0) next();
+    }, 50);
+    ear?.fresh();
+  }
+  function next() {
+    if (!run.on || run.state !== "shown") return;
+    run.state = ""; clearInterval(tick); d.study(Math.min(60e3, Date.now() - at)); at = Date.now();
+    advance();
+  }
+
+  /* ---------- by voice ---------- */
+  async function awake() { try { wake = await navigator.wakeLock?.request("screen"); } catch (e) { /* not supported */ } }
+  function say(msg) { const h = $("#heard"); if (h) h.textContent = msg; }
+  function heard(said, whole) {
+    if (!run.on) return;
+    const q = run.q, r = spoken(said, q.options.map(plain), { yesNo: q.kind !== "mc", whole });
+    clearTimeout(settle);
+    if (run.state === "shown") { if (r === "next") whole ? next() : settle = setTimeout(next, 350); return; }
+    if (run.state !== "ask" || Date.now() - asked < 250) return;
+    say(`Slyším: ${said[0].trim()}`);
+    if (typeof r !== "number") { if (whole) settle = setTimeout(() => { if (run.state === "ask") say(hint(q)); }, 1800); return; }
+    // half a sentence may still grow ("bé" into "během"), so it has to stand for a moment
+    whole ? answer(r) : settle = setTimeout(() => answer(r), 450);
+  }
+  function listen(tapped) {
+    ear = listener({ on: heard, fail: why => {
+      voice = false; ear?.stop(); ear = null; store.set("fastVoice", false);
+      if (run.state === "ask") ask(); else paintMic();
+      note(why === "denied" && !tapped ? "Klepni na mikrofon a hlas se zapne." : why === "denied" ? "Povol mikrofon v nastavení prohlížeče a zkus to znovu." : "Hlas teď nefunguje. Odpovídej klepnutím.");
+    } });
+    ear.start(); awake();
+  }
+  const paintMic = () => { const m = $("#mic"); if (m) { m.classList.toggle("on", voice); m.setAttribute("aria-pressed", voice); } };
+  function note(msg) { $(".ft-note")?.remove(); const n = document.createElement("div"); n.className = "ft-note"; n.setAttribute("role", "status"); n.textContent = msg; document.body.appendChild(n); setTimeout(() => n.remove(), 4200); }
+  function toggleVoice() {
+    if (!voice && !canHear()) return note("Hlas tady nejde. Otevři Kvizoo v Chromu nebo v Safari.");
+    voice = !voice; store.set("fastVoice", voice);
+    if (voice) listen(true); else { ear?.stop(); ear = null; wake?.release?.().catch(() => { }); }
+    if (run.state === "ask") { const q = run.q; redrawVoice(q); } else paintMic();
+  }
+  function redrawVoice(q) { // the same question stays; only the way to answer changes
+    paintMic(); view().classList.toggle("fast-voice", voice); $(".fast-ear")?.remove();
+    if (voice) view().insertAdjacentHTML("beforeend", `<div class="dock fast-ear"><div class="dock-in"><i class="ear">${MIC}</i><p id="heard" aria-live="polite">${hint(q)}</p></div></div>`);
+  }
+
+  if (voice) listen();
+  begin(null);
+  return stop;
+}
+
+/* ---------- the browser's own speech recognition, in Czech ---------- */
+const Rec = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+const canHear = () => !!Rec() && !window.Capacitor?.isNativePlatform?.(); // the iPhone app has no microphone permission
+function listener({ on, fail }) {
+  let r = null, live = false, res = null, mark = 0, tail = "", bad = 0, again = null;
+  const open = () => {
+    if (!live) return;
+    r = new (Rec())(); res = null; mark = 0; tail = "";
+    Object.assign(r, { lang: "cs-CZ", continuous: true, interimResults: true, maxAlternatives: 4 });
+    const me = r;
+    r.onresult = e => {
+      if (!live || me !== r) return;
+      bad = 0; res = e.results;
+      const i = res.length - 1, x = res[i];
+      if (i < mark) return;
+      let said = [...x].map(a => a.transcript);
+      if (i === mark && tail) said = said.filter(s => s.startsWith(tail)).map(s => s.slice(tail.length)); // only what came after this question appeared
+      said = said.filter(s => s.trim());
+      if (said.length) on(said, !!x.isFinal);
+    };
+    r.onerror = e => {
+      if (!live || me !== r) return;
+      if (["not-allowed", "service-not-allowed"].includes(e.error)) { live = false; fail("denied"); }
+      else if (["audio-capture", "language-not-supported"].includes(e.error) || (e.error === "network" && ++bad >= 3)) { live = false; fail("broken"); }
+    };
+    r.onend = () => { if (live && me === r) { clearTimeout(again); again = setTimeout(open, 250); } }; // the browser stops after a silence: listen again
+    try { r.start(); } catch (e) { live = false; fail("broken"); }
+  };
+  return {
+    start() { if (live) return; live = true; open(); },
+    stop() { live = false; clearTimeout(again); try { r?.abort(); } catch (e) { /* not running */ } },
+    fresh() { const x = res?.[res.length - 1]; if (!res) { mark = 0; tail = ""; } else if (x && !x.isFinal) { mark = res.length - 1; tail = x[0].transcript; } else { mark = res.length; tail = ""; } },
+  };
+}
