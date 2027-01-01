@@ -76,11 +76,16 @@ export async function api(action, body = {}) {
   const done = busyStart(action);
   try { return await apiCall(action, body); } finally { done(); }
 }
-async function apiCall(action, body) {
+// pc-course (2027-01-01): uploads without the slide cap for paying accounts, and deleting a course. A function of its own.
+export async function courseApi(action, body = {}) {
+  const done = busyStart(action);
+  try { return await apiCall(action, body, API.replace(/pc-api$/, "pc-course")); } finally { done(); }
+}
+async function apiCall(action, body, url = API) {
   // Local testing only: a fake backend from scripts/dev (never on the live site, which isn't 127.0.0.1).
   if (location.hostname === "127.0.0.1" && localStorage.getItem("pc.dev.mock")) return (await import("/scripts/dev/mock-api.js")).mock(action, body);
   let r;
-  try { r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }) }); }
+  try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }) }); }
   catch (e) { const err = new Error("offline"); err.code = "offline"; throw err; }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const err = new Error(j.error || "server"); err.code = j.error || "server"; err.status = r.status; throw err; }

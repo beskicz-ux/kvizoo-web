@@ -1,5 +1,5 @@
 // Router, welcome, onboarding (slides → date → tutor, then the account), wait page, login, unlock (store), terms and privacy.
-import { $, $$, view, esc, store, api, markBusy, today, addDays, ic, I, toast, confetti, sfx, fileIcon, camIcon, haptic } from "./util.js";
+import { $, $$, view, esc, store, api, courseApi, markBusy, today, addDays, ic, I, toast, confetti, sfx, fileIcon, camIcon, haptic } from "./util.js";
 import { country, t, lang, setLang, courseLang, errText, pages as pagesTxt, lessonCount, minutesLeft, inDays, inWeeks, fmtDay, dayFit, fmtShortMonth, days as daysTxt } from "./i18n.js";
 import { ham } from "./art.js";
 import { isImage, isPhoto, imagesToPdfs } from "./images.js";
@@ -541,7 +541,16 @@ function viewReset() {
 /* ---------- step 1: slides ---------- */
 // One course holds at most 250 slide pages (Marek, 2026-11-12): a 458-slide semester cost ~300 Kč to build, close to PRO's price.
 // Same number in pc-api (upload_url) and the worker (keeps the first 250). Word and text pages and photos count 3 each (slidesOf).
+// A paying account has no cap (Marek, 2027-01-01: "no limit for the paying users"): pc-course says so, and takes the upload.
 export const MAX_PAGES = 250;
+let slideCap = { token: null, max: MAX_PAGES, asked: null };
+function askCap() { // once per order; offline or not signed in, the 250 stays
+  const token = draft()?.orderToken || null;
+  if (slideCap.token === token && slideCap.asked) return slideCap.asked;
+  const mine = slideCap = { token, max: MAX_PAGES, asked: null };
+  return mine.asked = !token || !session() ? Promise.resolve(MAX_PAGES)
+    : courseApi("limits", { orderToken: token }).then(r => mine.max = r.max ?? Infinity, () => { mine.asked = null; return mine.max; });
+}
 const uploading = new Map();
 const tooMany = () => Object.assign(new Error("too_many_pages"), { code: "too_many_pages" });
 const fileKind = name => /\.pptx?$/i.test(name) ? "pptx" : /\.(docx?|rtf)$/i.test(name) ? "doc" : /\.(txt|md)$/i.test(name) ? "txt" : "pdf";
@@ -667,6 +676,7 @@ function viewFiles() {
     after: isApp() && !session() ? `<a class="btn-t ob-have" href="#/login">${esc(t("welcomeHave"))}</a>` : "" });
   bindStepBack("files");
   $("#deskBtn").onclick = deskSheet;
+  askCap().then(() => { if ($("#list")) refresh(); });
   // What happens to the files (2026-12-05): the first pick or photo on this device shows the four lines first (trust.js).
   // Not in the iPhone app (Marek, 2026-12-06: "remove the AI information pop-up from the app"); the web keeps it.
   if ($("#trustBtn")) $("#trustBtn").onclick = () => trustSheet();
@@ -685,7 +695,7 @@ function viewFiles() {
     $("#src").classList.toggle("more", !!(cur.files.length || uploading.size));
     $("#shots").hidden = !shots.length; $("#src").hidden = !!shots.length;
     $("#shotsN").textContent = t("filesShots", { n: shots.length });
-    const n = cur.files.reduce((a, f) => a + fileSlides(f), 0), over = n > MAX_PAGES;
+    const n = cur.files.reduce((a, f) => a + fileSlides(f), 0), over = n > slideCap.max;
     $("#total").hidden = !cur.files.length;
     $("#total").classList.toggle("over", over);
     // Just what was uploaded (Marek, 2026-11-17): the free start is one lesson, so "x of 250" said nothing here. The cap speaks up only once it is passed.
@@ -726,12 +736,13 @@ function viewFiles() {
       if (!chk.ok) return note(file.name, chk.code);
       if (chk.note) note(file.name, chk.note);
       const { pages, estimated } = await countPages(file), photos = !!file.photos;
+      const cap = await askCap();
       // counts files still uploading too, so several picked at once can't pass the cap together
       const have = draft().files.reduce((a, f) => a + fileSlides(f), 0) + [...uploading.values()].reduce((a, u) => a + (u.slides || 0), 0);
-      if (have + slidesOf(file.name, pages, photos) > MAX_PAGES) throw tooMany();
+      if (have + slidesOf(file.name, pages, photos) > cap) throw tooMany();
       uploading.set(key, { name: file.name, pct: 0, slides: slidesOf(file.name, pages, photos), photos }); refresh();
       await reopen(); // the build began with the files as they were: a change goes on a new order
-      const { url, path, mime } = await api("upload_url", { orderToken: draft().orderToken, name: file.name, size: file.size, pages, ...(photos ? { photos } : {}) });
+      const { url, path, mime } = await (cap === Infinity ? courseApi : api)("upload_url", { orderToken: draft().orderToken, name: file.name, size: file.size, pages, ...(photos ? { photos } : {}) });
       await new Promise((res, rej) => {
         const x = new XMLHttpRequest(); x.open("PUT", url); x.setRequestHeader("Content-Type", mime);
         x.upload.onprogress = e => { if (e.lengthComputable) { uploading.get(key).pct = e.loaded / e.total * 100; if ($("#list")) $("#list").innerHTML = fileRows(draft()); } };
@@ -842,7 +853,7 @@ function viewFiles() {
     if (!cur.files.length || uploading.size || reopening) return;
     if (cur.slug) { cur.step = "tutor"; saveDraft(cur); return nav("#/new/tutor"); } // back here and nothing changed: it is building already
     cur.pages = cur.files.reduce((a, f) => a + fileSlides(f), 0);
-    if (cur.pages > MAX_PAGES) return fail($("#err"), tooMany());
+    if (cur.pages > await askCap()) return fail($("#err"), tooMany());
     if (tooShort(cur.files)) { $("#notes").innerHTML = ""; return note("", "short"); } // a few words can't make a lesson: ask for more before anything builds
     saveDraft(cur); btn.disabled = true; const idle = markBusy(btn);
     try { // level 1 starts building now, while the student picks a tutor

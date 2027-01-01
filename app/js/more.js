@@ -2,7 +2,7 @@
 // The student picks files; each is checked and counted like on the first upload, uploaded onto their course's order (pc-api
 // more_url), then more_go hands them to the builder. It plans them as new levels after the existing ones (a minute or two);
 // this page shows it working and reloads the course when the new levels are there. Pictures become one PDF, as on upload.
-import { $, esc, api, toast } from "./util.js";
+import { $, esc, api, courseApi, toast } from "./util.js";
 import { t, errText } from "./i18n.js";
 import { countPages, ACCEPT, slidesOf } from "./forecast.js";
 import { checkFile } from "./filecheck.js";
@@ -11,9 +11,11 @@ import { isImage, isPhoto, imagesToPdfs } from "./images.js";
 let watching = null; // one poll at a time, whichever page started it
 
 export async function addMaterials({ box, btn, token, onDone }) {
-  const st = await api("more_state", { session: token }).catch(() => null);
+  // a paying account adds as much as it wants (2027-01-01); pc-course takes those uploads
+  const [st, lim] = await Promise.all([api("more_state", { session: token }).catch(() => null), courseApi("limits", { session: token }).catch(() => ({ max: 250 }))]);
   if (!st?.can) return say(box, t("moreOff"));
   if (st.busy) return watch({ box, btn, token, onDone });
+  st.noCap = lim.max === null;
   const input = document.createElement("input");
   input.type = "file"; input.multiple = true; input.accept = `${ACCEPT},image/*`; input.hidden = true;
   document.body.appendChild(input);
@@ -42,10 +44,10 @@ async function upload(picked, { box, btn, token, onDone, st }) {
       const chk = await checkFile(file);
       if (!chk.ok) { line(file.name, t("fc_" + chk.code)); continue; }
       const { pages } = await countPages(file), photos = !!file.photos, n = slidesOf(file.name, pages, photos);
-      if (slides + n > (st.max || 250)) { line(file.name, errText("too_many_pages")); continue; }
+      if (!st.noCap && slides + n > (st.max || 250)) { line(file.name, errText("too_many_pages")); continue; }
       let path = null;
       try {
-        const r = await api("more_url", { session: token, name: file.name, size: file.size, pages, ...(photos ? { photos } : {}) });
+        const r = await (st.noCap ? courseApi : api)("more_url", { session: token, name: file.name, size: file.size, pages, ...(photos ? { photos } : {}) });
         path = r.path;
         await new Promise((res, rej) => {
           const x = new XMLHttpRequest(); x.open("PUT", r.url); x.setRequestHeader("Content-Type", r.mime);

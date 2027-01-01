@@ -1,5 +1,5 @@
 // The course itself: the map, notes, review, the profile with settings, the lesson players and sync.
-import { $, $$, view, esc, store, api, markBusy, today, addDays, shuffle, pick, norm, fillMatch, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
+import { $, $$, view, esc, store, api, courseApi, markBusy, today, addDays, shuffle, pick, norm, fillMatch, md, mdi, sfx, confetti, toast, ic, canHaptic, haptic } from "./util.js";
 import { levelFinished } from "./native.js";
 import { t, pl, lang, itemCount, lessonCount, errText, days as daysTxt, inDays, inWeeks, fmtDay, fmtDayShort, dayFit, studyTime, courseLang } from "./i18n.js";
 import { ham, teacher } from "./art.js";
@@ -583,7 +583,8 @@ const acctFetch = () => { const tk = TOKEN; return api("account", { session: tk 
 function bindTopbar() {
   const title = C.meta.subject || C.meta.title || "";
   if (ACCT?.token !== TOKEN) { ACCT = { token: TOKEN, a: null }; acctFetch().catch(() => { }); }
-  const row = c => `<button class="subrow${c.current ? " on" : ""}" data-slug="${esc(c.slug)}">${courseSq(c.slug, c.current ? title : c.title)}<div><b><span>${esc(c.current ? C.meta.title || title : c.title || t("subjUntitled"))}</span></b><small>${t(!c.ready ? "subjBuilding" : c.paid ? "payPaid" : "payFree")}</small></div>${c.current ? `<i class="lok">${TICK}</i>` : ""}</button>`;
+  // The bin deletes a course (Marek, 2027-01-01). Only with another course to go to; the last one goes with the account.
+  const row = (c, i, all) => `<div class="subwrap"><button class="subrow${c.current ? " on" : ""}" data-slug="${esc(c.slug)}">${courseSq(c.slug, c.current ? title : c.title)}<div><b><span>${esc(c.current ? C.meta.title || title : c.title || t("subjUntitled"))}</span></b><small>${t(!c.ready ? "subjBuilding" : c.paid ? "payPaid" : "payFree")}</small></div>${c.current ? `<i class="lok">${TICK}</i>` : ""}</button>${all?.length > 1 && c.ready ? `<button class="subdel" data-del="${esc(c.slug)}" data-title="${esc(c.current ? C.meta.title || title : c.title || t("subjUntitled"))}" aria-label="${esc(t("delCourse"))}">${TRASH}</button>` : ""}</div>`;
   const add = `<button class="subrow add" id="subNew"><span class="sq">+</span><div><b>${t("subjNew")}</b><small>${t("subjNewSub")}</small></div></button>`;
   const me = { slug: SLUG, current: true, ready: true, paid: ACCESS.paid };
   // Before the first reply: this subject, and + New subject when signed in with an account (an e-mail is stored).
@@ -625,8 +626,35 @@ function rollTitles(root) {
   }));
   setTimeout(() => root.isConnected && root.querySelectorAll(".subrow b.long").forEach(b => b.classList.add("roll")), 1000);
 }
+const TRASH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Delete a course: a sheet that names it, then pc-course removes it with its slides and progress. Deleting the open course
+// moves to another one first, because the session belongs to a course.
+function deleteCourseSheet(slug, name) {
+  const s = sheet(`<h2 class="sh-h">${esc(t("delCourseH", { title: name }))}</h2><p class="sh-p">${esc(t("delCourseBody"))}</p>
+    <p class="ob-err" id="delErr" hidden role="alert"></p>
+    <button class="btn-p del" id="delYes">${esc(t("delCourse"))}</button><button class="btn-t" id="delNo">${esc(t("delAccNo"))}</button>`);
+  $("#delNo", s.el).onclick = () => s.close();
+  $("#delYes", s.el).onclick = async () => {
+    const b = $("#delYes", s.el), err = $("#delErr", s.el), here = slug === SLUG;
+    b.disabled = true; b.classList.add("busy"); err.hidden = true;
+    let moved = null;
+    try {
+      if (here) {
+        const other = (await acctFetch()).courses.find(c => c.slug !== slug && c.ready);
+        if (!other) throw Object.assign(new Error("course_busy"), { code: "course_busy" });
+        moved = await api("switch_course", { session: TOKEN, slug: other.slug });
+      }
+      await courseApi("delete_course", { session: moved?.session || TOKEN, slug, confirm: true });
+    } catch (e) { b.disabled = false; b.classList.remove("busy"); err.textContent = errText(e.code); err.hidden = false; return; }
+    store.del("progress." + slug); store.del("look." + slug);
+    s.close(); toast(t("delCourseDone"));
+    if (moved) { store.set("session", { token: moved.session, slug: moved.student.slug }); TOKEN = moved.session; resetCourse(); ctx.nav("#/s/" + moved.student.slug); }
+    else { ACCT = { token: TOKEN, a: null }; acctFetch().catch(() => { }); }
+  };
+}
 function wireSubjects(root, close) {
   rollTitles(root);
+  root.querySelectorAll("[data-del]").forEach(x => x.onclick = () => { close(); deleteCourseSheet(x.dataset.del, x.dataset.title); });
   root.querySelectorAll("[data-slug]").forEach(x => x.onclick = async () => {
     if (x.dataset.slug === SLUG) return close();
     x.disabled = true;

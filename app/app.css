@@ -360,6 +360,8 @@ body.plain .app{padding-bottom:0}
 .subrow div{flex:1; min-width:0}
 .subrow b{display:block; font:800 16px var(--head)}
 .subrow small{color:var(--muted); font-size:14px}
+.subwrap{display:flex; align-items:center; gap:4px} .subwrap .subrow{flex:1; min-width:0}
+.subdel{flex:none; width:44px; height:44px; border:0; background:none; color:var(--muted); display:grid; place-items:center; cursor:pointer; border-radius:12px} .subdel svg{width:20px; height:20px}
 .subrow.add .sq{background:var(--fill); color:var(--muted)}
 .subrow.busy{cursor:progress} .subrow.busy .sq{font-size:0}
 .subrow.busy .sq:after{content:""; width:18px; height:18px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--accent); animation:spin .8s linear infinite}
