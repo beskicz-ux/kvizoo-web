@@ -1,13 +1,13 @@
 // Fast learning (Marek, 2027-01-01, "only for Anna"): the whole course as one long run. No map between levels, one tap per
 // question (A S D F, the keys under the left hand), then the next one by itself: at once after a right answer, after three
-// seconds with the explanation after a wrong one. Optional: answering only by voice.
+// seconds with the explanation after a wrong one. Optional: answering only by voice, where the answers are A B C D.
 // Loaded by course.js for her account alone (fastOn); everything about the course comes in through d, so what is answered here is
 // saved exactly like in a normal lesson. Czech only, on purpose: nobody else sees it.
 import { $, $$, view, esc, store, shuffle, md, mdi, sfx, ic, haptic } from "./util.js";
 import { toChoice } from "./fastq.js";
 import { words, match, limitOf, distance } from "./ear.js";
 
-const WRONG_MS = 3000, RIGHT_MS = 300, RETRIES = 2, L = "ASDF", SAY = ["á", "es", "dé", "ef"], TRIES = 3;
+const WRONG_MS = 3000, RIGHT_MS = 300, RETRIES = 2, KEYS = "ASDF", SPOKEN = "ABCD", SAY = ["á", "bé", "cé", "dé"], TRIES = 3; // tapped or typed: A S D F, said aloud: A B C D (Marek)
 const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>`;
 const PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`;
 
@@ -18,6 +18,7 @@ export function startFast(d) {
   let tick = null, poll = null, soon = null, left = 0, held = false, flew = false, at = Date.now(), asked = 0, settle = null, wake = null, ear = null, from = 0;
   let voice = store.get("fastVoice", false) && canHear();
 
+  const letter = i => (voice ? SPOKEN : KEYS)[i];
   const stop = () => {
     if (!run.on) return;
     run.on = false; stopLast = null;
@@ -116,7 +117,7 @@ export function startFast(d) {
     run.state = "ask"; clearTimeout(settle); asked = at = Date.now(); const quick = flew; flew = false;
     const long = q.options.some(o => o.length > 60), said = q.kind === "tf" ? "Pravda, nebo ne?" : q.kind === "self" ? "Víš to?" : "";
     view().innerHTML = `${top(st)}<div class="qcard fast-q">${run.flash ? `<div class="ft-done" role="status">${ic.check}<span>${esc(run.flash)}</span></div>` : ""}${said ? `<div class="lbl">${said}</div>` : ""}<div class="q">${d.qHtml(q.q)}</div>
-      <div class="opts${long ? " long" : ""}">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${L[i]}</span><span>${mdi(o)}</span></button>`).join("")}</div></div>
+      <div class="opts${long ? " long" : ""}">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${letter(i)}</span><span>${mdi(o)}</span></button>`).join("")}</div></div>
       ${voice ? earDock(q) : ""}`;
     run.flash = "";
     view().classList.toggle("fast-voice", voice);
@@ -153,7 +154,7 @@ export function startFast(d) {
     $(".fast-ear")?.remove();
     const fb = document.createElement("div");
     fb.className = "feedback fast-fb " + (ok ? "good" : "badf");
-    fb.innerHTML = `<div class="in"><h3><span class="ok-ico">${ok ? ic.check : ic.x}</span>${q.kind === "self" ? "Odpověď" : ok ? "Správně" : `Správně je ${L[q.correct]}`}</h3>
+    fb.innerHTML = `<div class="in"><h3><span class="ok-ico">${ok ? ic.check : ic.x}</span>${q.kind === "self" ? "Odpověď" : ok ? "Správně" : `Správně je ${letter(q.correct)}`}</h3>
       ${why ? `<div class="fb-x"><div class="md">${md(why)}</div>${more ? `<div class="md">${md(more)}</div>` : ""}</div>` : ""}
       <div class="row"><button class="ft-hold" id="hold" aria-label="Zastavit čas" aria-pressed="false">${PAUSE}</button><button class="btn big ${ok ? "ok" : "bad"} ft-next" id="next"><i></i><span>Další</span></button></div></div>`;
     view().appendChild(fb);
@@ -185,7 +186,7 @@ export function startFast(d) {
 
   /* ---------- by voice: the letters, learnt once from her own voice (ear.js) ---------- */
   const ring = k => voice ? haptic(k) : (sfx[k](), k === "done" && haptic(k)); // no tones while the microphone is open: it would hear them
-  const taught = () => { const t = store.get("fastEar", null); return t?.v === 1 && t.words?.length === L.length ? t.words : null; };
+  const taught = () => { const t = store.get("fastEar", null); return t?.v === 2 && t.words?.length === SPOKEN.length ? t.words : null; };
   async function awake() { try { wake = await navigator.wakeLock?.request("screen"); } catch (e) { /* not supported */ } }
   function hush() { ear?.stop(); ear = null; wake?.release?.().catch(() => { }); wake = null; }
   function say(msg, bad) { const h = $("#heard"); if (h) { h.textContent = msg; h.classList.toggle("no", !!bad); } }
@@ -199,30 +200,30 @@ export function startFast(d) {
     if (w.ms > 1000) return say("Řekni jen písmeno.", true);
     const m = match(w.rows, words, limitOf(words));
     if (m.sure && m.i < q.options.length) return answer(m.i);
-    say(m.sure ? `${L[m.i]} tu není. ${hint(q)}` : "Nerozumím. Řekni to ještě jednou.", true);
+    say(m.sure ? `${SPOKEN[m.i]} tu není. ${hint(q)}` : "Nerozumím. Řekni to ještě jednou.", true);
     settle = setTimeout(() => { if (run.state === "ask") say(hint(q)); }, 2500);
   }
   // The first time: each letter three times, in turn. Kept on this device only, as sound features, never as a recording.
   let lesson = null;
   function teach() {
-    clearTimeout(settle); lesson = { words: L.split("").map(() => []), n: 0, no: 0 }; run.state = "teach"; window.onkeydown = null;
+    clearTimeout(settle); lesson = { words: SPOKEN.split("").map(() => []), n: 0, no: 0 }; run.state = "teach"; window.onkeydown = null;
     view().innerHTML = `${top(run.stage)}<div class="qcard fast-q ft-teach"><div class="lbl">Nauč mě svůj hlas</div><div class="q">Řekni nahlas</div>
-      <div class="ft-letter" aria-live="polite"><b></b><span></span></div><div class="ft-dots" aria-hidden="true">${"<i></i>".repeat(L.length * TRIES)}</div>
+      <div class="ft-letter" aria-live="polite"><b></b><span></span></div><div class="ft-dots" aria-hidden="true">${"<i></i>".repeat(SPOKEN.length * TRIES)}</div>
       <p class="ft-say" id="heard" role="status"></p></div><div class="dock fast-ear"><div class="dock-in"><i class="ear">${MIC}</i><p>Stačí to jednou. Nic se neposílá, zůstane to jen v tomhle zařízení.</p></div></div>`;
     view().classList.add("fast-voice"); window.scrollTo({ top: 0, behavior: "instant" }); bindTop(); prompt();
   }
   function prompt() {
-    const i = lesson.n % L.length; $(".ft-letter b").textContent = L[i]; $(".ft-letter span").textContent = `„${SAY[i]}“`;
+    const i = lesson.n % SPOKEN.length; $(".ft-letter b").textContent = SPOKEN[i]; $(".ft-letter span").textContent = `„${SAY[i]}“`;
     $$(".ft-dots i").forEach((d, k) => { d.className = k < lesson.n ? "on" : k === lesson.n ? "now" : ""; });
     from = ear?.now() || 0;
   }
   function learn(w) {
-    const i = lesson.n % L.length, own = lesson.words[i], rest = lesson.words.filter((_, k) => k !== i).flat(), far = ws => Math.min(...ws.map(x => distance(w.rows, x)));
+    const i = lesson.n % SPOKEN.length, own = lesson.words[i], rest = lesson.words.filter((_, k) => k !== i).flat(), far = ws => Math.min(...ws.map(x => distance(w.rows, x)));
     if (w.ms < 120 || w.ms > 1000) return say(w.ms > 1000 ? "Řekni jen to jedno písmeno." : "Řekni to trochu víc nahlas.", true);
     if (own.length && far(rest) < far(own) && lesson.no++ < 2) return say("Ještě jednou, prosím.", true); // closer to another letter than to its own
     own.push(w.rows.map(r => r.map(v => Math.round(v * 20) / 20))); lesson.n++; lesson.no = 0; say(""); haptic("select");
-    if (lesson.n < L.length * TRIES) return prompt();
-    store.set("fastEar", { v: 1, words: lesson.words }); run.state = ""; ask();
+    if (lesson.n < SPOKEN.length * TRIES) return prompt();
+    store.set("fastEar", { v: 2, words: lesson.words }); run.state = ""; ask();
   }
   function listen() {
     hush();
@@ -245,7 +246,7 @@ export function startFast(d) {
     else if (run.state === "ask") redrawVoice(run.q); else paintMic();
   }
   function redrawVoice(q) { // the same question stays; only the way to answer changes
-    paintMic(); view().classList.toggle("fast-voice", voice); $(".fast-ear")?.remove();
+    paintMic(); view().classList.toggle("fast-voice", voice); $(".fast-ear")?.remove(); $$(".fast-q .k").forEach((k, i) => { k.textContent = letter(i); });
     if (voice) { view().insertAdjacentHTML("beforeend", earDock(q)); bindEar(); }
   }
 
